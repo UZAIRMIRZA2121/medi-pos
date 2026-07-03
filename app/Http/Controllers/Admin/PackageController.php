@@ -20,6 +20,10 @@ class PackageController extends Controller
         $data = $this->validatePackage($request);
         $data['slug'] = Str::slug($data['name']);
         
+        if ($request->hasFile('qr_code')) {
+            $data['qr_code'] = $request->file('qr_code')->store('packages', 'public');
+        }
+
         Package::create($data);
 
         return redirect()->route('admin.packages.index')->with('success', 'Package created successfully.');
@@ -29,6 +33,13 @@ class PackageController extends Controller
     {
         $data = $this->validatePackage($request, $package->id);
         $data['slug'] = Str::slug($data['name']);
+
+        if ($request->hasFile('qr_code')) {
+            if ($package->qr_code) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($package->qr_code);
+            }
+            $data['qr_code'] = $request->file('qr_code')->store('packages', 'public');
+        }
 
         $package->update($data);
 
@@ -59,6 +70,9 @@ class PackageController extends Controller
             'support_included' => 'boolean',
             'free_updates' => 'boolean',
             'commission' => 'nullable|numeric|min:0',
+            'hosting_fee' => 'nullable|numeric|min:0',
+            'hosting_fee_type' => 'nullable|in:none,mandatory,optional',
+            'qr_code' => 'nullable|image|mimes:jpeg,png,jpg,svg|max:2048',
         ]);
     }
 }

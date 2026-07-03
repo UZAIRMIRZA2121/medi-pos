@@ -9,12 +9,25 @@ class CustomerController extends Controller
     public function apiIndex() { return response()->json(Customer::orderBy("id", "desc")->get()); }
     public function store(Request $request) {
         $data = $request->validate(["name" => "required|string", "phone" => "required|string", "email" => "nullable|email", "age" => "nullable|integer", "gender" => "nullable|string", "address" => "nullable|string"]);
+        $user = auth()->user();
+        $data['user_id'] = $user->parent_id ?: $user->id;
+        
+        // Prevent duplicate by phone
+        if (!empty($data['phone']) && $data['phone'] !== '-') {
+            $existing = Customer::where('user_id', $data['user_id'])->where('phone', $data['phone'])->first();
+            if ($existing) {
+                return response()->json($existing);
+            }
+        }
+
         $customer = Customer::create($data);
         return response()->json($customer);
     }
     public function show(Customer $customer) { return response()->json($customer); }
     public function update(Request $request, Customer $customer) {
         $data = $request->validate(["name" => "required|string", "phone" => "required|string", "email" => "nullable|email", "age" => "nullable|integer", "gender" => "nullable|string", "address" => "nullable|string"]);
+        $user = auth()->user();
+        $data['user_id'] = $user->parent_id ?: $user->id;
         $customer->update($data);
         return response()->json($customer);
     }

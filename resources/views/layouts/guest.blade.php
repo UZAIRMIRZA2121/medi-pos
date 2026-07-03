@@ -18,16 +18,19 @@
     <style>
         body {
             display: flex;
-            align-items: center;
+            align-items: flex-start;
             justify-content: center;
-            height: 100vh;
+            min-height: 100vh;
             background: var(--bg);
             margin: 0;
+            padding: 40px 20px;
+            box-sizing: border-box;
+            overflow-y: auto;
         }
         .auth-container {
             width: 100%;
             max-width: 400px;
-            padding: 20px;
+            margin: auto;
         }
         .auth-logo {
             text-align: center;

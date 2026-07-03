@@ -1,13 +1,31 @@
 <x-guest-layout>
+    <style>
+        /* Increase max-width for this specific page so it can be side-by-side */
+        .auth-container { max-width: 800px !important; }
+    </style>
     @php
         $isManuallyInactive = $lastSubscription && $lastSubscription->status === 'inactive' && $lastSubscription->end_date && now()->lessThanOrEqualTo($lastSubscription->end_date);
+        
+        $pendingAmount = 0;
+        if (isset($storeUser) && $storeUser->package) {
+            $pkg = $storeUser->package;
+            $isRenewing = request()->has('renew') || ($lastSubscription && $lastSubscription->status !== 'pending');
+            
+            if ($isRenewing && $pkg->billing_type === 'one_time') {
+                $pendingAmount = $pkg->hosting_fee ?? 0;
+            } else {
+                $pendingAmount = $pkg->price;
+                if ($pkg->hosting_fee_type === 'mandatory') {
+                    $pendingAmount += ($pkg->hosting_fee ?? 0);
+                }
+            }
+        }
     @endphp
 
     <div style="text-align: center; margin-bottom: 20px;">
         <h2 style="color: #ef4444; font-weight: 700; font-size: 1.5rem; margin-bottom: 5px;">
             {{ $isManuallyInactive ? 'Account Inactive' : 'Subscription Inactive' }}
         </h2>
-        
         @if($isManuallyInactive)
             <p style="color: #64748b; font-size: 1rem; font-weight: 500; line-height: 1.5;">
                 Your account is inactive right now. Please contact administrative support on WhatsApp: <br>
@@ -16,7 +34,7 @@
                     03086452242
                 </a>
             </p>
-        @elseif($storeUser->package_id && $storeUser->package_id != 1 && $lastSubscription)
+        @elseif($storeUser->package_id && $lastSubscription)
             <p style="color: #64748b; font-size: 0.9rem;">
                 Your <strong>{{ $storeUser->package->name ?? 'Package' }}</strong> subscription 
                 @if($lastSubscription->end_date && now()->greaterThan($lastSubscription->end_date))
@@ -27,14 +45,14 @@
                 Please upload a new payment proof to renew.
             </p>
             <div style="background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; padding: 12px; border-radius: 6px; font-size: 1.1rem; font-weight: 600; margin-top: 10px;">
-                Pending Amount: PKR {{ number_format($storeUser->package->price, 2) }}
+                Pending Amount: PKR {{ number_format($pendingAmount, 2) }}
             </div>
-        @elseif($storeUser->package_id && $storeUser->package_id != 1)
+        @elseif($storeUser->package_id)
             <p style="color: #64748b; font-size: 0.9rem;">
                 You have selected the <strong>{{ $storeUser->package->name ?? 'Package' }}</strong>. Please complete your payment to activate it.
             </p>
             <div style="background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; padding: 12px; border-radius: 6px; font-size: 1.1rem; font-weight: 600; margin-top: 10px;">
-                Pending Amount: PKR {{ number_format($storeUser->package->price, 2) }}
+                Pending Amount: PKR {{ number_format($pendingAmount, 2) }}
             </div>
         @else
             <p style="color: #64748b; font-size: 0.9rem;">Your store is currently locked because you do not have an active subscription.</p>
@@ -92,16 +110,24 @@
 
         <div style="display: flex; flex-wrap: wrap; gap: 20px;">
             <div style="flex: 1; min-width: 250px;">
-                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 15px; margin-bottom: 20px;">
-                    <h4 style="margin: 0 0 10px 0; font-size: 1rem; color: #1e293b;">Payment Instructions</h4>
-                    <ul style="margin: 0; padding-left: 15px; color: #475569; font-size: 0.9rem; line-height: 1.5;">
-                        <li>Please pay the required amount for your selected package to our bank or mobile account.</li>
-                        <li><strong>JazzCash:</strong> 0300-0000000 (Account Title)</li>
-                        <li><strong>Bank:</strong> XYZ Bank, A/C: 123456789</li>
-                        <li style="margin-top: 5px;">Take a screenshot of the successful transaction and upload it below.</li>
-                    </ul>
+                    <div id="instructionBox" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 15px; margin-bottom: 20px;">
+                        <h4 style="margin: 0 0 10px 0; font-size: 1rem; color: #1e293b;">Payment Instructions</h4>
+                        <ul style="margin: 0; padding-left: 15px; color: #475569; font-size: 0.9rem; line-height: 1.5;">
+                            <li>Please pay the required amount for your selected package to our bank or mobile account.</li>
+                            <li><strong>JazzCash:</strong> 0308-6452242 (Uzair Anwar)</li>
+                            <li style="margin-top: 5px;">Take a screenshot of the successful transaction and upload it.</li>
+                        </ul>
+                    </div>
+
+                    @php
+                        $hasStaticPackageQR = isset($storeUser) && $storeUser->package && $storeUser->package->qr_code && (!isset($packages) || $packages->count() == 0);
+                        $staticQrSrc = $hasStaticPackageQR ? asset('storage/' . $storeUser->package->qr_code) : '';
+                    @endphp
+                    <div id="qrCodeContainer" style="display: {{ $hasStaticPackageQR ? 'block' : 'none' }}; text-align: center; border: 1px dashed #cbd5e1; padding: 15px; border-radius: 6px; background: #fff;">
+                        <h5 style="margin: 0 0 10px 0; font-size: 0.9rem; color: #64748b;">Scan to Pay</h5>
+                        <img id="qrCodeImage" src="{{ $staticQrSrc }}" alt="Bank QR Code" style="max-width: 100%; max-height: 300px; object-fit: contain; border-radius: 4px;">
+                    </div>
                 </div>
-            </div>
 
             <div style="flex: 1; min-width: 250px;">
                 <form method="POST" action="{{ route('subscription.payment.upload') }}" enctype="multipart/form-data">
@@ -110,14 +136,182 @@
                     @if(isset($packages) && $packages->count() > 0)
                         <div class="form-group" style="margin-bottom: 20px;">
                             <label style="display: block; font-weight: 600; margin-bottom: 8px; color: #1e293b;">Select Package *</label>
-                            <select name="package_id" class="input" required style="padding: 8px; width: 100%;">
-                                <option value="">-- Choose a Package --</option>
+                            <select name="package_id" id="packageSelect" class="input" required style="padding: 8px; width: 100%;">
+                                <option value="" data-price="0" data-hosting-fee="0" data-hosting-type="none" data-qrcode="">-- Choose a Package --</option>
                                 @foreach($packages as $pkg)
-                                    <option value="{{ $pkg->id }}">{{ $pkg->name }} - PKR {{ number_format($pkg->price, 2) }} / {{ str_replace('_', ' ', $pkg->billing_type) }}</option>
+                                    <option value="{{ $pkg->id }}" 
+                                        data-price="{{ $pkg->price }}" 
+                                        data-hosting-fee="{{ $pkg->hosting_fee }}" 
+                                        data-hosting-type="{{ $pkg->hosting_fee_type }}" 
+                                        data-qrcode="{{ $pkg->qr_code ? asset('storage/' . $pkg->qr_code) : '' }}">
+                                        {{ $pkg->name }} - PKR {{ number_format($pkg->price, 2) }} / {{ str_replace('_', ' ', $pkg->billing_type) }}
+                                    </option>
                                 @endforeach
                             </select>
                         </div>
+                        
+                        <div id="dynamicPriceDisplay" style="display: none; background: #eff6ff; border: 2px dashed #3b82f6; color: #1e3a8a; padding: 20px; border-radius: 8px; text-align: center; margin-bottom: 20px;">
+                            <div style="font-size: 1rem; color: #64748b; font-weight: 600; margin-bottom: 5px;" id="dynamicPriceLabel">Required Amount</div>
+                            <div style="font-size: 2rem; font-weight: 800; color: #2563eb;">
+                                PKR <span id="dynamicPriceValue">0.00</span>
+                            </div>
+                            
+                            <div id="hostingNotice" style="display: none; font-size: 0.85rem; color: #3b82f6; margin-top: 8px; font-weight: 500;">
+                                Includes mandatory PKR <span id="mandatoryHostingFee">0</span>/year for cloud hosting.
+                            </div>
+
+                            <div id="optionalHostingContainer" style="display: none; margin-top: 15px; border-top: 1px solid #bfdbfe; padding-top: 12px; text-align: left;">
+                                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.95rem; color: #1e293b; font-weight: 500;">
+                                    <input type="checkbox" name="includes_hosting" id="includesHostingCheckbox" value="1" style="width: 18px; height: 18px;">
+                                    Add Cloud Hosting Access (PKR <span id="optionalHostingFee">0</span> / year)
+                                </label>
+                            </div>
+                        </div>
+
+                        <script>
+                            document.addEventListener('DOMContentLoaded', function() {
+                                const packageSelect = document.getElementById('packageSelect');
+                                const dynamicPriceDisplay = document.getElementById('dynamicPriceDisplay');
+                                const dynamicPriceValue = document.getElementById('dynamicPriceValue');
+                                
+                                const qrCodeContainer = document.getElementById('qrCodeContainer');
+                                const qrCodeImage = document.getElementById('qrCodeImage');
+                                
+                                const hostingNotice = document.getElementById('hostingNotice');
+                                const mandatoryHostingFeeSpan = document.getElementById('mandatoryHostingFee');
+                                
+                                const optionalHostingContainer = document.getElementById('optionalHostingContainer');
+                                const optionalHostingFeeSpan = document.getElementById('optionalHostingFee');
+                                const includesHostingCheckbox = document.getElementById('includesHostingCheckbox');
+
+                                let basePrice = 0;
+                                let hostingFee = 0;
+                                let hostingType = 'none';
+
+                                function updatePriceDisplay() {
+                                    let total = basePrice;
+                                    
+                                    if (hostingType === 'mandatory') {
+                                        total += hostingFee;
+                                        hostingNotice.style.display = 'block';
+                                        mandatoryHostingFeeSpan.textContent = hostingFee.toLocaleString('en-US');
+                                        optionalHostingContainer.style.display = 'none';
+                                    } else if (hostingType === 'optional') {
+                                        hostingNotice.style.display = 'none';
+                                        optionalHostingContainer.style.display = 'block';
+                                        optionalHostingFeeSpan.textContent = hostingFee.toLocaleString('en-US');
+                                        
+                                        if (includesHostingCheckbox.checked) {
+                                            total += hostingFee;
+                                        }
+                                    } else {
+                                        hostingNotice.style.display = 'none';
+                                        optionalHostingContainer.style.display = 'none';
+                                    }
+
+                                    if (total > 0) {
+                                        dynamicPriceDisplay.style.display = 'block';
+                                        dynamicPriceValue.textContent = total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                                    } else {
+                                        dynamicPriceDisplay.style.display = 'none';
+                                    }
+                                }
+
+                                if (packageSelect) {
+                                    packageSelect.addEventListener('change', function() {
+                                        const selectedOption = this.options[this.selectedIndex];
+                                        
+                                        basePrice = parseFloat(selectedOption.getAttribute('data-price')) || 0;
+                                        hostingFee = parseFloat(selectedOption.getAttribute('data-hosting-fee')) || 0;
+                                        hostingType = selectedOption.getAttribute('data-hosting-type') || 'none';
+                                        const qrCode = selectedOption.getAttribute('data-qrcode') || '';
+
+                                        // Reset checkbox on package change
+                                        includesHostingCheckbox.checked = false;
+                                        
+                                        // QR Code Logic
+                                        if (qrCode) {
+                                            qrCodeImage.src = qrCode;
+                                            qrCodeContainer.style.display = 'block';
+                                        } else {
+                                            qrCodeImage.src = '';
+                                            qrCodeContainer.style.display = 'none';
+                                        }
+                                        
+                                        updatePriceDisplay();
+                                    });
+                                }
+
+                                if (includesHostingCheckbox) {
+                                    includesHostingCheckbox.addEventListener('change', updatePriceDisplay);
+                                }
+                            });
+                        </script>
                     @endif
+
+                    <div class="form-group" style="margin-bottom: 20px;">
+                        <label style="display: block; font-weight: 600; margin-bottom: 8px; color: #1e293b;">Payment Method *</label>
+                        <select name="payment_method" id="paymentMethodSelect" class="input" required style="padding: 8px; width: 100%;">
+                            <option value="">-- Select Method --</option>
+                            <option value="jazzcash">JazzCash</option>
+                            <option value="easypaisa">EasyPaisa</option>
+                            <option value="bank">Bank Transfer</option>
+                        </select>
+                    </div>
+
+                    <div id="senderDetailsContainer" style="display: none; background: #f8fafc; border: 1px solid #e2e8f0; padding: 15px; border-radius: 6px; margin-bottom: 20px;">
+                        <div class="form-group" id="bankNameGroup" style="display: none; margin-bottom: 15px;">
+                            <label style="display: block; font-weight: 600; margin-bottom: 8px; color: #1e293b;">Sender Bank Name *</label>
+                            <input type="text" name="sender_bank_name" id="senderBankName" class="input" style="padding: 8px; width: 100%;" placeholder="e.g. Meezan Bank">
+                        </div>
+                        
+                        <div class="form-group" style="margin-bottom: 15px;">
+                            <label style="display: block; font-weight: 600; margin-bottom: 8px; color: #1e293b;">Sender Account Name *</label>
+                            <input type="text" name="sender_account_name" id="senderAccountName" class="input" style="padding: 8px; width: 100%;" placeholder="e.g. John Doe">
+                        </div>
+
+                        <div class="form-group">
+                            <label style="display: block; font-weight: 600; margin-bottom: 8px; color: #1e293b;">Sender Account Number *</label>
+                            <input type="text" name="sender_account_number" id="senderAccountNumber" class="input" style="padding: 8px; width: 100%;" placeholder="e.g. 03001234567 or IBAN">
+                        </div>
+                    </div>
+
+                    <script>
+                        document.addEventListener('DOMContentLoaded', function() {
+                            const paymentMethodSelect = document.getElementById('paymentMethodSelect');
+                            const senderDetailsContainer = document.getElementById('senderDetailsContainer');
+                            const bankNameGroup = document.getElementById('bankNameGroup');
+                            
+                            const senderBankName = document.getElementById('senderBankName');
+                            const senderAccountName = document.getElementById('senderAccountName');
+                            const senderAccountNumber = document.getElementById('senderAccountNumber');
+
+                            if (paymentMethodSelect) {
+                                paymentMethodSelect.addEventListener('change', function() {
+                                    const method = this.value;
+                                    
+                                    if (method) {
+                                        senderDetailsContainer.style.display = 'block';
+                                        senderAccountName.required = true;
+                                        senderAccountNumber.required = true;
+                                        
+                                        if (method === 'bank') {
+                                            bankNameGroup.style.display = 'block';
+                                            senderBankName.required = true;
+                                        } else {
+                                            bankNameGroup.style.display = 'none';
+                                            senderBankName.required = false;
+                                        }
+                                    } else {
+                                        senderDetailsContainer.style.display = 'none';
+                                        senderAccountName.required = false;
+                                        senderAccountNumber.required = false;
+                                        senderBankName.required = false;
+                                    }
+                                });
+                            }
+                        });
+                    </script>
 
                     <div class="form-group" style="margin-bottom: 20px;">
                         <label style="display: block; font-weight: 600; margin-bottom: 8px; color: #1e293b;">Description / Transaction ID</label>

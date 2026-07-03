@@ -17,18 +17,9 @@ class SyncController extends Controller
         $userId = $request->input('user_id');
         $payload = $request->input('payload', []);
 
-        $apiUrl = env('CLOUD_API_URL', 'https://medipos.msons-shop.com/api');
-        
-        try {
-            $response = \Illuminate\Support\Facades\Http::post($apiUrl . '/sync/check-access', [
-                'user_id' => $userId
-            ]);
-            
-            if (!$response->successful() || $response->json('sync_access') == 0) {
-                return response()->json(['status' => 'error', 'message' => 'Unauthorized: Sync Access Revoked by Super Admin.'], 403);
-            }
-        } catch (\Exception $e) {
-            return response()->json(['status' => 'error', 'message' => 'Failed to connect to Live Server to verify sync access.'], 500);
+        $user = DB::table('users')->where('id', $userId)->first();
+        if (!$user || !$user->sync_access) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized: Sync Access Revoked by Super Admin.'], 403);
         }
         
         DB::beginTransaction();
@@ -92,18 +83,9 @@ class SyncController extends Controller
         $userId = $request->input('user_id');
         $lastSync = $request->input('last_sync', '1970-01-01 00:00:00');
 
-        $apiUrl = env('CLOUD_API_URL', 'https://medipos.msons-shop.com/api');
-        
-        try {
-            $response = \Illuminate\Support\Facades\Http::post($apiUrl . '/sync/check-access', [
-                'user_id' => $userId
-            ]);
-            
-            if (!$response->successful() || $response->json('sync_access') == 0) {
-                return response()->json(['status' => 'error', 'message' => 'Unauthorized: Sync Access Revoked by Super Admin.'], 403);
-            }
-        } catch (\Exception $e) {
-            return response()->json(['status' => 'error', 'message' => 'Failed to connect to Live Server to verify sync access.'], 500);
+        $user = DB::table('users')->where('id', $userId)->first();
+        if (!$user || !$user->sync_access) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized: Sync Access Revoked by Super Admin.'], 403);
         }
         
         $tables = ['categories', 'suppliers', 'customers', 'medicines', 'sales', 'expenses', 'purchase_orders', 'staff', 'business_settings', 'print_settings'];

@@ -13,7 +13,7 @@ class SyncDatabase extends Command
      *
      * @var string
      */
-    protected $signature = 'sync:run';
+    protected $signature = 'sync:run {--user= : The ID of the specific user to sync}';
 
     /**
      * The console command description.
@@ -38,10 +38,17 @@ class SyncDatabase extends Command
 
         $apiUrl = config('app.cloud_api_url', 'http://127.0.0.1:8000/api');
         
-        $owners = \App\Models\User::whereNull('parent_id')->get();
+        $specificUserId = $this->option('user');
+
+        if ($specificUserId) {
+            $owners = \App\Models\User::where('id', $specificUserId)->where('type', 'store')->get();
+        } else {
+            $owners = \App\Models\User::whereNull('parent_id')->where('type', 'store')->get();
+        }
+
         if ($owners->isEmpty()) {
             // Fallback just in case
-            $first = \App\Models\User::first();
+            $first = \App\Models\User::where('type', 'store')->first();
             if ($first) {
                 $owners = collect([$first]);
             } else {
@@ -92,8 +99,12 @@ class SyncDatabase extends Command
                     }
                 } else {
                     $msg = $response->json('message') ?? 'Unknown Error';
-                    $this->error("Cloud API returned an error during push: " . $msg);
-                    return 1;
+                    $this->error("Cloud API returned an error during push: " . ($response->json('message') ?? 'Unknown Error'));
+                    if ($specificUserId) {
+                        return 1;
+                    } else {
+                        continue;
+                    }
                 }
             } catch (\Exception $e) {
                 $this->error("Failed to connect to Cloud API for pushing: " . $e->getMessage());
@@ -155,8 +166,12 @@ class SyncDatabase extends Command
                 }
             } else {
                 $msg = $response->json('message') ?? 'Unknown Error';
-                $this->error("Cloud API returned an error during pull: " . $msg);
-                return 1;
+                $this->error("Cloud API returned an error during pull: " . ($response->json('message') ?? 'Unknown Error'));
+                if ($specificUserId) {
+                    return 1;
+                } else {
+                    continue;
+                }
             }
         } catch (\Exception $e) {
             $this->error("Failed to connect to Cloud API for pulling: " . $e->getMessage());

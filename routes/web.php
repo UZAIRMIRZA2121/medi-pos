@@ -90,21 +90,48 @@ Route::middleware(['auth', 'subscription.active'])->group(function () {
     Route::get('/subscription/payment', [App\Http\Controllers\SubscriptionController::class, 'payment'])->name('subscription.payment');
     Route::post('/subscription/payment', [App\Http\Controllers\SubscriptionController::class, 'uploadProof'])->name('subscription.payment.upload');
 
-    Route::get('/profile', [App\Http\Controllers\ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('/profile', [App\Http\Controllers\ProfileController::class, 'update'])->name('profile.update');
-    Route::delete('/profile', [App\Http\Controllers\ProfileController::class, 'destroy'])->name('profile.destroy');
+    // Profile routes moved to privilege middleware group above
     
     // Manual Sync for Local POS
     Route::post('/manual-sync', function () {
-        $exitCode = \Illuminate\Support\Facades\Artisan::call('sync:run');
-        if ($exitCode === 0) {
-            return back()->with('success', 'Manual Sync Completed Successfully!');
-        } else {
-            $output = \Illuminate\Support\Facades\Artisan::output();
-            if (str_contains($output, 'Unauthorized: Sync Access Revoked')) {
-                return back()->with('error', 'Sync Failed: Sync Access Revoked by Super Admin.');
+        $userId = \Illuminate\Support\Facades\Auth::id() ?? (\App\Models\User::first()->id ?? 1);
+        $apiUrl = env('CLOUD_API_URL', 'https://medipos.msons-shop.com/api');
+
+        \Illuminate\Support\Facades\Log::info("====================================");
+        \Illuminate\Support\Facades\Log::info("Manual Sync Triggered for User ID: {$userId}");
+        \Illuminate\Support\Facades\Log::info("Checking sync access at: {$apiUrl}/sync/check-access");
+
+        try {
+            $response = \Illuminate\Support\Facades\Http::post($apiUrl . '/sync/check-access', [
+                'user_id' => $userId
+            ]);
+           
+            \Illuminate\Support\Facades\Log::info("API Response Status: " . $response->status());
+            \Illuminate\Support\Facades\Log::info("API Response Body: " . $response->body());
+
+            // Check if response is 200 OK AND sync_access is explicitly 1
+            if ($response->successful() && $response->json('sync_access') == 1) {
+                \Illuminate\Support\Facades\Log::info("Access Granted. Starting Artisan sync:run...");
+                $exitCode = \Illuminate\Support\Facades\Artisan::call('sync:run', [
+                    '--user' => $userId
+                ]);
+                \Illuminate\Support\Facades\Log::info("Artisan command finished with exit code: {$exitCode}");
+
+                if ($exitCode === 0) {
+                    \Illuminate\Support\Facades\Log::info("Manual Sync Completed Successfully!");
+                    return back()->with('success', 'Sync Completed Successfully!');
+                } else {
+                    $output = \Illuminate\Support\Facades\Artisan::output();
+                    \Illuminate\Support\Facades\Log::error("sync:run failed. Output: {$output}");
+                    return back()->with('error', 'Sync Failed. Please check logs for details.');
+                }
+            } else {
+                 \Illuminate\Support\Facades\Log::warning("Access Denied by Live Server or Invalid Response.");
+                 return back()->with('error', 'Sync Failed: Sync Access Revoked by Super Admin.');
             }
-            return back()->with('error', 'Sync Failed. Please check logs for details.');
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error("Exception connecting to Live Server: " . $e->getMessage());
+            return back()->with('error', 'Failed to connect to Live Server to verify sync access.');
         }
     })->name('manual.sync');
 

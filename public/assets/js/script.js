@@ -480,16 +480,92 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Global Modal Navigation
   document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+      const openModal = document.querySelector('.modal-overlay:not(.hidden)');
+      if (openModal) {
+        e.preventDefault();
+        const closeBtn = openModal.querySelector('.modal-close, .btn-danger.btn-sm');
+        if (closeBtn) {
+          closeBtn.click();
+        } else {
+          openModal.classList.add('hidden');
+        }
+        return;
+      }
+    }
+    
+    // Specifically for Invoice Modal Print on Enter
     const invoiceModal = document.getElementById('invoiceModal');
     if (invoiceModal && !invoiceModal.classList.contains('hidden')) {
       if (e.key === 'Enter') {
         e.preventDefault();
         printInvoice();
-      } else if (e.key === 'Escape') {
-        e.preventDefault();
-        closeInvoiceModal();
       }
       return;
+    }
+
+    // Navigation for Held Bills Modal
+    const heldBillsModal = document.getElementById('heldBillsModal');
+    if (heldBillsModal && !heldBillsModal.classList.contains('hidden')) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const rows = Array.from(heldBillsModal.querySelectorAll('.held-bill-row'));
+        if (!rows.length) return;
+        let currentIndex = rows.findIndex(r => r.classList.contains('selected-bill'));
+        if (currentIndex === -1) currentIndex = 0;
+        
+        let newIndex = currentIndex;
+        if (e.key === 'ArrowDown') newIndex = Math.min(rows.length - 1, currentIndex + 1);
+        if (e.key === 'ArrowUp') newIndex = Math.max(0, currentIndex - 1);
+        
+        // Deselect current
+        rows[currentIndex].classList.remove('selected-bill');
+        rows[currentIndex].style.border = '1px solid var(--border)';
+        rows[currentIndex].style.background = '#fff';
+        rows[currentIndex].querySelector('div > div:first-child').style.color = 'inherit';
+        
+        // Select new
+        rows[newIndex].classList.add('selected-bill');
+        rows[newIndex].style.border = '1px solid var(--primary)';
+        rows[newIndex].style.background = '#f0f7ff';
+        rows[newIndex].querySelector('div > div:first-child').style.color = 'var(--primary)';
+        
+        rows[newIndex].scrollIntoView({ block: 'nearest' });
+      }
+
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const selectedRow = heldBillsModal.querySelector('.selected-bill');
+        if (selectedRow) {
+          const restoreBtn = selectedRow.querySelector('.restore-btn');
+          if (restoreBtn) restoreBtn.click();
+        } else {
+          const firstRestoreBtn = heldBillsModal.querySelector('.btn-outline');
+          if (firstRestoreBtn) firstRestoreBtn.click();
+        }
+      }
+
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        const selectedRow = heldBillsModal.querySelector('.selected-bill');
+        if (selectedRow) {
+          const deleteBtn = selectedRow.querySelector('.btn-danger');
+          if (deleteBtn) deleteBtn.click();
+        }
+      }
+      return;
+    }
+  });
+
+  // Close modal when clicking outside (on the overlay)
+  document.addEventListener('click', function(e) {
+    if (e.target.classList.contains('modal-overlay')) {
+      const closeBtn = e.target.querySelector('.modal-close, .btn-danger.btn-sm');
+      if (closeBtn) {
+        closeBtn.click();
+      } else {
+        e.target.classList.add('hidden');
+      }
     }
   });
 
@@ -498,8 +574,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const searchEl = document.getElementById('posSearch');
     if (!searchEl) return; // Only active if search element exists (meaning we are on POS page)
     
-    const invoiceModal = document.getElementById('invoiceModal');
-    if (invoiceModal && !invoiceModal.classList.contains('hidden')) return; // Block if modal open
+    // Block POS keyboard shortcuts if ANY modal is open
+    const anyModalOpen = document.querySelector('.modal-overlay:not(.hidden)');
+    if (anyModalOpen) return;
 
     const isSearchFocused = document.activeElement === searchEl;
 
@@ -509,7 +586,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const fields = [
         document.getElementById('posDiscount'),
         document.getElementById('posTax'),
-        document.getElementById('posPaid')
+        document.getElementById('posPaid'),
+        document.getElementById('heldBillsBtn1'),
+        document.getElementById('heldBillsBtn2'),
+        document.getElementById('holdBillBtn')
       ].filter(Boolean);
 
       if (fields.length > 0) {
@@ -520,6 +600,30 @@ document.addEventListener('DOMContentLoaded', () => {
         } else {
           fields[currentIndex + 1].focus();
           fields[currentIndex + 1].select();
+        }
+      }
+      return;
+    }
+
+    // Alt: Cycle focus through Customer, Quick Add, Payment Method, Invoice Notes
+    if (e.key === 'Alt') {
+      e.preventDefault();
+      const fields = [
+        document.getElementById('posCustomer'),
+        document.getElementById('posQuickCustomerBtn'),
+        document.getElementById('posPayment'),
+        document.getElementById('posNotes')
+      ].filter(Boolean);
+
+      if (fields.length > 0) {
+        const currentIndex = fields.indexOf(document.activeElement);
+        if (currentIndex === -1 || currentIndex === fields.length - 1) {
+          fields[0].focus();
+          // if it's a select or input, we can't always select(), but for text inputs we can
+          if(fields[0].select) fields[0].select();
+        } else {
+          fields[currentIndex + 1].focus();
+          if(fields[currentIndex + 1].select) fields[currentIndex + 1].select();
         }
       }
       return;
@@ -801,9 +905,9 @@ async function checkout() {
       if (document.getElementById('autoPrint')?.checked) {
           setTimeout(printInvoice, 300);
       }
-
       btn.innerHTML = origText;
       btn.disabled = false;
+
   } catch(e) {
       toast(e.message, 'danger');
       const btn = document.getElementById('checkoutBtn');
@@ -811,6 +915,108 @@ async function checkout() {
       btn.disabled = false;
   }
 }
+
+// ============================================================
+// HOLD BILL FUNCTIONALITY
+// ============================================================
+function holdBill() {
+  if (!cart.length) { toast('Cart is empty!', 'warning'); return; }
+  let heldBills = JSON.parse(localStorage.getItem('heldBills') || '[]');
+  const bill = {
+    id: Date.now(),
+    date: new Date().toLocaleString(),
+    cart: [...cart],
+    customer_id: document.getElementById('posCustomer').value,
+    discount: document.getElementById('posDiscount').value,
+    tax: document.getElementById('posTax').value,
+    payment_method: document.getElementById('posPayment').value,
+    notes: document.getElementById('posNotes').value,
+    total: document.getElementById('sumGrandTotal').innerText
+  };
+  heldBills.push(bill);
+  localStorage.setItem('heldBills', JSON.stringify(heldBills));
+  clearCart();
+  updateHeldBillsCount();
+  toast('Bill held successfully!', 'success');
+}
+
+function updateHeldBillsCount() {
+  let heldBills = JSON.parse(localStorage.getItem('heldBills') || '[]');
+  const btns = document.querySelectorAll('.held-bills-btn');
+  btns.forEach(btn => {
+    btn.innerText = `Held Bills (${heldBills.length})`;
+  });
+}
+
+function showHeldBills() {
+  let heldBills = JSON.parse(localStorage.getItem('heldBills') || '[]');
+  const list = document.getElementById('heldBillsList');
+  if (!heldBills.length) {
+    list.innerHTML = '<div style="padding:20px; text-align:center; color:var(--text-muted)">No held bills.</div>';
+  } else {
+    let html = '';
+    // Reverse loop to show most recent first, while keeping original index
+    for (let i = heldBills.length - 1; i >= 0; i--) {
+      const b = heldBills[i];
+      const isSelected = (i === heldBills.length - 1);
+      html += `
+      <div class="held-bill-row ${isSelected ? 'selected-bill' : ''}" data-index="${i}" style="padding:12px; border:1px solid ${isSelected ? 'var(--primary)' : 'var(--border)'}; border-radius:6px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; background:${isSelected ? '#f0f7ff' : '#fff'}; transition: all 0.2s;">
+        <div>
+          <div style="font-weight:600; margin-bottom:4px; color:${isSelected ? 'var(--primary)' : 'inherit'}">Bill #${b.id} - ${b.date}</div>
+          <div style="font-size:13px; color:var(--text-muted)">Items: ${b.cart.length} | Total: ${b.total}</div>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-outline btn-sm restore-btn" onclick="restoreHeldBill(${i})">Restore</button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="deleteHeldBill(${i})">&times;</button>
+        </div>
+      </div>
+      `;
+    }
+    list.innerHTML = html;
+  }
+  document.getElementById('heldBillsModal').classList.remove('hidden');
+}
+
+function closeHeldBillsModal() {
+  document.getElementById('heldBillsModal').classList.add('hidden');
+}
+
+function restoreHeldBill(index) {
+  if (cart.length) {
+    if (!confirm('Current cart will be cleared. Continue?')) return;
+  }
+  let heldBills = JSON.parse(localStorage.getItem('heldBills') || '[]');
+  const b = heldBills[index];
+  if (!b) return;
+
+  cart = b.cart;
+  try { if (document.getElementById('posCustomer')) document.getElementById('posCustomer').value = b.customer_id || ""; } catch(e){}
+  try { if (document.getElementById('posDiscount')) document.getElementById('posDiscount').value = b.discount || 0; } catch(e){}
+  try { if (document.getElementById('posTax')) document.getElementById('posTax').value = b.tax || 0; } catch(e){}
+  try { if (document.getElementById('posPayment')) document.getElementById('posPayment').value = b.payment_method || "Cash"; } catch(e){}
+  try { if (document.getElementById('posNotes')) document.getElementById('posNotes').value = b.notes || ""; } catch(e){}
+  
+  renderCart();
+  closeHeldBillsModal();
+  deleteHeldBill(index);
+  toast('Bill restored!', 'success');
+}
+
+function deleteHeldBill(index) {
+  let heldBills = JSON.parse(localStorage.getItem('heldBills') || '[]');
+  heldBills.splice(index, 1);
+  localStorage.setItem('heldBills', JSON.stringify(heldBills));
+  updateHeldBillsCount();
+  const modal = document.getElementById('heldBillsModal');
+  if (modal && !modal.classList.contains('hidden')) {
+    showHeldBills();
+  }
+}
+
+// Call update on load
+document.addEventListener('DOMContentLoaded', () => {
+    updateHeldBillsCount();
+});
 
 // ============================================================
 // INVOICE MODAL
@@ -2953,5 +3159,90 @@ async function deleteStaff(id) {
     syncData();
   } catch(e) {
     toast(e.message, 'danger');
+  }
+}
+
+// ============================================================
+// QUICK ADD CUSTOMER
+// ============================================================
+function openQuickCustomerModal() {
+  const input = document.getElementById('quickCustomerInfo');
+  input.value = '';
+  document.getElementById('quickCustomerModal').classList.remove('hidden');
+  
+  // Use requestAnimationFrame followed by a slight timeout to ensure it focuses
+  requestAnimationFrame(() => {
+    setTimeout(() => {
+      input.focus();
+    }, 50);
+  });
+}
+
+function closeQuickCustomerModal() {
+  document.getElementById('quickCustomerModal').classList.add('hidden');
+}
+
+async function saveQuickCustomer() {
+  const info = document.getElementById('quickCustomerInfo').value.trim();
+  if (!info) {
+    toast('Please enter customer info', 'warning');
+    return;
+  }
+  
+  let payload = { name: '', phone: '', email: null, age: null, gender: null, address: null };
+  if (!/^\d/.test(info)) {
+    // If it's just a text/name (e.g. "uzais9237"), do not save to database.
+    // Just place it in the Invoice Notes.
+    const notesInput = document.getElementById('posNotes');
+    if (notesInput) {
+        notesInput.value = info;
+    }
+    toast('Name added to invoice notes (not saved to database)', 'info');
+    closeQuickCustomerModal();
+    return;
+  }
+
+  // It's a phone number, proceed to save to database
+  payload.phone = info;
+  payload.name = 'Customer ' + info;
+
+  try {
+    const btn = document.querySelector('#quickCustomerModal .btn-primary');
+    const oldText = btn.innerHTML;
+    btn.innerHTML = 'Saving...';
+    btn.disabled = true;
+
+    // Use /api/customers if API route exists for store? No, web.php has Route::resource('customers')
+    const res = await api('/customers', 'POST', payload);
+
+    btn.innerHTML = oldText;
+    btn.disabled = false;
+
+    toast('Customer added successfully', 'success');
+    closeQuickCustomerModal();
+    
+    // Refresh customers
+    await syncData();
+    
+    // Auto select new customer
+    if (res && res.id) {
+        const custSel = document.getElementById('posCustomer');
+        if (custSel) {
+            custSel.value = res.id;
+        }
+    } else {
+       // Find highest ID customer as it was just added
+       const custs = store.get('customers');
+       if (custs.length > 0) {
+           const maxCust = custs.reduce((prev, current) => (prev.id > current.id) ? prev : current);
+           document.getElementById('posCustomer').value = maxCust.id;
+       }
+    }
+
+  } catch (err) {
+    toast(err.message, 'danger');
+    const btn = document.querySelector('#quickCustomerModal .btn-primary');
+    btn.innerHTML = 'Save';
+    btn.disabled = false;
   }
 }

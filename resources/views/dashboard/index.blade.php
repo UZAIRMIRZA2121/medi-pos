@@ -26,16 +26,16 @@
                     </div>
                 @else
                     @php
-                        $daysLeft = \Carbon\Carbon::now()->diffInDays(\Carbon\Carbon::parse($subscription->end_date), false);
+                        $daysLeft = \Carbon\Carbon::now()->startOfDay()->diffInDays(\Carbon\Carbon::parse($subscription->end_date)->startOfDay(), false);
                     @endphp
                     <div style="text-align: right;">
                         <div style="font-size: 0.8rem; color: #64748b; text-transform: uppercase; font-weight: 600; letter-spacing: 1px;">Time Left</div>
                         @if($daysLeft < 0)
                             <div style="font-size: 1.1rem; font-weight: 800; color: #ef4444;">Expired</div>
                         @elseif($daysLeft <= 7)
-                            <div style="font-size: 1.1rem; font-weight: 800; color: #f59e0b;">{{ ceil($daysLeft) }} Days</div>
+                            <div style="font-size: 1.1rem; font-weight: 800; color: #f59e0b;">{{ $daysLeft }} Days</div>
                         @else
-                            <div style="font-size: 1.1rem; font-weight: 800; color: #10b981;">{{ ceil($daysLeft) }} Days</div>
+                            <div style="font-size: 1.1rem; font-weight: 800; color: #10b981;">{{ $daysLeft }} Days</div>
                         @endif
                     </div>
                 @endif
@@ -161,7 +161,7 @@
               @if(isset($lowStockItems) && count($lowStockItems) > 0)
                   @foreach($lowStockItems as $item)
                   <div class="alert-item">
-                    <div><div class="name">{{ $item->name }}</div><div class="meta">Stock: {{ $item->stock_quantity }} | Min: {{ $item->low_stock_level }}</div></div>
+                    <div><div class="name">{{ $item->name }}</div><div class="meta">Pack: {{ $item->items_per_pack > 0 ? floor($item->stock_quantity / $item->items_per_pack) : $item->stock_quantity }} | Min Pack: {{ $item->items_per_pack > 0 ? floor($item->low_stock_level / $item->items_per_pack) : $item->low_stock_level }}</div></div>
                     <span class="badge badge-warning">Low</span>
                   </div>
                   @endforeach

@@ -29,7 +29,7 @@
       <span class="brand-name" style="font-weight: 700; letter-spacing: -0.5px;">Medi<span style="color: #60A5FA;">POS</span></span>
       <span class="brand-sub">POS System</span>
     </div>
-    <button class="sidebar-close" id="sidebarClose">×</button>
+    <button class="sidebar-close" id="sidebarClose"></button>
   </div>
 
   <nav class="sidebar-nav">

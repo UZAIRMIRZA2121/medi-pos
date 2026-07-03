@@ -10,19 +10,49 @@
         <!-- LEFT: Medicine browser + Cart -->
         <div class="pos-left">
 
-          <!-- Search & Filter bar -->
-          <div class="card pos-search-card">
-            <div class="pos-topbar">
-              <div class="pos-search-box">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <input type="text" id="posSearch" class="pos-search-input" placeholder="Search medicine by name, generic or barcode..."/>
-                <button class="pos-search-clear hidden" id="posSearchClear" onclick="clearPosSearch()">×</button>
+          <!-- TOP ROW: Search/Categories (Left) and Customer/Notes (Right) -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
+            <!-- Search & Filter bar -->
+            <div class="card pos-search-card" style="margin-bottom: 0;">
+              <div class="pos-topbar">
+                <div class="pos-search-box">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <input type="text" id="posSearch" class="pos-search-input" placeholder="Search medicine by name, generic or barcode..."/>
+                  <button class="pos-search-clear hidden" id="posSearchClear" onclick="clearPosSearch()"></button>
+                </div>
+                <select id="posCatFilter" class="input input-sm" style="width:160px;flex-shrink:0">
+                  <option value="">All Categories</option>
+                </select>
               </div>
-              <select id="posCatFilter" class="input input-sm" style="width:160px;flex-shrink:0">
-                <option value="">All Categories</option>
-              </select>
+              <div class="pos-cat-tabs" id="posCatTabs"></div>
             </div>
-            <div class="pos-cat-tabs" id="posCatTabs"></div>
+
+            <!-- Notes + Customer row -->
+            <div class="card" style="margin-bottom: 0;">
+              <div class="pos-bottom-row" style="flex-wrap: wrap; height: 100%; align-content: flex-start;">
+                <div class="form-group" style="flex:1; min-width: 45%;">
+                  <label>Customer</label>
+                  <div style="display: flex; gap: 4px;">
+                    <select id="posCustomer" class="input" style="flex: 1;">
+                      <option value="">Walk-in Customer</option>
+                    </select>
+                    <button type="button" id="posQuickCustomerBtn" class="btn btn-sm btn-outline" style="padding: 0 10px;" onclick="openQuickCustomerModal()" title="Quick Add Customer">+</button>
+                  </div>
+                </div>
+                <div class="form-group" style="flex:1; min-width: 45%;">
+                  <label>Payment Method</label>
+                  <select id="posPayment" class="input">
+                    <option value="cash">Cash</option>
+                    <option value="card">Card</option>
+                    <option value="online">Online Payment</option>
+                  </select>
+                </div>
+                <div class="form-group" style="flex:1 1 100%; margin-top: 8px;">
+                  <label>Invoice Notes</label>
+                  <input type="text" id="posNotes" class="input" placeholder="Optional notes..."/>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
@@ -57,29 +87,7 @@
             </div>
           </div>
 
-          <!-- Notes + Customer row -->
-          <div class="card">
-            <div class="pos-bottom-row">
-              <div class="form-group" style="flex:1">
-                <label>Customer</label>
-                <select id="posCustomer" class="input">
-                  <option value="">Walk-in Customer</option>
-                </select>
-              </div>
-              <div class="form-group" style="flex:1">
-                <label>Payment Method</label>
-                <select id="posPayment" class="input">
-                  <option value="cash">Cash</option>
-                  <option value="card">Card</option>
-                  <option value="online">Online Payment</option>
-                </select>
-              </div>
-              <div class="form-group" style="flex:2">
-                <label>Invoice Notes</label>
-                <input type="text" id="posNotes" class="input" placeholder="Optional notes..."/>
-              </div>
-            </div>
-          </div>
+
 
         </div>
 
@@ -110,8 +118,12 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 010-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 000-5C13 2 12 7 12 7z"/></svg>
               Generate Invoice
             </button>
-            <button class="btn btn-ghost btn-full" onclick="clearCart()">Clear Cart</button>
-            <label style="display:flex; align-items:center; gap:8px; margin-top:12px; font-size:13px; cursor:pointer; color:var(--text-muted)">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px;">
+              <button class="btn btn-outline btn-full held-bills-btn" onclick="showHeldBills()" id="heldBillsBtn1">Held Bills (0)</button>
+              <button class="btn btn-outline btn-full" id="holdBillBtn" onclick="holdBill()">Hold Bill</button>
+            </div>
+            <button class="btn btn-ghost btn-full" onclick="clearCart()" style="margin-top: 8px;">Clear Cart</button>
+            <label style="display:flex; align-items:center; justify-content:center; gap:8px; margin-top:12px; font-size:13px; cursor:pointer; color:var(--text-muted)">
               <div class="custom-toggle">
                 <input type="checkbox" id="autoPrint" {{ (isset($settings) && $settings->auto_print) ? 'checked' : '' }}>
                 <span class="toggle-slider"></span>
@@ -119,6 +131,26 @@
               Auto Print Thermal Receipt
             </label>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Add Customer Modal -->
+    <div class="modal-overlay hidden" id="quickCustomerModal" style="z-index: 1000;">
+      <div class="modal" style="max-width: 400px;">
+        <div class="modal-header">
+          <h3>Quick Add Customer</h3>
+          <button class="modal-close" onclick="closeQuickCustomerModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label>Customer Name or Phone</label>
+            <input type="text" id="quickCustomerInfo" class="input w-full" placeholder="e.g. Ali or 03001234567" onkeydown="if(event.key==='Enter') saveQuickCustomer()"/>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" onclick="closeQuickCustomerModal()">Cancel</button>
+          <button class="btn btn-primary" onclick="saveQuickCustomer()">Save</button>
         </div>
       </div>
     </div>

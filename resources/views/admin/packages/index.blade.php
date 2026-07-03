@@ -69,10 +69,10 @@
   <div class="modal" style="max-width: 600px;">
     <div class="modal-header">
       <h3 id="packageModalTitle">Add Package</h3>
-      <button class="modal-close" onclick="closePackageModal()">×</button>
+      <button class="modal-close" onclick="closePackageModal()">&times;</button>
     </div>
     <div class="modal-body">
-      <form id="packageForm" method="POST" action="{{ route('admin.packages.store') }}">
+      <form id="packageForm" method="POST" action="{{ route('admin.packages.store') }}" enctype="multipart/form-data">
         @csrf
         <input type="hidden" name="_method" id="packageMethod" value="POST">
         
@@ -99,6 +99,26 @@
                     <option value="yearly">Yearly</option>
                     <option value="one_time">One Time</option>
                 </select>
+            </div>
+
+            <div class="form-group">
+                <label>Hosting Fee (PKR)</label>
+                <input type="number" step="0.01" name="hosting_fee" id="packageHostingFee" class="input" value="0">
+            </div>
+
+            <div class="form-group">
+                <label>Hosting Fee Type</label>
+                <select name="hosting_fee_type" id="packageHostingFeeType" class="input">
+                    <option value="none">None</option>
+                    <option value="mandatory">Mandatory</option>
+                    <option value="optional">Optional</option>
+                </select>
+            </div>
+
+            <div class="form-group form-full">
+                <label>Bank QR Code (Image)</label>
+                <input type="file" name="qr_code" id="packageQrCode" class="input" accept="image/*">
+                <small style="color: #64748b;">Leave empty to keep existing image during edit.</small>
             </div>
 
             <div class="form-group">
@@ -184,6 +204,8 @@ function openPackageModal(package = null) {
         document.getElementById('packageStatus').value = package.status;
         document.getElementById('packageShortDesc').value = package.short_description || '';
         document.getElementById('packageSortOrder').value = package.sort_order;
+        document.getElementById('packageHostingFee').value = package.hosting_fee || 0;
+        document.getElementById('packageHostingFeeType').value = package.hosting_fee_type || 'none';
         
         document.getElementById('packageIsCloud').checked = package.is_cloud;
         document.getElementById('packageIsOffline').checked = package.is_offline;

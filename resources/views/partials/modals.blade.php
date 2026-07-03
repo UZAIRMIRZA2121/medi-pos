@@ -3,7 +3,7 @@
   <div class="modal modal-lg">
     <div class="modal-header">
       <h3 id="medModalTitle">Add Medicine</h3>
-      <button class="modal-close" onclick="closeMedModal()">Ã—</button>
+      <button class="modal-close" onclick="closeMedModal()">&times;</button>
     </div>
     <div class="modal-body">
       <input type="hidden" id="medId"/>
@@ -42,7 +42,7 @@
   <div class="modal">
     <div class="modal-header">
       <h3 id="suppModalTitle">Add Supplier</h3>
-      <button class="modal-close" onclick="closeSuppModal()">Ã—</button>
+      <button class="modal-close" onclick="closeSuppModal()">&times;</button>
     </div>
     <div class="modal-body">
       <input type="hidden" id="suppId"/>
@@ -67,7 +67,7 @@
   <div class="modal">
     <div class="modal-header">
       <h3 id="custModalTitle">Add Customer</h3>
-      <button class="modal-close" onclick="closeCustModal()">Ã—</button>
+      <button class="modal-close" onclick="closeCustModal()">&times;</button>
     </div>
     <div class="modal-body">
       <input type="hidden" id="custId"/>
@@ -92,7 +92,7 @@
   <div class="modal modal-lg">
     <div class="modal-header">
       <h3>Invoice Preview</h3>
-      <button class="modal-close" onclick="closeInvoiceModal()">Ã—</button>
+      <button class="modal-close" onclick="closeInvoiceModal()">&times;</button>
     </div>
     <div class="modal-body" id="invoicePreview" style="background:#f0f0f0;padding:24px"></div>
     <div class="modal-footer">
@@ -107,7 +107,7 @@
   <div class="modal modal-sm">
     <div class="modal-header">
       <h3>Confirm Delete</h3>
-      <button class="modal-close" onclick="closeConfirmModal()">Ã—</button>
+      <button class="modal-close" onclick="closeConfirmModal()">&times;</button>
     </div>
     <div class="modal-body">
       <p id="confirmMsg">Are you sure you want to delete this item? This action cannot be undone.</p>
@@ -124,7 +124,7 @@
   <div class="modal modal-lg">
     <div class="modal-header">
       <h3>Purchase Order: <span id="orderSupplierName"></span></h3>
-      <button class="modal-close" onclick="document.getElementById('supplierOrderModal').classList.add('hidden');">Ã—</button>
+      <button class="modal-close" onclick="document.getElementById('supplierOrderModal').classList.add('hidden');">&times;</button>
     </div>
     <div class="modal-body">
       <input type="hidden" id="orderSupplierId"/>
@@ -416,7 +416,11 @@
             </tr>
             <tr style="border-bottom: 1px solid var(--border);">
               <td style="padding: 12px 10px;"><strong>Ctrl</strong></td>
-              <td style="padding: 12px 10px; color: var(--text-muted);">Cycle focus through Discount, Tax, and Paid Amount fields in the Bill Summary.</td>
+              <td style="padding: 12px 10px; color: var(--text-muted);">Cycle focus through Discount, Tax, Paid Amount, Held Bills, and Hold Bill buttons.</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border);">
+              <td style="padding: 12px 10px;"><strong>Alt</strong></td>
+              <td style="padding: 12px 10px; color: var(--text-muted);">Cycle focus through Customer, Quick Add Customer (+), Payment Method, and Invoice Notes.</td>
             </tr>
             <tr style="border-bottom: 1px solid var(--border);">
               <td style="padding: 12px 10px;"><strong>Shift</strong></td>
@@ -442,12 +446,40 @@
               <td style="padding: 12px 10px;"><strong>Esc</strong> <small>(in Invoice Preview)</small></td>
               <td style="padding: 12px 10px; color: var(--text-muted);">Close the Invoice Preview modal.</td>
             </tr>
+            <tr style="border-bottom: 1px solid var(--border);">
+              <td style="padding: 12px 10px;"><strong>Arrow Up / Down</strong> <small>(in Held Bills)</small></td>
+              <td style="padding: 12px 10px; color: var(--text-muted);">Navigate and select different bills when the Held Bills modal is open.</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border);">
+              <td style="padding: 12px 10px;"><strong>Enter</strong> <small>(in Held Bills)</small></td>
+              <td style="padding: 12px 10px; color: var(--text-muted);">Restore the currently selected bill in the Held Bills modal.</td>
+            </tr>
+            <tr>
+              <td style="padding: 12px 10px;"><strong>Delete / Backspace</strong> <small>(in Held Bills)</small></td>
+              <td style="padding: 12px 10px; color: var(--text-muted);">Delete the currently selected bill in the Held Bills modal.</td>
+            </tr>
           </tbody>
         </table>
       </div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="document.getElementById('shortcutsModal').classList.add('hidden');">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Held Bills Modal -->
+<div class="modal-overlay hidden" id="heldBillsModal" style="z-index: 1000;">
+  <div class="modal" style="width: 500px; max-width: 90vw;">
+    <div class="modal-header">
+      <h3>Held Bills</h3>
+      <button class="modal-close" onclick="closeHeldBillsModal()">&times;</button>
+    </div>
+    <div class="modal-body" style="padding: 16px; max-height:400px; overflow-y:auto;" id="heldBillsList">
+      <!-- Bills rendered here by JS -->
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-ghost" onclick="closeHeldBillsModal()">Close</button>
     </div>
   </div>
 </div>

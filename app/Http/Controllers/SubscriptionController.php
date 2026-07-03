@@ -40,15 +40,15 @@ class SubscriptionController extends Controller
             }
         }
 
-        if ($isActive || $isGracePeriod) {
+        if (!request()->has('upgrade') && !request()->has('renew') && ($isActive || $isGracePeriod)) {
             return redirect()->route('dashboard');
         }
 
         $paymentRequest = \App\Models\PaymentRequest::where('user_id', $storeId)->latest()->first();
 
         $packages = null;
-        if (!$storeUser->package_id || $storeUser->package_id == 1) {
-            $packages = \App\Models\Package::where('id', '!=', 1)->where('status', 'active')->get();
+        if (!$storeUser->package_id || request()->has('upgrade')) {
+            $packages = \App\Models\Package::where('status', 'active')->get();
         }
 
         return view('subscription.payment', compact('paymentRequest', 'packages', 'storeUser', 'lastSubscription'));
@@ -59,7 +59,12 @@ class SubscriptionController extends Controller
         $request->validate([
             'payment_proof' => 'required|image|max:5120',
             'description' => 'nullable|string|max:1000',
-            'package_id' => 'nullable|exists:packages,id'
+            'package_id' => 'nullable|exists:packages,id',
+            'includes_hosting' => 'nullable|boolean',
+            'payment_method' => 'required|in:jazzcash,easypaisa,bank',
+            'sender_bank_name' => 'required_if:payment_method,bank|nullable|string|max:255',
+            'sender_account_name' => 'required|string|max:255',
+            'sender_account_number' => 'required|string|max:255'
         ]);
 
         $user = auth()->user();
@@ -68,7 +73,10 @@ class SubscriptionController extends Controller
         $store = \App\Models\User::find($storeId);
         
         $packageId = $store->package_id;
-        if (!$packageId || $packageId == 1) {
+        $paymentType = 'new';
+        $amount = 0;
+
+        if (!$packageId) {
             if (!$request->package_id) {
                 return redirect()->back()->with('error', 'Please select a package to subscribe to.');
             }
@@ -77,15 +85,49 @@ class SubscriptionController extends Controller
             // Also update the store's package to the newly selected one
             $store->package_id = $packageId;
             $store->save();
+        } else {
+            if ($request->package_id && $request->package_id != $packageId) {
+                $paymentType = 'upgrade';
+                $packageId = $request->package_id;
+                
+                // Update the store's package to the new one for future use
+                $store->package_id = $packageId;
+                $store->save();
+            } else {
+                $paymentType = 'renewal';
+            }
+        }
+
+        $package = \App\Models\Package::find($packageId);
+        $includesHosting = $request->has('includes_hosting') ? true : false;
+
+        if ($package) {
+            if ($paymentType === 'renewal' && $package->billing_type === 'one_time') {
+                $amount = $package->hosting_fee ?? 0;
+            } else {
+                $amount = $package->price;
+                if ($package->hosting_fee_type === 'mandatory' || ($package->hosting_fee_type === 'optional' && $includesHosting)) {
+                    $amount += ($package->hosting_fee ?? 0);
+                }
+            }
         }
 
         $path = $request->file('payment_proof')->store('payments', 'public');
+
+        $includesHosting = $request->has('includes_hosting') ? true : false;
 
         \App\Models\PaymentRequest::create([
             'user_id' => $storeId,
             'package_id' => $packageId,
             'payment_proof' => $path,
             'description' => $request->description,
+            'includes_hosting' => $includesHosting,
+            'payment_method' => $request->payment_method,
+            'sender_bank_name' => $request->sender_bank_name,
+            'sender_account_name' => $request->sender_account_name,
+            'sender_account_number' => $request->sender_account_number,
+            'amount' => $amount,
+            'payment_type' => $paymentType,
             'status' => 'pending'
         ]);
 

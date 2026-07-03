@@ -17,6 +17,9 @@
                         <th>Date</th>
                         <th>Store (User)</th>
                         <th>Package</th>
+                        <th>Payment Type</th>
+                        <th>Sender Details</th>
+                        <th>Amount</th>
                         <th>Status</th>
                         <th>Proof & Info</th>
                         <th>Actions</th>
@@ -27,7 +30,32 @@
                     <tr>
                         <td>{{ $req->created_at->format('M d, Y H:i') }}</td>
                         <td style="font-weight:500;">{{ $req->user->name ?? 'Unknown' }}</td>
-                        <td>{{ $req->package->name ?? 'Unknown' }} (PKR {{ $req->package->price ?? 'Unknown' }})</td>
+                        <td>
+                            <strong>{{ $req->package->name ?? 'Unknown' }}</strong><br>
+                            <small style="color: #64748b;">{{ isset($req->package) ? ucfirst(str_replace('_', ' ', $req->package->billing_type)) : '' }}</small>
+                        </td>
+                        <td>
+                            @if($req->payment_type === 'new')
+                                <span class="badge badge-info" style="background:#e0f2fe; color:#0369a1; padding: 4px 8px; border-radius: 4px; font-size: 0.75rem;">New</span>
+                            @elseif($req->payment_type === 'upgrade')
+                                <span class="badge badge-primary" style="background:#ede9fe; color:#5b21b6; padding: 4px 8px; border-radius: 4px; font-size: 0.75rem;">Upgrade</span>
+                            @else
+                                <span class="badge badge-success" style="background:#dcfce7; color:#166534; padding: 4px 8px; border-radius: 4px; font-size: 0.75rem;">Renewal</span>
+                            @endif
+                        </td>
+                        <td>
+                            <div style="font-size: 0.85rem; color: #334155;">
+                                <strong>Method:</strong> <span style="text-transform: capitalize;">{{ $req->payment_method ?? 'N/A' }}</span><br>
+                                @if($req->payment_method === 'bank' && $req->sender_bank_name)
+                                    <strong>Bank:</strong> {{ $req->sender_bank_name }}<br>
+                                @endif
+                                <strong>Name:</strong> {{ $req->sender_account_name ?? 'N/A' }}<br>
+                                <strong>A/C:</strong> {{ $req->sender_account_number ?? 'N/A' }}
+                            </div>
+                        </td>
+                        <td>
+                            <strong style="color: #0f172a;">PKR {{ number_format($req->amount, 2) }}</strong>
+                        </td>
                         <td>
                             @if($req->status === 'approved')
                                 <span class="badge badge-success" style="background:#d1fae5; color:#065f46; padding: 4px 8px; border-radius: 4px; font-size: 0.75rem;">Approved</span>
@@ -71,7 +99,7 @@
   <div class="modal" style="max-width: 500px; text-align: center;">
     <div class="modal-header">
       <h3>Payment Details</h3>
-      <button class="modal-close" onclick="closeDetailsModal()">×</button>
+      <button class="modal-close" onclick="closeDetailsModal()">&times;</button>
     </div>
     <div class="modal-body" style="padding: 20px; text-align: left;">
       <div style="margin-bottom: 15px;">
@@ -95,7 +123,7 @@
   <div class="modal" style="max-width: 400px;">
     <div class="modal-header">
       <h3>Reject Payment</h3>
-      <button class="modal-close" onclick="closeRejectModal()">×</button>
+      <button class="modal-close" onclick="closeRejectModal()">&times;</button>
     </div>
     <div class="modal-body">
       <form id="rejectForm" method="POST" action="">

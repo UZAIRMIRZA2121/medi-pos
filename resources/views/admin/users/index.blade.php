@@ -33,6 +33,7 @@
                             <th>Email</th>
                             <th>Package</th>
                             <th>Sub Status</th>
+                            <th>Expires On</th>
                             <th>Sync Access</th>
                             <th>Parent (Seller)</th>
                             <th>Actions</th>
@@ -44,10 +45,10 @@
                             <td>{{ $user->name }}</td>
                             <td>{{ $user->email }}</td>
                             <td>{{ $user->package ? $user->package->name : ($user->package_id ?? '-') }}</td>
+                            @php
+                                $sub = $user->subscriptions->last();
+                            @endphp
                             <td>
-                                @php
-                                    $sub = $user->subscriptions->last();
-                                @endphp
                                 @if($sub)
                                     <label class="switch" style="vertical-align: middle;">
                                         <input type="checkbox" onchange="toggleSubscription({{ $user->id }}, this)" {{ $sub->status === 'active' ? 'checked' : '' }}>
@@ -55,6 +56,15 @@
                                     </label>
                                 @else
                                     <span style="font-size: 0.8rem; color: #888;">No Sub</span>
+                                @endif
+                            </td>
+                            <td>
+                                @if($sub && $sub->end_date)
+                                    <span style="font-size: 0.85rem; font-weight: 500;">{{ \Carbon\Carbon::parse($sub->end_date)->format('M d, Y') }}</span>
+                                @elseif($sub && is_null($sub->end_date))
+                                    <span style="font-size: 0.85rem; font-weight: 600; color: #10b981;">Lifetime</span>
+                                @else
+                                    <span style="font-size: 0.85rem; color: #64748b;">{{ $user->created_at ? $user->created_at->format('M d, Y') : 'N/A' }}</span>
                                 @endif
                             </td>
                             <td>
@@ -134,7 +144,7 @@
   <div class="modal" style="max-width: 500px;">
     <div class="modal-header">
       <h3 id="editUserModalTitle">Edit User</h3>
-      <button class="modal-close" onclick="closeEditUserModal()">×</button>
+      <button class="modal-close" onclick="closeEditUserModal()">&times;</button>
     </div>
     <div class="modal-body">
       <form id="editUserForm" method="POST" action="">

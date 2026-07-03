@@ -20,30 +20,42 @@ class PaymentRequestController extends Controller
     {
         $paymentRequest->update(['status' => 'approved']);
 
-        // Mark previous active subscriptions as inactive
-        Subscription::where('user_id', $paymentRequest->user_id)
-            ->where('status', 'active')
-            ->update(['status' => 'inactive']);
+        // Subscription logic below will handle making it active again
+
+        $subscription = Subscription::where('user_id', $paymentRequest->user_id)->first();
 
         $package = $paymentRequest->package;
         $endDate = null;
-        // if ($package && !$package->lifetime_license && $package->billing_type !== 'one_time') {
-            if ($package->active_days > 0) {
-                $endDate = now()->addDays($package->active_days);
-            } else {
-                // Fallback just in case active_days is 0 but it's not a lifetime license
-                $endDate = now()->addMonth();
-            }
-        // }
+        
+        $startDate = now();
+        if ($subscription && $subscription->end_date && \Carbon\Carbon::parse($subscription->end_date)->isFuture()) {
+            $startDate = \Carbon\Carbon::parse($subscription->end_date);
+        }
 
-        $subscription = Subscription::create([
-            'user_id' => $paymentRequest->user_id,
-            'package_id' => $paymentRequest->package_id,
-            'start_date' => now(),
-            'end_date' => $endDate,
-            'amount' => $package ? $package->price : 0,
-            'status' => 'active',
-        ]);
+        if ($package->active_days > 0) {
+            $endDate = $startDate->copy()->addDays($package->active_days);
+        } else {
+            // Fallback just in case active_days is 0 but it's not a lifetime license
+            $endDate = $startDate->copy()->addMonth();
+        }
+
+        if ($subscription) {
+            $subscription->update([
+                'package_id' => $paymentRequest->package_id,
+                'end_date' => $endDate,
+                'amount' => $paymentRequest->amount,
+                'status' => 'active',
+            ]);
+        } else {
+            $subscription = Subscription::create([
+                'user_id' => $paymentRequest->user_id,
+                'package_id' => $paymentRequest->package_id,
+                'start_date' => now(),
+                'end_date' => $endDate,
+                'amount' => $paymentRequest->amount,
+                'status' => 'active',
+            ]);
+        }
 
         // Generate seller commission if applicable (Only on First Payment)
         $storeUser = $paymentRequest->user;

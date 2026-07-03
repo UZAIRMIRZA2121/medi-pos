@@ -13,7 +13,13 @@ class StoreSettingController extends Controller
             ['tax' => 0, 'discount' => 0]
         );
         $printSetting = \App\Models\PrintSetting::first();
-        return view('settings.store', compact('settings', 'printSetting'));
+        
+        $storeId = auth()->user()->type === 'store' ? auth()->id() : auth()->user()->parent_id;
+        $subscription = \App\Models\Subscription::with('package')->where('user_id', $storeId)->latest()->first();
+        $storeUser = \App\Models\User::with('package')->find($storeId);
+        $lastPaymentRequest = \App\Models\PaymentRequest::where('user_id', $storeId)->latest()->first();
+
+        return view('settings.store', compact('settings', 'printSetting', 'subscription', 'storeUser', 'lastPaymentRequest'));
     }
 
     public function store(Request $request)
