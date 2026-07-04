@@ -157,6 +157,9 @@
                           <button class="action-btn edit" style="color:var(--primary)" onclick="openEditInvoiceModal('{{ $sale->invoice_number }}')" title="Edit">
                               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                           </button>
+                          <button class="action-btn" style="color:#0ea5e9; margin-left:5px;" onclick="loadInvoiceToPOS('{{ $sale->invoice_number }}')" title="Open in POS">
+                              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+                          </button>
                       </td>
                     </tr>
                     @endforeach
@@ -202,5 +205,37 @@
       </div>
     </div>
 
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Auto-refresh dashboard data every 10 seconds without full page reload
+            setInterval(() => {
+                const pageDashboard = document.getElementById('page-dashboard');
+                if (pageDashboard) {
+                    fetch(window.location.href)
+                        .then(res => res.text())
+                        .then(html => {
+                            const parser = new DOMParser();
+                            const doc = parser.parseFromString(html, 'text/html');
+                            
+                            const sections = [
+                                'dashStats', 
+                                'recentSalesTbody', 
+                                'lowStockAlertList', 
+                                'expiryAlertList'
+                            ];
+                            
+                            sections.forEach(id => {
+                                const newEl = doc.getElementById(id);
+                                const oldEl = document.getElementById(id);
+                                if (newEl && oldEl) {
+                                    oldEl.innerHTML = newEl.innerHTML;
+                                }
+                            });
+                        })
+                        .catch(err => console.error('Dashboard auto-refresh failed:', err));
+                }
+            }, 10000);
+        });
+    </script>
 </main>
 @endsection

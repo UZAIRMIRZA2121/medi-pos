@@ -168,7 +168,7 @@ async function syncData() {
 // ============================================================
 // STATE
 // ============================================================
-let cart = [];
+let cart = store.get('cart', []);
 let currentPage = 'dashboard';
 
 // ============================================================
@@ -316,8 +316,61 @@ function renderPOS() {
   catSel.innerHTML = '<option value="">All Categories</option>' +
     cats.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
 
+  const loadDataStr = sessionStorage.getItem('loadInvoiceData');
+  if (loadDataStr) {
+      try {
+          const loadData = JSON.parse(loadDataStr);
+          if (loadData.customerId) document.getElementById('posCustomer').value = loadData.customerId;
+          if (loadData.discount) document.getElementById('posDiscount').value = loadData.discount;
+          if (loadData.tax) document.getElementById('posTax').value = loadData.tax;
+          if (loadData.paymentMethod) document.getElementById('posPayment').value = loadData.paymentMethod;
+          if (loadData.notes) document.getElementById('posNotes').value = loadData.notes;
+      } catch (e) {}
+      sessionStorage.removeItem('loadInvoiceData');
+      store.set('cart', []);
+  }
+
   renderMedGrid();
   renderCart();
+}
+
+async function loadInvoiceToPOS(invId) {
+  try {
+    toast('Loading invoice to POS...', 'info');
+    const response = await fetch('/api/sales');
+    const sales = await response.json();
+    const invoice = sales.find(s => s.id === invId);
+    if (!invoice) {
+      toast('Invoice not found', 'error');
+      return;
+    }
+    
+    // Map items to cart format
+    const cart = invoice.items.map(item => ({
+      medId: parseInt(item.medicine_id, 10),
+      name: item.name,
+      qty: parseInt(item.qty, 10),
+      price: parseFloat(item.price),
+      sub: parseFloat(item.sub)
+    }));
+    
+    // Save to store
+    store.set('cart', cart);
+    
+    // Save POS settings to apply after navigation
+    sessionStorage.setItem('loadInvoiceData', JSON.stringify({
+      customerId: invoice.custId,
+      discount: invoice.discount,
+      tax: invoice.tax,
+      paymentMethod: invoice.payment_method || 'Cash',
+      notes: invoice.notes || ''
+    }));
+    
+    navigate('pos');
+  } catch (e) {
+    toast('Failed to load invoice', 'error');
+    console.error(e);
+  }
 }
 
 // State for POS filters
@@ -1455,6 +1508,9 @@ function renderInvoices() {
         <button class="action-btn view" onclick="viewInvoice('${i.id}')" title="View">${VIEW_SVG}</button>
         <button class="action-btn" style="color:var(--warning)" onclick="openRefundModal('${i.id}')" title="Refund">${REFUND_SVG}</button>
         <button class="action-btn edit" style="color:var(--primary)" onclick="openEditInvoiceModal('${i.id}')" title="Edit">${EDIT_SVG}</button>
+        <button class="action-btn" style="color:#0ea5e9" onclick="loadInvoiceToPOS('${i.id}')" title="Open in POS">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+        </button>
         <button class="action-btn del" onclick="deleteInvoice('${i.id}')" title="Delete">${DEL_SVG}</button>
       </td>
     </tr>`).join('') :
@@ -1718,7 +1774,10 @@ function renderSales() {
       <td><span class="badge badge-gray" style="text-transform:capitalize">${i.payment}</span></td>
       <td>${fmtDateTime(i.date)}</td>
       <td>
-        <button class="action-btn view" onclick="viewInvoice('${i.id}')">${VIEW_SVG}</button>
+        <button class="action-btn view" onclick="viewInvoice('${i.id}')" title="View">${VIEW_SVG}</button>
+        <button class="action-btn" style="color:#0ea5e9" onclick="loadInvoiceToPOS('${i.id}')" title="Open in POS">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+        </button>
       </td>
     </tr>`).join('') :
     '<tr><td colspan="11" class="empty-cell">No sales found</td></tr>';
@@ -3106,10 +3165,14 @@ async function saveEditInvoiceChanges() {
     if (response.ok && data.success) {
       toast(data.message, 'success');
       document.getElementById('editInvoiceModal').classList.add('hidden');
-      api('/api/sales').then(res => {
-        store.set('invoices', res);
-        renderInvoices();
-      });
+      if (document.getElementById('recentSalesTbody')) {
+          setTimeout(() => window.location.reload(), 1000);
+      } else {
+          api('/api/sales').then(res => {
+            store.set('invoices', res);
+            if (typeof renderInvoices === 'function') renderInvoices();
+          });
+      }
     } else {
       toast(data.message || 'Edit failed', 'error');
     }
