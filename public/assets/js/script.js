@@ -1435,6 +1435,14 @@ function buildInvoiceHTML(inv) {
            <img src="/storage/${window.printSettings.qr_code}" style="width: 120px; height: 120px; border: 1px solid #000; padding: 2px; margin: 0 auto; display: block;">
        </div>
        ` : ''}
+       ${inv.fbr_invoice_number ? `
+        <div style="margin-top: 15px; padding-top: 15px; border-top: 1px dashed #000; text-align: center;">
+            <div style="font-weight: bold; font-size: 16px; margin-bottom: 5px; color: #000;">FBR POS Invoice</div>
+            <div style="font-size: 13px; margin-bottom: 5px; word-break: break-all; color: #000;">USIN: ${inv.fbr_invoice_number}</div>
+            <img src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${inv.fbr_invoice_number}" style="width: 100px; height: 100px; margin: 5px auto; display: block; border: 1px solid #000; padding: 2px;">
+            <div style="font-size: 12px; color: #000;">Verify receipt via FBR Asaan Tax App</div>
+        </div>
+       ` : ''}
       </div>
     </div>
 
@@ -2395,12 +2403,16 @@ function renderCustomers() {
       <td>${c.age || '-'}</td>
       <td><span class="badge badge-gray" style="text-transform:capitalize">${c.gender || '-'}</span></td>
       <td>${c.address || '-'}</td>
+      <td style="font-weight:bold; color:${c.balance > 0 ? '#ef4444' : '#10b981'}">PKR ${parseFloat(c.balance || 0).toFixed(2)}</td>
       <td>
+        <button class="action-btn" style="color: #3b82f6;" onclick="openLedger(${c.id}, '${c.name.replace(/'/g, "\\'")}')" title="Ledger / Khata">
+          <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><path d="M12 4v16"></path><path d="M4 12h8"></path><path d="M4 8h8"></path><path d="M4 16h8"></path></svg>
+        </button>
         <button class="action-btn edit" onclick="openCustModal(${c.id})">${EDIT_SVG}</button>
         <button class="action-btn del" onclick="deleteCustomer(${c.id})">${DEL_SVG}</button>
       </td>
     </tr>`).join('') :
-    '<tr><td colspan="7" class="empty-cell">No customers found</td></tr>';
+    '<tr><td colspan="8" class="empty-cell">No customers found</td></tr>';
 }
 
 function openCustModal(id) {
@@ -2418,11 +2430,117 @@ function openCustModal(id) {
   } else {
     document.getElementById('custModalTitle').textContent = 'Add Customer';
     document.getElementById('custId').value = '';
-    ['custName','custPhone','custEmail','custAge','custAddress'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('custName').value = '';
+    document.getElementById('custPhone').value = '';
+    document.getElementById('custEmail').value = '';
+    document.getElementById('custAge').value = '';
     document.getElementById('custGender').value = 'male';
+    document.getElementById('custAddress').value = '';
   }
   document.getElementById('custModal').classList.remove('hidden');
 }
+
+let currentLedgerCustomerId = null;
+
+function openLedger(id, name) {
+  currentLedgerCustomerId = id;
+  document.getElementById('ledgerCustomerName').textContent = name;
+  document.getElementById('ledgerCustomerBalance').textContent = 'Loading...';
+  document.getElementById('ledgerTbody').innerHTML = '<tr><td colspan="6" class="empty-cell">Loading transactions...</td></tr>';
+  document.getElementById('ledgerModal').classList.remove('hidden');
+  
+  fetch('/customers/' + id + '/ledger')
+    .then(res => res.json())
+    .then(data => {
+      document.getElementById('ledgerCustomerBalance').textContent = 'PKR ' + parseFloat(data.balance || 0).toFixed(2);
+      
+      if (data.ledgers && data.ledgers.length > 0) {
+        document.getElementById('ledgerTbody').innerHTML = data.ledgers.map(l => {
+          let desc = l.notes || '';
+          if (l.type === 'sale') desc = '<span class="badge badge-red">Sale</span> ' + desc;
+          else if (l.type === 'payment') desc = '<span class="badge badge-green">Payment</span> ' + desc;
+          else if (l.type === 'refund') desc = '<span class="badge badge-gray">Refund</span> ' + desc;
+          
+          return `<tr>
+            <td style="white-space:nowrap">${new Date(l.date).toLocaleDateString()}</td>
+            <td>${l.reference_id || '-'}</td>
+            <td>${desc}</td>
+            <td style="text-align:right; color:#ef4444">${parseFloat(l.debit) > 0 ? parseFloat(l.debit).toFixed(2) : '-'}</td>
+            <td style="text-align:right; color:#10b981">${parseFloat(l.credit) > 0 ? parseFloat(l.credit).toFixed(2) : '-'}</td>
+            <td style="text-align:right; font-weight:bold">${parseFloat(l.balance).toFixed(2)}</td>
+          </tr>`;
+        }).join('');
+      } else {
+        document.getElementById('ledgerTbody').innerHTML = '<tr><td colspan="6" class="empty-cell">No transactions found</td></tr>';
+      }
+    })
+    .catch(err => {
+      console.error(err);
+      document.getElementById('ledgerTbody').innerHTML = '<tr><td colspan="6" class="empty-cell" style="color:red">Error loading ledger</td></tr>';
+    });
+}
+
+function closeLedgerModal() {
+  document.getElementById('ledgerModal').classList.add('hidden');
+}
+
+function openReceivePaymentModal() {
+  if (!currentLedgerCustomerId) return;
+  document.getElementById('rpCustomerId').value = currentLedgerCustomerId;
+  document.getElementById('rpAmount').value = '';
+  document.getElementById('rpDate').value = new Date().toISOString().split('T')[0];
+  document.getElementById('rpMethod').value = 'cash';
+  document.getElementById('rpNotes').value = '';
+  document.getElementById('receivePaymentModal').classList.remove('hidden');
+}
+
+function closeReceivePaymentModal() {
+  document.getElementById('receivePaymentModal').classList.add('hidden');
+}
+
+async function submitReceivePayment(e) {
+  e.preventDefault();
+  const id = document.getElementById('rpCustomerId').value;
+  const data = {
+    amount: document.getElementById('rpAmount').value,
+    date: document.getElementById('rpDate').value,
+    payment_method: document.getElementById('rpMethod').value,
+    notes: document.getElementById('rpNotes').value
+  };
+  
+  const btn = document.getElementById('rpSubmitBtn');
+  btn.disabled = true;
+  btn.textContent = 'Saving...';
+  
+  try {
+    const res = await fetch('/customers/' + id + '/ledger/payment', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+      },
+      body: JSON.stringify(data)
+    });
+    
+    if (res.ok) {
+      toast('Payment saved successfully!', 'success');
+      closeReceivePaymentModal();
+      // Reload customer data and ledger
+      await syncData();
+      const c = store.get('customers').find(x => x.id == id);
+      if (c) openLedger(id, c.name);
+    } else {
+      const err = await res.json();
+      toast(err.message || 'Error saving payment', 'error');
+    }
+  } catch (err) {
+    toast('Error saving payment', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Save Payment';
+  }
+}
+
 function closeCustModal() { document.getElementById('custModal').classList.add('hidden'); }
 
 async function saveCustomer() {

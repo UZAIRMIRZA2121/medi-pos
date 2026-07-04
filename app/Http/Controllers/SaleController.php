@@ -43,7 +43,8 @@ class SaleController extends Controller
                 'payment' => $sale->payment_method,
                 'notes' => $sale->notes,
                 'date' => $sale->created_at->toISOString(),
-                'cashier' => $sale->staff ? $sale->staff->name : 'Admin'
+                'cashier' => $sale->staff ? $sale->staff->name : 'Admin',
+                'fbr_invoice_number' => $sale->fbr_invoice_number
             ];
         });
         
@@ -112,6 +113,8 @@ class SaleController extends Controller
             $taxAmt = ($newSubtotal - $discAmt) * ($sale->tax_percent / 100);
             $newGrandTotal = $newSubtotal - $discAmt + $taxAmt;
 
+            $oldGrandTotal = $sale->grand_total;
+
             $sale->total_items = $newTotalQty;
             $sale->subtotal = $newSubtotal;
             $sale->grand_total = $newGrandTotal;
@@ -123,13 +126,35 @@ class SaleController extends Controller
                 $sale->due_amount = $newGrandTotal - $sale->paid_amount;
                 $sale->return_amount = 0;
             }
-
+            
             if ($newTotalQty <= 0) {
                 $sale->delete();
                 $msg = 'Refund processed successfully. Invoice was fully refunded and deleted.';
             } else {
                 $sale->save();
                 $msg = 'Refund processed successfully. Invoice updated.';
+            }
+
+            if ($sale->customer_id) {
+                $customer = \App\Models\Customer::find($sale->customer_id);
+                if ($customer) {
+                    $refundAmt = $oldGrandTotal - $newGrandTotal;
+                    if ($refundAmt > 0) {
+                        $prevBalance = $customer->balance;
+                        $newBalance = $prevBalance - $refundAmt;
+                        
+                        \App\Models\CustomerLedger::create([
+                            'customer_id' => $customer->id,
+                            'date' => date('Y-m-d'),
+                            'type' => 'refund',
+                            'reference_id' => $sale->invoice_number,
+                            'debit' => 0,
+                            'credit' => $refundAmt, // Reversing the charge
+                            'balance' => $newBalance,
+                            'notes' => 'Refund for Invoice ' . $sale->invoice_number
+                        ]);
+                    }
+                }
             }
                 
             \DB::commit();
@@ -147,6 +172,9 @@ class SaleController extends Controller
             'tax_percent' => 'numeric|min:0|max:100',
             'paid_amount' => 'numeric|min:0'
         ]);
+
+        $oldGrandTotal = $sale->grand_total;
+        $oldPaidAmount = $sale->paid_amount;
 
         $sale->discount_percent = $request->input('discount_percent', $sale->discount_percent);
         $sale->tax_percent = $request->input('tax_percent', $sale->tax_percent);
@@ -169,6 +197,51 @@ class SaleController extends Controller
         }
 
         $sale->save();
+
+        if ($sale->customer_id) {
+            $customer = \App\Models\Customer::find($sale->customer_id);
+            if ($customer) {
+                // Handle Grand Total Change (Discount / Tax changed)
+                $diffTotal = $grandTotal - $oldGrandTotal;
+                if (abs($diffTotal) > 0.01) {
+                    $prevBalance = $customer->balance;
+                    $newBalance = $prevBalance + $diffTotal;
+                    
+                    \App\Models\CustomerLedger::create([
+                        'customer_id' => $customer->id,
+                        'date' => date('Y-m-d'),
+                        'type' => $diffTotal > 0 ? 'sale' : 'refund',
+                        'reference_id' => $sale->invoice_number,
+                        'debit' => $diffTotal > 0 ? $diffTotal : 0,
+                        'credit' => $diffTotal < 0 ? abs($diffTotal) : 0,
+                        'balance' => $newBalance,
+                        'notes' => 'Invoice Adjustment ' . $sale->invoice_number
+                    ]);
+                }
+
+                // Handle New Payment
+                $newPayment = $sale->paid_amount - $oldPaidAmount;
+                if ($newPayment > 0) {
+                    // Only credit up to the actual due change if we need to avoid overpaying, 
+                    // but since return_amount handles overpay, we just consider payment up to old due.
+                    $actualPayment = min($newPayment, $oldGrandTotal - $oldPaidAmount);
+                    if ($actualPayment > 0) {
+                        $prevBalance = $customer->balance;
+                        $newBalance = $prevBalance - $actualPayment;
+                        \App\Models\CustomerLedger::create([
+                            'customer_id' => $customer->id,
+                            'date' => date('Y-m-d'),
+                            'type' => 'payment',
+                            'reference_id' => $sale->invoice_number,
+                            'debit' => 0,
+                            'credit' => $actualPayment,
+                            'balance' => $newBalance,
+                            'notes' => 'Payment added to Invoice ' . $sale->invoice_number
+                        ]);
+                    }
+                }
+            }
+        }
 
         return response()->json(['success' => true, 'message' => 'Invoice updated successfully.']);
     }

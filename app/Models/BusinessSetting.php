@@ -12,6 +12,10 @@ class BusinessSetting extends Model
         'discount',
         'auto_print',
         'payment_qr_code',
+        'fbr_enabled',
+        'fbr_pos_id',
+        'fbr_token',
+        'fbr_mode',
     ];
 
     public function user()

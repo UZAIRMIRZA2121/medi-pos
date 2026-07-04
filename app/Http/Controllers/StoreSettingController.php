@@ -27,13 +27,19 @@ class StoreSettingController extends Controller
         $request->validate([
             'tax' => 'required|numeric|min:0|max:100',
             'discount' => 'required|numeric|min:0|max:100',
-            'payment_qr_code' => 'nullable|image|mimes:jpeg,png,jpg,svg|max:2048'
+            'payment_qr_code' => 'nullable|image|mimes:jpeg,png,jpg,svg|max:2048',
+            'fbr_pos_id' => 'nullable|string|max:255',
+            'fbr_token' => 'nullable|string|max:255',
         ]);
         
         $data = [
             'tax' => $request->tax, 
             'discount' => $request->discount,
-            'auto_print' => $request->has('auto_print')
+            'auto_print' => $request->has('auto_print'),
+            'fbr_enabled' => $request->has('fbr_enabled'),
+            'fbr_pos_id' => $request->fbr_pos_id,
+            'fbr_token' => $request->fbr_token,
+            'fbr_mode' => $request->fbr_mode ?? 'sandbox',
         ];
         
         if ($request->hasFile('payment_qr_code')) {

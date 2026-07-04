@@ -6,7 +6,7 @@ use Illuminate\Http\Request;
 class CustomerController extends Controller
 {
     public function index() { return view('customers.index'); }
-    public function apiIndex() { return response()->json(Customer::orderBy("id", "desc")->get()); }
+    public function apiIndex() { return response()->json(Customer::orderBy("id", "desc")->get()->append('balance')); }
     public function store(Request $request) {
         $data = $request->validate(["name" => "required|string", "phone" => "required|string", "email" => "nullable|email", "age" => "nullable|integer", "gender" => "nullable|string", "address" => "nullable|string"]);
         $user = auth()->user();

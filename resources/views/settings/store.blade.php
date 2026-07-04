@@ -70,6 +70,43 @@
                   @enderror
               </div>
 
+              <!-- FBR Integration Settings -->
+              <div style="display: none; margin-top: 30px; margin-bottom: 20px; padding-top: 20px; border-top: 1px solid #e2e8f0;">
+                  <h4 style="font-weight: 600; color: #1e293b; margin-bottom: 15px;">FBR POS Integration</h4>
+                  
+                  <div class="form-group" style="margin-bottom: 20px;">
+                    <label style="display: flex; align-items: center; gap: 8px; font-weight: 500; cursor: pointer; text-transform: uppercase; font-size: 12px; color: #64748b;">
+                      <div class="custom-toggle">
+                        <input type="checkbox" name="fbr_enabled" value="1" {{ old('fbr_enabled', $settings->fbr_enabled ?? false) ? 'checked' : '' }} onchange="document.getElementById('fbr-settings-fields').style.display = this.checked ? 'block' : 'none'">
+                        <span class="toggle-slider"></span>
+                      </div>
+                      Enable FBR Integration
+                    </label>
+                  </div>
+
+                  <div id="fbr-settings-fields" style="display: {{ old('fbr_enabled', $settings->fbr_enabled ?? false) ? 'block' : 'none' }}; padding: 15px; background: #f8fafc; border-radius: 6px; border: 1px solid #e2e8f0;">
+                    <div style="display: flex; gap: 15px; margin-bottom: 15px;">
+                      <div class="form-group" style="flex: 1;">
+                        <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">POS ID</label>
+                        <input type="text" name="fbr_pos_id" class="input w-full" value="{{ old('fbr_pos_id', $settings->fbr_pos_id ?? '') }}" placeholder="Enter POS ID">
+                      </div>
+
+                      <div class="form-group" style="flex: 1;">
+                        <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Mode</label>
+                        <select name="fbr_mode" class="input w-full" style="padding: 10px; border: 1px solid #e2e8f0; border-radius: 6px;">
+                          <option value="sandbox" {{ (old('fbr_mode', $settings->fbr_mode ?? 'sandbox') == 'sandbox') ? 'selected' : '' }}>Sandbox (Test)</option>
+                          <option value="live" {{ (old('fbr_mode', $settings->fbr_mode ?? 'sandbox') == 'live') ? 'selected' : '' }}>Live (Production)</option>
+                        </select>
+                      </div>
+                    </div>
+                    
+                    <div class="form-group">
+                      <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">FBR Token / Password</label>
+                      <input type="password" name="fbr_token" class="input w-full" value="{{ old('fbr_token', $settings->fbr_token ?? '') }}" placeholder="Enter FBR Token or Password">
+                    </div>
+                  </div>
+              </div>
+
               <button type="submit" class="btn btn-primary" style="width: 100%;">Save Store Settings</button>
             </form>
 

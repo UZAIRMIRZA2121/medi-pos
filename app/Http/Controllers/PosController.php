@@ -102,7 +102,47 @@ class PosController extends Controller
                 ]);
             }
             
+            if ($data['customer_id']) {
+                $customer = Customer::find($data['customer_id']);
+                if ($customer && $grand > 0) {
+                    $prevBalance = $customer->balance;
+                    $newBalance = $prevBalance + $grand;
+                    
+                    \App\Models\CustomerLedger::create([
+                        'customer_id' => $customer->id,
+                        'date' => date('Y-m-d'),
+                        'type' => 'sale',
+                        'reference_id' => $invoice_number,
+                        'debit' => $grand,
+                        'credit' => 0,
+                        'balance' => $newBalance,
+                        'notes' => 'Sale Invoice ' . $invoice_number
+                    ]);
+                    
+                    $actualPaid = $grand - $due;
+                    if ($actualPaid > 0) {
+                        $newBalance = $newBalance - $actualPaid;
+                        \App\Models\CustomerLedger::create([
+                            'customer_id' => $customer->id,
+                            'date' => date('Y-m-d'),
+                            'type' => 'payment',
+                            'reference_id' => $invoice_number,
+                            'debit' => 0,
+                            'credit' => $actualPaid,
+                            'balance' => $newBalance,
+                            'notes' => 'Payment for Invoice ' . $invoice_number
+                        ]);
+                    }
+                }
+            }
             DB::commit();
+            
+            $settings = \App\Models\BusinessSetting::where('user_id', auth()->id())->first();
+            if ($settings && $settings->fbr_enabled) {
+                $fbrService = new \App\Services\FBRService($settings);
+                $fbrService->submitInvoice($sale);
+                $sale->refresh();
+            }
             
             $customer = $data['customer_id'] ? Customer::find($data['customer_id']) : null;
             
@@ -124,7 +164,9 @@ class PosController extends Controller
                 'payment' => $data['payment_method'] ?? 'cash',
                 'notes' => $data['notes'] ?? '',
                 'date' => $sale->created_at->toISOString(),
-                'cashier' => session()->has('staff_name') ? session('staff_name') : 'Admin'
+                'cashier' => session()->has('staff_name') ? session('staff_name') : 'Admin',
+                'fbr_invoice_number' => $sale->fbr_invoice_number
+
             ]);
             
         } catch (\Exception $e) {

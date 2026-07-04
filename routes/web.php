@@ -67,6 +67,8 @@ Route::middleware(['auth', 'role:store', 'subscription.active'])->group(function
     Route::resource('medicines', App\Http\Controllers\MedicineController::class)->middleware('privilege:medicines');
     Route::resource('suppliers', App\Http\Controllers\SupplierController::class)->middleware('privilege:suppliers');
     Route::resource('customers', App\Http\Controllers\CustomerController::class)->middleware('privilege:customers');
+    Route::get('/customers/{customer}/ledger', [App\Http\Controllers\CustomerLedgerController::class, 'index'])->name('customers.ledger')->middleware('privilege:customers');
+    Route::post('/customers/{customer}/ledger/payment', [App\Http\Controllers\CustomerLedgerController::class, 'addPayment'])->name('customers.ledger.payment')->middleware('privilege:customers');
     Route::resource('staff', App\Http\Controllers\StaffController::class)->middleware('privilege:staff');
     
     Route::get('/alerts', [App\Http\Controllers\AlertController::class, 'index'])->name('alerts.index')->middleware('privilege:alerts');

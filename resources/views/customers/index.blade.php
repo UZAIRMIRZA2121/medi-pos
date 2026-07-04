@@ -15,7 +15,7 @@
         </div>
         <div class="table-wrap">
           <table class="table">
-            <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Age</th><th>Gender</th><th>Address</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Age</th><th>Gender</th><th>Address</th><th>Balance</th><th>Actions</th></tr></thead>
             <tbody id="custTbody"></tbody>
           </table>
         </div>
@@ -23,4 +23,81 @@
     </div>
 
 </main>
+
+<!-- Ledger Modal -->
+<div class="modal-overlay hidden" id="ledgerModal">
+  <div class="modal" style="max-width: 800px; width: 100%;">
+    <div class="modal-header">
+      <h3 id="ledgerModalTitle">Customer Ledger</h3>
+      <button class="modal-close" onclick="closeLedgerModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+        <div>
+          <h4 id="ledgerCustomerName" style="margin: 0;">Loading...</h4>
+          <p style="margin: 5px 0 0; color: #64748b;">Current Balance: <strong id="ledgerCustomerBalance">0.00</strong></p>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="openReceivePaymentModal()">Receive Payment</button>
+      </div>
+      
+      <div class="table-wrap" style="max-height: 400px; overflow-y: auto;">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Reference</th>
+              <th>Description</th>
+              <th style="text-align: right;">Charge (Debit)</th>
+              <th style="text-align: right;">Payment (Credit)</th>
+              <th style="text-align: right;">Balance</th>
+            </tr>
+          </thead>
+          <tbody id="ledgerTbody">
+            <tr><td colspan="6" class="empty-cell">Loading transactions...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Receive Payment Modal -->
+<div class="modal-overlay hidden" id="receivePaymentModal" style="z-index: 1060;">
+  <div class="modal" style="max-width: 400px; width: 100%;">
+    <div class="modal-header">
+      <h3>Receive Payment</h3>
+      <button class="modal-close" onclick="closeReceivePaymentModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form id="receivePaymentForm" onsubmit="submitReceivePayment(event)">
+        <input type="hidden" id="rpCustomerId">
+        <div class="form-group">
+          <label>Amount (PKR)</label>
+          <input type="number" class="input" id="rpAmount" step="0.01" min="1" required>
+        </div>
+        <div class="form-group">
+          <label>Date</label>
+          <input type="date" class="input" id="rpDate" required>
+        </div>
+        <div class="form-group">
+          <label>Payment Method</label>
+          <select class="input" id="rpMethod">
+            <option value="cash">Cash</option>
+            <option value="card">Card / Bank Transfer</option>
+            <option value="mobile">Easypaisa / JazzCash</option>
+          </select>
+        </div>
+        <div class="form-group form-full">
+          <label>Notes (Optional)</label>
+          <textarea class="input" id="rpNotes" rows="2"></textarea>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-ghost" onclick="closeReceivePaymentModal()">Cancel</button>
+      <button type="submit" form="receivePaymentForm" class="btn btn-primary" id="rpSubmitBtn">Save Payment</button>
+    </div>
+  </div>
+</div>
+
 @endsection
