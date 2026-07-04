@@ -82,6 +82,7 @@
         </div>
     </div>
     
+    @if(config('app.env') === 'local')
     <!-- Backup Settings Tab -->
     <div id="tab-backup" class="tab-content" style="display: none;">
         <div class="card" style="max-width: 600px; margin: 0 auto;">
@@ -123,6 +124,7 @@
             </div>
         </div>
     </div>
+    @endif
     
     <script>
     function switchTab(tabId) {
