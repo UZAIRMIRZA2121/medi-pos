@@ -62,4 +62,52 @@
             </div>
         </div>
     </form>
+
+    @if(config('app.env') === 'local')
+    <div style="text-align: center; margin: 20px 0; border-top: 1px solid #e5e7eb; padding-top: 20px;">
+        <h4 style="font-size: 15px; color: #4b5563; margin-bottom: 10px; font-weight: 600;">System Recovery</h4>
+        <p style="font-size: 12px; color: #6b7280; margin-bottom: 15px; line-height: 1.4;">If you completely wiped your database and cannot log in, you can restore your offline backup here.</p>
+        
+        <button type="button" class="btn btn-full" style="background: #ef4444; color: white; border: none; padding: 10px 0; font-size: 14px; font-weight: 500;" onclick="document.getElementById('offline-restore-input').click()">
+            Upload & Restore Backup (.sql)
+        </button>
+        
+        <form id="offline-restore-form" action="{{ route('restore.offline') }}" method="POST" enctype="multipart/form-data" style="display: none;">
+            @csrf
+            <input type="file" name="backup_file" id="offline-restore-input" accept=".sql" onchange="confirmOfflineRestore(this)">
+        </form>
+    </div>
+
+    <!-- SweetAlert2 for Confirmation -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+        function confirmOfflineRestore(input) {
+            if (input.files && input.files[0]) {
+                Swal.fire({
+                    title: 'Are you absolutely sure?',
+                    text: "This will completely overwrite your current database with the backup file. This action cannot be undone!",
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#ef4444',
+                    cancelButtonColor: '#6b7280',
+                    confirmButtonText: 'Yes, overwrite database!'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        Swal.fire({
+                            title: 'Restoring...',
+                            text: 'Please wait while your database is being restored.',
+                            allowOutsideClick: false,
+                            didOpen: () => {
+                                Swal.showLoading();
+                            }
+                        });
+                        document.getElementById('offline-restore-form').submit();
+                    } else {
+                        input.value = ''; // Reset the input if cancelled
+                    }
+                });
+            }
+        }
+    </script>
+    @endif
 </x-guest-layout>

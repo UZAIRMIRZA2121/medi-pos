@@ -27,6 +27,12 @@
         <div class="form-group"><label>Expiry Date *</label><input type="date" id="medExpiry" class="input"/></div>
         <div class="form-group"><label>Rack / Shelf</label><input type="text" id="medRack" class="input" placeholder="e.g. A-1"/></div>
         <div class="form-group"><label>Prescription Required</label><select id="medRx" class="input"><option value="no">No</option><option value="yes">Yes</option></select></div>
+        <div class="form-group form-full">
+          <label>Similar Medicines (Alternatives)</label>
+          <select id="medAlternatives" class="input" multiple style="height: 100px; padding: 8px;">
+          </select>
+          <small style="color:var(--text-muted);font-size:11px; display:block; margin-top:4px;">Hold Ctrl (Windows) or Cmd (Mac) to select multiple.</small>
+        </div>
         <div class="form-group form-full"><label>Description</label><textarea id="medDesc" class="input" rows="2" placeholder="Optional..."></textarea></div>
       </div>
     </div>
@@ -338,8 +344,13 @@
         <div class="form-group">
           <label>Role</label>
           <select id="staffRole" class="input w-full" required>
-            <option value="cashier">Cashier</option>
-            <option value="manager">Manager</option>
+            <option value="Branch Manager">Branch Manager</option>
+            <option value="Pharmacist">Pharmacist</option>
+            <option value="Cashier">Cashier</option>
+            <option value="Inventory Manager">Inventory Manager</option>
+            <option value="Purchase Manager">Purchase Manager</option>
+            <option value="Accountant">Accountant</option>
+            <option value="Delivery Rider">Delivery Rider</option>
           </select>
         </div>
         <div class="form-group">
@@ -480,6 +491,34 @@
     </div>
     <div class="modal-footer">
       <button type="button" class="btn btn-ghost" onclick="closeHeldBillsModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Similar Medicines POS Modal -->
+<div class="modal-overlay hidden" id="similarMedModal" style="z-index: 1050;">
+  <div class="modal" style="max-width: 600px;">
+    <div class="modal-header">
+      <h3>Similar Medicines Available</h3>
+      <button class="modal-close" onclick="closeSimilarMedModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p style="margin-bottom: 15px; color: var(--danger); font-weight: 500;">
+        "<span id="outOfStockMedName"></span>" is currently <span id="outOfStockMedReason">out of stock</span>. Here are available alternatives:
+      </p>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>Alternative Medicine</th><th>Price</th><th>Stock</th><th>Action</th></tr>
+          </thead>
+          <tbody id="similarMedTbody">
+            <!-- Rendered via JS -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeSimilarMedModal()">Close</button>
     </div>
   </div>
 </div>

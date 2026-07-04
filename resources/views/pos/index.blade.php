@@ -3,7 +3,17 @@
 @section('content')
 <main class="page-content">
 
-    <!-- DASHBOARD -->
+    <style>
+      @media (max-width: 1024px) {
+        .pos-top-grid, .pos-main-grid { grid-template-columns: 1fr !important; }
+        .pos-action-grid { grid-template-columns: 1fr !important; }
+        .pos-layout { grid-template-columns: 1fr !important; }
+      }
+      @media (max-width: 600px) {
+        .pos-action-grid { grid-template-columns: 1fr !important; }
+      }
+    </style>
+
     <div class="page" id="page-dashboard">
       <div class="stat-grid" id="dashStats">
         <div class="stat-card">
@@ -131,14 +141,17 @@
         <div class="pos-left">
 
           <!-- TOP ROW: Search/Categories (Left) and Customer/Notes (Right) -->
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
+          <div class="pos-top-grid">
             <!-- Search & Filter bar -->
             <div class="card pos-search-card" style="margin-bottom: 0;">
               <div class="pos-topbar">
                 <div class="pos-search-box">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                   <input type="text" id="posSearch" class="pos-search-input" placeholder="Search medicine by name, generic or barcode..."/>
-                  <button class="pos-search-clear hidden" id="posSearchClear" onclick="clearPosSearch()"></button>
+                  <button type="button" class="pos-search-voice" id="posSearchVoice" onclick="startVoiceSearch()" title="Search by Voice">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
+                  </button>
+                  <button type="button" class="pos-search-clear hidden" id="posSearchClear" onclick="clearPosSearch()">×</button>
                 </div>
                 <select id="posCatFilter" class="input input-sm" style="width:160px;flex-shrink:0">
                   <option value="">All Categories</option>
@@ -175,7 +188,7 @@
             </div>
           </div>
 
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+          <div class="pos-main-grid">
             <!-- Medicine Grid -->
             <div class="card" style="display: flex; flex-direction: column; height: 100%;">
               <div class="pos-med-header">
@@ -238,7 +251,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 010-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 000-5C13 2 12 7 12 7z"/></svg>
               Generate Invoice
             </button>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px;">
+            <div class="pos-action-grid">
               <button class="btn btn-outline btn-full held-bills-btn" onclick="showHeldBills()" id="heldBillsBtn2">Held Bills (0)</button>
               <button class="btn btn-outline btn-full" id="holdBillBtn" onclick="holdBill()">Hold Bill</button>
             </div>

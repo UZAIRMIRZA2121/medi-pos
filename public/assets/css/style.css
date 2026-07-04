@@ -616,7 +616,7 @@ select.input { cursor: pointer; }
 }
 .pos-search-input {
   width: 100%;
-  padding: 9px 36px 9px 34px;
+  padding: 9px 64px 9px 34px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
@@ -627,6 +627,24 @@ select.input { cursor: pointer; }
   transition: border-color var(--transition);
 }
 .pos-search-input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(0,102,204,0.1); }
+
+.pos-search-voice {
+  position: absolute;
+  right: 32px;
+  background: transparent;
+  border: none;
+  width: 24px; height: 24px;
+  cursor: pointer;
+  color: var(--primary);
+  display: flex; align-items: center; justify-content: center;
+  transition: var(--transition);
+}
+.pos-search-voice:hover { color: var(--primary-dark); transform: scale(1.1); }
+.pos-search-voice.recording { color: #ef4444 !important; animation: pulse-record 1.5s infinite; }
+.pos-search-voice.recording svg { stroke: #ef4444 !important; }
+@keyframes pulse-record { 0% { transform: scale(1); } 50% { transform: scale(1.15); } 100% { transform: scale(1); } }
+.pos-search-voice svg { width: 16px; height: 16px; }
+
 .pos-search-clear {
   position: absolute;
   right: 8px;
@@ -842,14 +860,34 @@ select.input { cursor: pointer; }
 .pos-left { display: flex; flex-direction: column; gap: 14px; }
 .pos-right { position: sticky; top: 0; }
 
+.pos-top-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.pos-main-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.pos-action-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 @media (max-width: 1024px) {
   .pos-layout { grid-template-columns: 1fr; }
   .pos-right { position: static; }
   .pos-med-grid { max-height: 280px; }
+  .pos-top-grid, .pos-main-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
   .pos-med-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
   .pos-bottom-row { flex-direction: column; }
+  .pos-action-grid { grid-template-columns: 1fr; }
 }
 
 /* POS customer row (legacy compat) */

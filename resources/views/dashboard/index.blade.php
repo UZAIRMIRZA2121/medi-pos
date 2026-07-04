@@ -135,7 +135,7 @@
           </div>
           <div class="table-wrap">
             <table class="table" id="recentSalesTable">
-              <thead><tr><th>Invoice#</th><th>Customer</th><th>Amount</th><th>Date</th><th>Status</th></tr></thead>
+              <thead><tr><th>Invoice#</th><th>Customer</th><th>Amount</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead>
               <tbody id="recentSalesTbody">
                 @if(isset($recentSales) && count($recentSales) > 0)
                     @foreach($recentSales as $sale)
@@ -144,11 +144,24 @@
                       <td>{{ $sale->customer ? $sale->customer->name : 'Walk-in' }}</td>
                       <td style="font-weight:600;color:var(--primary)">PKR {{ number_format($sale->grand_total, 2) }}</td>
                       <td>{{ $sale->created_at->format('d/m/Y') }}</td>
-                      <td><span class="badge badge-success">Paid</span></td>
+                      <td>
+                          @if($sale->due_amount > 0 && $sale->paid_amount == 0)
+                              <span class="badge badge-danger">Unpaid</span>
+                          @elseif($sale->due_amount > 0 && $sale->paid_amount > 0)
+                              <span class="badge badge-warning">Partial</span>
+                          @else
+                              <span class="badge badge-success">Paid</span>
+                          @endif
+                      </td>
+                      <td>
+                          <button class="action-btn edit" style="color:var(--primary)" onclick="openEditInvoiceModal('{{ $sale->invoice_number }}')" title="Edit">
+                              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                          </button>
+                      </td>
                     </tr>
                     @endforeach
                 @else
-                    <tr><td colspan="5" class="empty-cell">No sales yet</td></tr>
+                    <tr><td colspan="6" class="empty-cell">No sales yet</td></tr>
                 @endif
               </tbody>
             </table>

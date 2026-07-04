@@ -6,7 +6,7 @@ use Illuminate\Http\Request;
 class MedicineController extends Controller
 {
     public function index() { return view('medicines.index'); }
-    public function apiIndex() { return response()->json(Medicine::with(["category", "supplier"])->get()); }
+    public function apiIndex() { return response()->json(Medicine::with(["category", "supplier", "alternatives"])->get()); }
     public function store(Request $request) {
         $data = $request->validate([
             "category_id" => "required|exists:categories,id",
@@ -29,11 +29,27 @@ class MedicineController extends Controller
             "pack_sale_price" => "nullable|numeric",
             "pack_stock_quantity" => "nullable|integer",
             "items_per_pack" => "nullable|integer",
+            "alternatives" => "nullable|array",
+            "alternatives.*" => "exists:medicines,id"
         ]);
+        
+        $alternatives = $request->input('alternatives', []);
+        unset($data['alternatives']);
+
         $medicine = Medicine::create($data);
-        return response()->json($medicine->load(["category", "supplier"]));
+        $medicine->alternatives()->sync($alternatives);
+        
+        // Bi-directional sync
+        foreach ($alternatives as $altId) {
+            $altMed = Medicine::find($altId);
+            if ($altMed) {
+                $altMed->alternatives()->syncWithoutDetaching([$medicine->id]);
+            }
+        }
+
+        return response()->json($medicine->load(["category", "supplier", "alternatives"]));
     }
-    public function show(Medicine $medicine) { return response()->json($medicine->load(["category", "supplier"])); }
+    public function show(Medicine $medicine) { return response()->json($medicine->load(["category", "supplier", "alternatives"])); }
     public function update(Request $request, Medicine $medicine) {
         $data = $request->validate([
             "category_id" => "required|exists:categories,id",
@@ -56,14 +72,29 @@ class MedicineController extends Controller
             "pack_sale_price" => "nullable|numeric",
             "pack_stock_quantity" => "nullable|integer",
             "items_per_pack" => "nullable|integer",
+            "alternatives" => "nullable|array",
+            "alternatives.*" => "exists:medicines,id"
         ]);
+        
+        $alternatives = $request->input('alternatives', []);
+        unset($data['alternatives']);
         
         // Prevent changing stock manually from edit medicine form
         unset($data['stock_quantity']);
         unset($data['pack_stock_quantity']);
 
         $medicine->update($data);
-        return response()->json($medicine->load(["category", "supplier"]));
+        $medicine->alternatives()->sync($alternatives);
+
+        // Bi-directional sync
+        foreach ($alternatives as $altId) {
+            $altMed = Medicine::find($altId);
+            if ($altMed) {
+                $altMed->alternatives()->syncWithoutDetaching([$medicine->id]);
+            }
+        }
+
+        return response()->json($medicine->load(["category", "supplier", "alternatives"]));
     }
     public function destroy(Medicine $medicine) {
         $medicine->delete();

@@ -11,6 +11,7 @@ class BusinessSetting extends Model
         'tax',
         'discount',
         'auto_print',
+        'payment_qr_code',
     ];
 
     public function user()

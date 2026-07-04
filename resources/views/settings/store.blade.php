@@ -9,6 +9,9 @@
             <button class="tab-btn active" onclick="switchTab('store')" id="btn-store" style="padding: 10px 15px; background: none; border: none; border-bottom: 2px solid #0066cc; cursor: pointer; font-weight: 500; color: #0066cc; font-size: 14px;">Store Settings</button>
             <button class="tab-btn" onclick="switchTab('invoice')" id="btn-invoice" style="padding: 10px 15px; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; font-weight: 500; color: #64748b; font-size: 14px;">Invoice Print Settings</button>
             <button class="tab-btn" onclick="switchTab('package')" id="btn-package" style="padding: 10px 15px; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; font-weight: 500; color: #64748b; font-size: 14px;">My Package</button>
+            @if(config('app.env') === 'local')
+            <button class="tab-btn" onclick="switchTab('backup')" id="btn-backup" style="padding: 10px 15px; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; font-weight: 500; color: #64748b; font-size: 14px;">Database Backup</button>
+            @endif
         </div>
     </div>
 
@@ -22,7 +25,7 @@
               </div>
             @endif
 
-            <form action="{{ route('settings.store.store') }}" method="POST">
+            <form action="{{ route('settings.store.store') }}" method="POST" enctype="multipart/form-data">
               @csrf
               <div style="display: flex; gap: 15px; margin-bottom: 20px;">
                 <div class="form-group" style="flex: 1;">
@@ -52,11 +55,135 @@
                 </label>
               </div>
 
+              <div class="form-group" style="margin-bottom: 25px;">
+                  <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Payment QR Code (Optional)</label>
+                  @if(isset($settings->payment_qr_code))
+                      <div style="margin-bottom: 10px; position: relative; display: inline-block;">
+                          <img src="{{ asset('storage/' . $settings->payment_qr_code) }}" alt="QR Code" style="max-height: 100px; border-radius: 4px; border: 1px solid #e2e8f0; padding: 4px;">
+                          <button type="button" onclick="confirmRemoveQrCode()" style="position: absolute; top: -8px; right: -8px; background: red; color: white; border: none; border-radius: 50%; width: 20px; height: 20px; font-size: 14px; display: flex; align-items: center; justify-content: center; cursor: pointer; line-height: 1;" title="Remove QR Code">&times;</button>
+                      </div>
+                  @endif
+                  <input type="file" name="payment_qr_code" class="input w-full" accept="image/*">
+                  <small style="color: #64748b; font-size: 11px; display: block; margin-top: 4px;">Upload your payment QR code to be displayed on invoices.</small>
+                  @error('payment_qr_code')
+                      <span style="color: red; font-size: 12px; display: block; margin-top: 5px;">{{ $message }}</span>
+                  @enderror
+              </div>
+
               <button type="submit" class="btn btn-primary" style="width: 100%;">Save Store Settings</button>
+            </form>
+
+            <!-- Form for deleting QR code -->
+            <form id="remove-qr-form" action="{{ route('settings.store.qr.remove') }}" method="POST" style="display: none;">
+                @csrf
+                @method('DELETE')
             </form>
           </div>
         </div>
     </div>
+    
+    <!-- Backup Settings Tab -->
+    <div id="tab-backup" class="tab-content" style="display: none;">
+        <div class="card" style="max-width: 600px; margin: 0 auto;">
+            <div class="card-header" style="border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 20px;">
+                <h3 style="font-size: 18px; font-weight: 600; color: #1e293b;">Database Backup</h3>
+                <p style="font-size: 13px; color: #64748b; margin-top: 5px;">Download a full .sql backup of your entire database.</p>
+            </div>
+            <div class="card-body" style="padding: 20px;">
+                @if(session('error'))
+                    <div style="background: #fee2e2; color: #b91c1c; padding: 10px; border-radius: 4px; margin-bottom: 15px;">
+                        {{ session('error') }}
+                    </div>
+                @endif
+                <div style="text-align: center; padding: 30px 10px;">
+                    <div style="display: flex; justify-content: center; gap: 40px; flex-wrap: wrap;">
+                        
+                        <!-- Download Section -->
+                        <div style="flex: 1; min-width: 250px; background: #f8fafc; padding: 25px; border-radius: 8px; border: 1px solid #e2e8f0;">
+                            <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="#0066cc" stroke-width="1.5" style="margin-bottom: 15px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                            <br>
+                            <a href="{{ route('settings.backup.download') }}" class="btn btn-primary" style="padding: 10px 20px; font-size: 14px;">Download Full Backup (.sql)</a>
+                            <p style="font-size: 12px; color: #64748b; margin-top: 15px;">Generate a backup file containing your data up to exactly this moment.</p>
+                        </div>
+                        
+                        <!-- Upload Section -->
+                        <div style="flex: 1; min-width: 250px; background: #fef2f2; padding: 25px; border-radius: 8px; border: 1px solid #fca5a5;">
+                            <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="#dc2626" stroke-width="1.5" style="margin-bottom: 15px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                            <br>
+                            <form id="restore-form" action="{{ route('settings.backup.restore') }}" method="POST" enctype="multipart/form-data">
+                                @csrf
+                                <input type="file" name="backup_file" accept=".sql" id="backup_file" style="display: none;" onchange="confirmRestore(this)">
+                                <button type="button" class="btn btn-danger" style="padding: 10px 20px; font-size: 14px;" onclick="document.getElementById('backup_file').click()">Upload & Restore (.sql)</button>
+                            </form>
+                                <p style="font-size: 12px; color: #3b82f6; margin-top: 15px;"><strong>Smart Sync:</strong> Restoring will safely merge data without deleting your existing records.</p>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+    function switchTab(tabId) {
+        document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
+        document.querySelectorAll('.tab-btn').forEach(el => {
+            el.classList.remove('active');
+            el.style.borderBottom = '2px solid transparent';
+            el.style.color = '#64748b';
+        });
+        
+        document.getElementById('tab-' + tabId).style.display = 'block';
+        const btn = document.getElementById('btn-' + tabId);
+        btn.classList.add('active');
+        btn.style.borderBottom = '2px solid #0066cc';
+        btn.style.color = '#0066cc';
+    }
+
+    function confirmRemoveQrCode() {
+        Swal.fire({
+            title: 'Remove QR Code?',
+            text: "This will delete the QR code from your store settings.",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Yes, remove it!'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                document.getElementById('remove-qr-form').submit();
+            }
+        });
+    }
+
+    function confirmRestore(input) {
+        if (input.files && input.files[0]) {
+            Swal.fire({
+                title: 'Smart Sync Confirmation',
+                text: "This will merge your backup data with your current database. Records that are in the backup will be restored to their backed-up state. Records that are NOT in the backup will be kept safe. Do you want to proceed?",
+                icon: 'info',
+                showCancelButton: true,
+                confirmButtonColor: '#3b82f6',
+                cancelButtonColor: '#6b7280',
+                confirmButtonText: 'Yes, sync database!'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    Swal.fire({
+                        title: 'Syncing...',
+                        text: 'Please wait while your database is being synced.',
+                        allowOutsideClick: false,
+                        didOpen: () => {
+                            Swal.showLoading();
+                        }
+                    });
+                    document.getElementById('restore-form').submit();
+                } else {
+                    input.value = ''; // Clear the input if cancelled
+                }
+            });
+        }
+    }
+    </script>
     
     <!-- Invoice Settings Tab -->
     <div id="tab-invoice" class="tab-content" style="display: none;">

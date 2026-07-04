@@ -9,6 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
 <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
 <link rel="stylesheet" href="{{ asset('assets/css/style.css') }}?v={{ filemtime(public_path('assets/css/style.css')) }}">
+<link href="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/css/tom-select.css" rel="stylesheet">
 </head>
 <body class="{{ request()->routeIs('pos.index') ? 'pos-fullscreen' : '' }}">
 
@@ -31,8 +32,10 @@
 
 @php
     $printSetting = null;
+    $businessSetting = null;
     if (Auth::check()) {
         $printSetting = \App\Models\PrintSetting::first();
+        $businessSetting = \App\Models\BusinessSetting::where('user_id', Auth::id())->first();
     }
 @endphp
 <script>
@@ -42,7 +45,8 @@
         address: {!! json_encode($printSetting->address ?? "Faisalabad, Punjab, Pakistan\nPh: 041-1234567") !!},
         heading: {!! json_encode($printSetting->heading ?? 'INVOICE') !!},
         footer: {!! json_encode($printSetting->footer ?? "*** Thank You! ***\nGet well soon. Visit again.") !!},
-        logo: {!! json_encode($printSetting->logo ?? null) !!}
+        logo: {!! json_encode($printSetting->logo ?? null) !!},
+        qr_code: {!! json_encode($businessSetting->payment_qr_code ?? null) !!}
     };
 </script>
 
@@ -105,6 +109,7 @@ body.pos-fullscreen .whatsapp-float-btn svg {
 </style>
 
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/js/tom-select.complete.min.js"></script>
     <!-- Core JS -->
     <script src="{{ asset('assets/js/script.js') }}?v={{ time() }}"></script>
 </body>

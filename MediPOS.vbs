@@ -7,12 +7,16 @@ WshShell.Run "c:\xampp\mysql\bin\mysqld.exe --defaults-file=c:\xampp\mysql\bin\m
 ' Start Apache 
 WshShell.Run "c:\xampp\apache\bin\httpd.exe", 0, False
 
+' Wait for MySQL and Apache to initialize properly before starting Laravel
+WScript.Sleep 7000
+
 ' Start Laravel Server
-WshShell.Run "c:\xampp\php\php.exe artisan serve --port=8000", 0, False
+WshShell.Run "c:\xampp\php\php.exe artisan serve --host=0.0.0.0 --port=8000", 0, False
 
 ' Start Laravel Background Scheduler (Auto-Sync)
 WshShell.Run "c:\xampp\php\php.exe artisan schedule:work", 0, False
 
+' Wait for Laravel Server to start
 WScript.Sleep 3000
 
 ' Open Chrome in app mode

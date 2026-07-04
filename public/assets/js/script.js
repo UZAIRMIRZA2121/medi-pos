@@ -348,6 +348,45 @@ function clearPosSearch() {
   renderMedGrid();
 }
 
+function startVoiceSearch() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    alert("Voice search is not supported in this browser (try Chrome/Edge).");
+    return;
+  }
+  const btn = document.getElementById('posSearchVoice');
+  const input = document.getElementById('posSearch');
+  
+  const recognition = new SpeechRecognition();
+  recognition.lang = 'en-US';
+  recognition.interimResults = false;
+  
+  recognition.onstart = function() {
+    if (btn) btn.classList.add('recording');
+  };
+  
+  recognition.onresult = function(event) {
+    const transcript = event.results[0][0].transcript;
+    // Remove trailing periods often added by speech API
+    const cleanTranscript = transcript.replace(/\.$/, '');
+    if (input) input.value = cleanTranscript;
+    posFilter.q = cleanTranscript;
+    const clearBtn = document.getElementById('posSearchClear');
+    if (clearBtn) clearBtn.classList.remove('hidden');
+    renderMedGrid();
+  };
+  
+  recognition.onerror = function(event) {
+    console.error("Voice search error", event.error);
+  };
+  
+  recognition.onend = function() {
+    if (btn) btn.classList.remove('recording');
+  };
+  
+  recognition.start();
+}
+
 function renderMedGrid() {
   let focusedMedId = null;
   if (document.activeElement && (document.activeElement.classList.contains('med-card') || document.activeElement.classList.contains('med-row'))) {
@@ -480,6 +519,37 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Global Modal Navigation
   document.addEventListener('keydown', function(e) {
+    // Similar Medicines Modal Navigation
+    const similarModal = document.getElementById('similarMedModal');
+    if (similarModal && !similarModal.classList.contains('hidden')) {
+      const btns = Array.from(similarModal.querySelectorAll('#similarMedTbody button:not([disabled])'));
+      if (!btns.length) return;
+      
+      let currentIndex = btns.findIndex(b => b === document.activeElement);
+      
+      if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          if (currentIndex === -1) currentIndex = 0;
+          else currentIndex = Math.min(btns.length - 1, currentIndex + 1);
+          btns[currentIndex].focus();
+          return;
+      }
+      if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (currentIndex === -1) currentIndex = 0;
+          else currentIndex = Math.max(0, currentIndex - 1);
+          btns[currentIndex].focus();
+          return;
+      }
+      if (e.key === 'Escape') {
+          e.preventDefault();
+          closeSimilarMedModal();
+          return;
+      }
+      // Enter is natively handled by the focused button!
+      return;
+    }
+
     if (e.key === 'Escape') {
       const openModal = document.querySelector('.modal-overlay:not(.hidden)');
       if (openModal) {
@@ -753,8 +823,17 @@ document.addEventListener('DOMContentLoaded', () => {
 function addToCart(medId) {
   const med = store.get('medicines').find(m => m.id == medId);
   if (!med) return;
-  if (isExpired(med.expiry)) { toast('Cannot sell expired medicine!', 'danger'); return; }
-  if (med.stock <= 0) { toast('Out of stock!', 'danger'); return; }
+  const isExp = isExpired(med.expiry);
+  const isOos = med.stock <= 0;
+  
+  if (isExp || isOos) {
+      if (med.alternatives && med.alternatives.length > 0) {
+          showSimilarMedicinesModal(med, isExp ? 'expired' : 'out of stock');
+      } else {
+          toast(isExp ? 'Cannot sell expired medicine!' : 'Out of stock!', 'danger');
+      }
+      return; 
+  }
 
   const existing = cart.find(c => c.medId == medId);
   if (existing) {
@@ -763,10 +842,66 @@ function addToCart(medId) {
     existing.sub = existing.qty * existing.price;
   } else {
     cart.push({ medId: med.id, name: med.name, price: parseFloat(med.sale), qty: 1, sub: parseFloat(med.sale), maxStock: parseFloat(med.stock) });
+    if (med.requires_prescription) {
+      Swal.fire({
+        title: 'Prescription Required',
+        text: `Please verify prescription for ${med.name}`,
+        icon: 'warning',
+        toast: true,
+        position: 'top-end',
+        showConfirmButton: false,
+        timer: 4000
+      });
+    }
   }
   renderCart();
   renderMedGrid();
   toast(`${med.name} added`, 'success');
+}
+
+function showSimilarMedicinesModal(med, reason = 'out of stock') {
+    document.getElementById('outOfStockMedName').textContent = med.name;
+    document.getElementById('outOfStockMedReason').textContent = reason;
+    const tbody = document.getElementById('similarMedTbody');
+    let html = '';
+    
+    med.alternatives.forEach(alt => {
+        const altMed = store.get('medicines').find(m => m.id == alt.id);
+        if (altMed) {
+            const isAltExp = isExpired(altMed.expiry);
+            const isAltOos = altMed.stock <= 0;
+            const disabled = isAltExp || isAltOos;
+            
+            html += `<tr>
+                <td>${altMed.name} <small style="color:var(--text-muted);">${altMed.generic ? '('+altMed.generic+')' : ''}</small>
+                ${isAltExp ? '<br><small style="color:var(--danger)">Expired</small>' : ''}
+                </td>
+                <td>PKR ${parseFloat(altMed.sale).toFixed(2)}</td>
+                <td style="color:${isAltOos ? 'var(--danger)' : 'var(--success)'}; font-weight:bold;">${altMed.stock}</td>
+                <td>
+                    <button class="btn btn-primary btn-sm" onclick="addToCartAndCloseSimilar(${altMed.id})" ${disabled ? 'disabled style="opacity:0.5;cursor:not-allowed;"' : 'tabindex="0"'}>
+                        Add to Cart
+                    </button>
+                </td>
+            </tr>`;
+        }
+    });
+    
+    if (!html) {
+        html = `<tr><td colspan="4" class="text-center py-4 text-muted">No alternatives found in local system.</td></tr>`;
+    }
+    
+    tbody.innerHTML = html;
+    document.getElementById('similarMedModal').classList.remove('hidden');
+}
+
+function closeSimilarMedModal() {
+    document.getElementById('similarMedModal').classList.add('hidden');
+}
+
+function addToCartAndCloseSimilar(medId) {
+    addToCart(medId);
+    closeSimilarMedModal();
 }
 
 function changeQty(medId, delta) {
@@ -1210,6 +1345,12 @@ function buildInvoiceHTML(inv) {
       <div style="margin-top: 12px; padding-top: 8px; border-top: 1px dotted #999; font-size: 11px; color: #444;">
         Developed with &hearts; by <strong>MUtech-Studio</strong><br>
        <span style="font-size: 14px; color: #000;">0308-6452242</span>
+       ${(inv.payment && inv.payment.toLowerCase().includes('online')) && window.printSettings?.qr_code ? `
+       <div style="margin-top: 15px; text-align: center;">
+           <div style="font-weight: bold; font-size: 14px; margin-bottom: 5px; color: #000;">Scan to pay</div>
+           <img src="/storage/${window.printSettings.qr_code}" style="width: 120px; height: 120px; border: 1px solid #000; padding: 2px; margin: 0 auto; display: block;">
+       </div>
+       ` : ''}
       </div>
     </div>
 
@@ -1838,11 +1979,22 @@ function renderMedicines() {
     '<tr><td colspan="11" class="empty-cell">No medicines found</td></tr>';
 }
 
+let medAlternativesSelect = null;
+
 function openMedModal(id) {
   const cats = store.get('categories');
   const supps = store.get('suppliers');
   document.getElementById('medCat').innerHTML = '<option value="">Select category</option>' + cats.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
   document.getElementById('medSupplier').innerHTML = '<option value="">Select supplier</option>' + supps.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+
+  const allMeds = store.get('medicines');
+  let altHtml = '';
+  allMeds.forEach(med => {
+      if (!id || med.id != id) {
+          altHtml += `<option value="${med.id}">${med.name} ${med.generic ? '('+med.generic+')' : ''}</option>`;
+      }
+  });
+  document.getElementById('medAlternatives').innerHTML = altHtml;
 
   if (id) {
     const m = store.get('medicines').find(x => x.id == id);
@@ -1868,15 +2020,37 @@ function openMedModal(id) {
     document.getElementById('medPackPurchase').value = m.packPurchase || '';
     document.getElementById('medPackSale').value = m.packSale || '';
     document.getElementById('medPackStock').value = Math.floor(m.stock / (m.itemsPerPack || 1));
+    document.getElementById('medPackStock').readOnly = true;
+    document.getElementById('medPackStock').style.backgroundColor = 'var(--bg-secondary, #f0f0f0)';
+    document.getElementById('medPackStock').title = 'Stock can only be updated via Purchase Orders or Sales';
     document.getElementById('medItemsPerPack').value = m.itemsPerPack || 1;
+    
+    const alts = m.alternatives ? m.alternatives.map(a => a.id) : [];
+    Array.from(document.getElementById('medAlternatives').options).forEach(opt => {
+        opt.selected = alts.includes(parseInt(opt.value));
+    });
   } else {
     document.getElementById('medModalTitle').textContent = 'Add Medicine';
     document.getElementById('medId').value = '';
     ['medName','medGeneric','medCompany','medBatch','medBarcode','medPurchase','medSale','medStock','medExpiry','medMfg','medRack','medDesc','medPackPurchase','medPackSale','medPackStock'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('medPackStock').readOnly = false;
+    document.getElementById('medPackStock').style.backgroundColor = '';
+    document.getElementById('medPackStock').title = '';
     document.getElementById('medLowStock').value = 10;
     document.getElementById('medRx').value = 'no';
     document.getElementById('medItemsPerPack').value = 1;
+    Array.from(document.getElementById('medAlternatives').options).forEach(opt => opt.selected = false);
   }
+  
+  if (medAlternativesSelect) {
+      medAlternativesSelect.destroy();
+  }
+  medAlternativesSelect = new TomSelect('#medAlternatives', {
+      plugins: ['remove_button'],
+      placeholder: 'Search and select alternatives...',
+      maxOptions: null
+  });
+
   document.getElementById('medModal').classList.remove('hidden');
 }
 function closeMedModal() { document.getElementById('medModal').classList.add('hidden'); }
@@ -1911,7 +2085,8 @@ async function saveMedicine() {
     mfg_date: document.getElementById('medMfg').value || null,
     rack: document.getElementById('medRack').value.trim(),
     requires_prescription: document.getElementById('medRx').value === 'yes' ? 1 : 0,
-    description: document.getElementById('medDesc').value.trim()
+    description: document.getElementById('medDesc').value.trim(),
+    alternatives: medAlternativesSelect ? medAlternativesSelect.getValue().map(v => parseInt(v)) : []
   };
   
   try {

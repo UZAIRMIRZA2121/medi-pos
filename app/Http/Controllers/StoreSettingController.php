@@ -27,17 +27,37 @@ class StoreSettingController extends Controller
         $request->validate([
             'tax' => 'required|numeric|min:0|max:100',
             'discount' => 'required|numeric|min:0|max:100',
+            'payment_qr_code' => 'nullable|image|mimes:jpeg,png,jpg,svg|max:2048'
         ]);
+        
+        $data = [
+            'tax' => $request->tax, 
+            'discount' => $request->discount,
+            'auto_print' => $request->has('auto_print')
+        ];
+        
+        if ($request->hasFile('payment_qr_code')) {
+            $path = $request->file('payment_qr_code')->store('settings', 'public');
+            $data['payment_qr_code'] = $path;
+        }
 
         $settings = \App\Models\BusinessSetting::updateOrCreate(
             ['user_id' => auth()->id()],
-            [
-                'tax' => $request->tax, 
-                'discount' => $request->discount,
-                'auto_print' => $request->has('auto_print')
-            ]
+            $data
         );
 
         return redirect()->back()->with('success', 'Store settings updated successfully.');
+    }
+
+    public function removeQrCode()
+    {
+        $settings = \App\Models\BusinessSetting::where('user_id', auth()->id())->first();
+        if ($settings && $settings->payment_qr_code) {
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($settings->payment_qr_code);
+            $settings->payment_qr_code = null;
+            $settings->save();
+        }
+
+        return redirect()->back()->with('success', 'QR code removed successfully.');
     }
 }
