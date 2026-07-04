@@ -1002,6 +1002,31 @@ function clearCart() {
   document.getElementById('posNotes').value = '';
 }
 
+function openDosageModal(medId) {
+  const item = cart.find(c => c.medId == medId);
+  if (!item) return;
+  document.getElementById('dosageMedId').value = medId;
+  document.getElementById('dosageInput').value = item.dosage || '';
+  document.getElementById('dosageModal').classList.remove('hidden');
+  document.getElementById('dosageInput').focus();
+}
+function closeDosageModal() {
+  document.getElementById('dosageModal').classList.add('hidden');
+}
+function setDosageText(text) {
+  document.getElementById('dosageInput').value = text;
+}
+function saveDosage() {
+  const medId = document.getElementById('dosageMedId').value;
+  const text = document.getElementById('dosageInput').value.trim();
+  const item = cart.find(c => c.medId == medId);
+  if (item) {
+    item.dosage = text;
+    renderCart();
+  }
+  closeDosageModal();
+}
+
 function renderCart() {
   const totalQty = cart.reduce((s, c) => s + c.qty, 0);
   const badge = document.getElementById('cartBadge');
@@ -1017,6 +1042,8 @@ function renderCart() {
     `<tr>
       <td>
         <div style="font-weight:500">${item.name}</div>
+        ${item.dosage ? `<div style="font-size:11px;color:var(--text-muted);font-style:italic">Dosage: ${item.dosage}</div>` : ''}
+        <button class="btn btn-sm btn-ghost" style="padding:0;font-size:11px;height:auto;margin-top:2px;color:var(--primary)" onclick="openDosageModal(${item.medId})">${item.dosage ? 'Edit Dosage' : '+ Add Dosage'}</button>
       </td>
       <td>${fmtCur(item.price)}</td>
       <td>
@@ -1072,7 +1099,8 @@ async function checkout() {
       items: cart.map(c => ({
           medicine_id: c.medId,
           quantity: c.qty,
-          unit_price: c.price
+          unit_price: c.price,
+          dosage: c.dosage || null
       }))
   };
 
@@ -1305,11 +1333,14 @@ function buildInvoiceHTML(inv) {
   // Build item rows — wrap long name to second line
   const itemRows = inv.items.map(it => `
     <tr>
-      <td><div class="r-item-name">${it.name}</div></td>
+      <td>
+        <div class="r-item-name">${it.name}</div>
+      </td>
       <td style="text-align:center">${it.qty}</td>
       <td style="text-align:right">${parseFloat(it.price).toFixed(0)}</td>
       <td style="text-align:right">${parseFloat(it.sub).toFixed(0)}</td>
-    </tr>`).join('');
+    </tr>
+    ${it.dosage ? `<tr><td colspan="4"><div style="font-size:10px;font-style:italic;color:#555;padding-bottom:3px;border-bottom:1px solid transparent;">Dosage: ${it.dosage}</div></td></tr>` : ''}`).join('');
 
   const custPhone = inv.custId ? (getCustomer(inv.custId).phone || '') : '';
 

@@ -18,7 +18,8 @@ class SaleController extends Controller
                     'name' => $item->medicine ? $item->medicine->name : 'Unknown Medicine',
                     'price' => $item->unit_price,
                     'qty' => $item->quantity,
-                    'sub' => $item->subtotal
+                    'sub' => $item->subtotal,
+                    'dosage' => $item->dosage
                 ];
             });
             

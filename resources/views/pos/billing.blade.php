@@ -167,6 +167,40 @@
         </div>
       </div>
     </div>
+    
+    <!-- Dosage Modal -->
+    <div class="modal-overlay hidden" id="dosageModal" style="z-index: 1000;">
+      <div class="modal" style="max-width: 400px;">
+        <div class="modal-header">
+          <h3 id="dosageModalTitle">Set Dosage</h3>
+          <button class="modal-close" onclick="closeDosageModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="dosageMedId" />
+            <div style="margin-bottom: 10px;">
+                <label style="display:block;margin-bottom:5px;font-size:12px;color:var(--text-muted)">Common Instructions</label>
+                <div style="display:flex;gap:5px;flex-wrap:wrap">
+                    <button class="btn btn-sm btn-outline" onclick="setDosageText('1 Morning, 1 Night')">Morning/Night</button>
+                    <button class="btn btn-sm btn-outline" onclick="setDosageText('After Meal')">After Meal</button>
+                    <button class="btn btn-sm btn-outline" onclick="setDosageText('Before Meal')">Before Meal</button>
+                    <button class="btn btn-sm btn-outline" onclick="setDosageText('1 Morning, 1 Evening, 1 Night')">3 Times</button>
+                </div>
+            </div>
+            <label class="form-label">Custom Instruction</label>
+            <input type="text" id="dosageInput" class="input w-full" placeholder="e.g. 1 Tablet Morning..." onkeydown="if(event.key==='Enter') saveDosage()"/>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" onclick="closeDosageModal()">Cancel</button>
+          <button class="btn btn-primary" onclick="saveDosage()">Save</button>
+        </div>
+      </div>
+    </div>
+</div>
+
+<script>
+    document.getElementById('posDate').textContent = fmtDateTime(new Date());
+    setInterval(() => document.getElementById('posDate').textContent = fmtDateTime(new Date()), 60000);
+</script>
 
 </main>
 @endsection

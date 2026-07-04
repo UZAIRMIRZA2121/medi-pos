@@ -277,6 +277,9 @@
                                     <td style="text-align: right; padding-top: 5px;">150.00</td>
                                 </tr>
                                 <tr>
+                                    <td colspan="3"><div style="font-size:10px;font-style:italic;color:#555;padding-bottom:3px;">Dosage: 1 Morning, 1 Night</div></td>
+                                </tr>
+                                <tr>
                                     <td>Sample Item 2</td>
                                     <td style="text-align: right;">2</td>
                                     <td style="text-align: right;">300.00</td>

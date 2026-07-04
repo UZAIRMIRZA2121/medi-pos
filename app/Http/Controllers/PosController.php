@@ -25,6 +25,7 @@ class PosController extends Controller
             'items' => 'required|array|min:1',
             'items.*.medicine_id' => 'required|exists:medicines,id',
             'items.*.quantity' => 'required|integer|min:1',
+            'items.*.dosage' => 'nullable|string',
         ]);
 
         try {
@@ -53,7 +54,8 @@ class PosController extends Controller
                     'name' => $medicine->name, // For the frontend format
                     'price' => $medicine->sale_price,
                     'qty' => $item['quantity'],
-                    'sub' => $item_subtotal
+                    'sub' => $item_subtotal,
+                    'dosage' => $item['dosage'] ?? null
                 ];
             }
             
@@ -95,7 +97,8 @@ class PosController extends Controller
                     'medicine_id' => $detail['medicine_id'],
                     'quantity' => $detail['qty'],
                     'unit_price' => $detail['price'],
-                    'subtotal' => $detail['sub']
+                    'subtotal' => $detail['sub'],
+                    'dosage' => $detail['dosage']
                 ]);
             }
             
