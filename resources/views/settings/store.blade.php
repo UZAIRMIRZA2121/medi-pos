@@ -189,55 +189,108 @@
     
     <!-- Invoice Settings Tab -->
     <div id="tab-invoice" class="tab-content" style="display: none;">
-        <div class="card" style="max-width: 600px; margin: 0 auto;">
-          <div class="card-body" style="padding: 20px;">
-              @if(session('success') && session('invoice_success'))
-                  <div class="alert alert-success" style="padding: 10px; background: #d1fae5; color: #065f46; border-radius: 6px; margin-bottom: 20px;">
-                      {{ session('success') }}
-                  </div>
-              @endif
-              
-              <form method="POST" action="{{ route('settings.print.store') }}" enctype="multipart/form-data">
-                  @csrf
+        <div style="display: flex; gap: 20px; max-width: 1000px; margin: 0 auto; align-items: flex-start; flex-wrap: wrap;">
+            
+            <div class="card" style="flex: 1; min-width: 300px;">
+              <div class="card-body" style="padding: 20px;">
+                  @if(session('success') && session('invoice_success'))
+                      <div class="alert alert-success" style="padding: 10px; background: #d1fae5; color: #065f46; border-radius: 6px; margin-bottom: 20px;">
+                          {{ session('success') }}
+                      </div>
+                  @endif
                   
-                  <div class="form-group" style="margin-bottom: 15px;">
-                      <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Store Name (for invoice)</label>
-                      <input type="text" name="name" class="input w-full" value="{{ $printSetting->name ?? '' }}">
-                  </div>
-                  
-                  <div class="form-group" style="margin-bottom: 15px;">
-                      <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Store Description / Tagline</label>
-                      <textarea name="desc" class="input w-full" rows="2">{{ $printSetting->desc ?? '' }}</textarea>
-                  </div>
+                  <form method="POST" action="{{ route('settings.print.store') }}" enctype="multipart/form-data">
+                      @csrf
+                      
+                      <div class="form-group" style="margin-bottom: 15px;">
+                          <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Store Name (for invoice)</label>
+                          <input type="text" name="name" class="input w-full" value="{{ $printSetting->name ?? '' }}" placeholder="Store Name">
+                      </div>
+                      
+                      <div class="form-group" style="margin-bottom: 15px;">
+                          <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Store Description / Tagline</label>
+                          <textarea name="desc" class="input w-full" rows="2" placeholder="Description">{{ $printSetting->desc ?? '' }}</textarea>
+                      </div>
+    
+                      <div class="form-group" style="margin-bottom: 15px;">
+                          <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Store Address</label>
+                          <textarea name="address" class="input w-full" rows="2" placeholder="Address">{{ $printSetting->address ?? '' }}</textarea>
+                      </div>
+    
+                      <div class="form-group" style="margin-bottom: 15px;">
+                          <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Invoice Heading</label>
+                          <input type="text" name="heading" class="input w-full" value="{{ $printSetting->heading ?? 'INVOICE' }}" placeholder="INVOICE">
+                      </div>
+                      
+                      <div class="form-group" style="margin-bottom: 15px;">
+                          <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Footer Text (Terms & Conditions)</label>
+                          <textarea name="footer" class="input w-full" rows="3" placeholder="Thank you!">{{ $printSetting->footer ?? '' }}</textarea>
+                      </div>
+    
+                      <div class="form-group" style="margin-bottom: 20px;">
+                          <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Logo</label>
+                          @if(isset($printSetting) && $printSetting->logo)
+                              <div style="margin-bottom: 10px;">
+                                  <img src="{{ $printSetting->logo }}" alt="Logo" style="max-height: 50px;">
+                              </div>
+                          @endif
+                          <input type="file" name="logo" class="input w-full" accept="image/*">
+                      </div>
+    
+                      <button type="submit" class="btn btn-primary" style="width: 100%;">Save Invoice Settings</button>
+                  </form>
+              </div>
+            </div>
 
-                  <div class="form-group" style="margin-bottom: 15px;">
-                      <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Store Address</label>
-                      <textarea name="address" class="input w-full" rows="2">{{ $printSetting->address ?? '' }}</textarea>
-                  </div>
+            <!-- Live Preview -->
+            <div class="card" style="width: 350px; background: #fff; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);">
+                <div class="card-header" style="background: #f8fafc; padding: 15px; border-bottom: 1px solid #e2e8f0;">
+                    <h4 style="margin: 0; font-size: 14px; font-weight: 600; color: #475569; text-align: center;">Live Invoice Preview</h4>
+                </div>
+                <div class="card-body" style="padding: 20px; display: flex; justify-content: center;">
+                    <div id="invoice-preview" style="width: 100%; border: 1px solid #e2e8f0; padding: 15px; font-family: monospace; font-size: 12px; background: #fafafa; color: #000;">
+                        <div style="text-align: center; border-bottom: 1px dashed #ccc; padding-bottom: 10px; margin-bottom: 10px;">
+                            <img id="preview-logo" src="{{ $printSetting->logo ?? '' }}" style="max-height: 50px; display: {{ (isset($printSetting) && $printSetting->logo) ? 'inline-block' : 'none' }}; margin-bottom: 5px;">
+                            <h3 id="preview-name" style="margin: 0; font-size: 16px;">{{ $printSetting->name ?? 'Store Name' }}</h3>
+                            <div id="preview-desc" style="white-space: pre-line;">{{ $printSetting->desc ?? '' }}</div>
+                            <div id="preview-address" style="white-space: pre-line; margin-top: 5px;">{{ $printSetting->address ?? '' }}</div>
+                        </div>
+                        <div style="text-align: center; font-weight: bold; font-size: 14px; margin-bottom: 10px;" id="preview-heading">
+                            {{ $printSetting->heading ?? 'INVOICE' }}
+                        </div>
+                        <div>
+                            Invoice No: #0001<br>
+                            Date: {{ date('Y-m-d') }}
+                        </div>
+                        <table style="width: 100%; margin-top: 10px; border-bottom: 1px dashed #ccc; padding-bottom: 10px; border-collapse: collapse;">
+                            <thead>
+                                <tr style="border-bottom: 1px solid #ddd;">
+                                    <th style="text-align: left; padding-bottom: 5px;">Item</th>
+                                    <th style="text-align: right; padding-bottom: 5px;">Qty</th>
+                                    <th style="text-align: right; padding-bottom: 5px;">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td style="padding-top: 5px;">Sample Item 1</td>
+                                    <td style="text-align: right; padding-top: 5px;">1</td>
+                                    <td style="text-align: right; padding-top: 5px;">150.00</td>
+                                </tr>
+                                <tr>
+                                    <td>Sample Item 2</td>
+                                    <td style="text-align: right;">2</td>
+                                    <td style="text-align: right;">300.00</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <div style="text-align: right; margin-top: 10px; font-weight: bold; font-size: 13px;">
+                            Total: 450.00
+                        </div>
+                        <div id="preview-footer" style="text-align: center; margin-top: 20px; white-space: pre-line; font-size: 11px;">{{ $printSetting->footer ?? 'Thank you!' }}</div>
+                    </div>
+                </div>
+            </div>
 
-                  <div class="form-group" style="margin-bottom: 15px;">
-                      <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Invoice Heading</label>
-                      <input type="text" name="heading" class="input w-full" value="{{ $printSetting->heading ?? 'INVOICE' }}">
-                  </div>
-                  
-                  <div class="form-group" style="margin-bottom: 15px;">
-                      <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Footer Text (Terms & Conditions)</label>
-                      <textarea name="footer" class="input w-full" rows="3">{{ $printSetting->footer ?? '' }}</textarea>
-                  </div>
-
-                  <div class="form-group" style="margin-bottom: 20px;">
-                      <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Logo</label>
-                      @if(isset($printSetting) && $printSetting->logo)
-                          <div style="margin-bottom: 10px;">
-                              <img src="{{ $printSetting->logo }}" alt="Logo" style="max-height: 50px;">
-                          </div>
-                      @endif
-                      <input type="file" name="logo" class="input w-full" accept="image/*">
-                  </div>
-
-                  <button type="submit" class="btn btn-primary" style="width: 100%;">Save Invoice Settings</button>
-              </form>
-          </div>
         </div>
     </div>
     
@@ -439,6 +492,43 @@ document.addEventListener('DOMContentLoaded', function() {
                 settingsSenderAccountName.required = false;
                 settingsSenderAccountNumber.required = false;
                 settingsSenderBankName.required = false;
+            }
+        });
+    }
+
+    // Invoice Preview Logic
+    const inputName = document.querySelector('input[name="name"]');
+    const inputDesc = document.querySelector('textarea[name="desc"]');
+    const inputAddress = document.querySelector('textarea[name="address"]');
+    const inputHeading = document.querySelector('input[name="heading"]');
+    const inputFooter = document.querySelector('textarea[name="footer"]');
+    const inputLogo = document.querySelector('input[name="logo"]');
+    
+    if (inputName) {
+        inputName.addEventListener('input', e => document.getElementById('preview-name').innerText = e.target.value || 'Store Name');
+    }
+    if (inputDesc) {
+        inputDesc.addEventListener('input', e => document.getElementById('preview-desc').innerText = e.target.value);
+    }
+    if (inputAddress) {
+        inputAddress.addEventListener('input', e => document.getElementById('preview-address').innerText = e.target.value);
+    }
+    if (inputHeading) {
+        inputHeading.addEventListener('input', e => document.getElementById('preview-heading').innerText = e.target.value || 'INVOICE');
+    }
+    if (inputFooter) {
+        inputFooter.addEventListener('input', e => document.getElementById('preview-footer').innerText = e.target.value);
+    }
+    if (inputLogo) {
+        inputLogo.addEventListener('change', function(e) {
+            if (this.files && this.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const img = document.getElementById('preview-logo');
+                    img.src = e.target.result;
+                    img.style.display = 'inline-block';
+                }
+                reader.readAsDataURL(this.files[0]);
             }
         });
     }
