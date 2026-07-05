@@ -12,6 +12,14 @@ use App\Http\Controllers\AlertController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StaffAuthController;
 
+Route::get('/fix-cache', function() {
+    \Illuminate\Support\Facades\Artisan::call('route:clear');
+    \Illuminate\Support\Facades\Artisan::call('config:clear');
+    \Illuminate\Support\Facades\Artisan::call('view:clear');
+    return "All caches cleared!";
+});
+
+
 // Staff Login
 Route::get('staff/login', [StaffAuthController::class, 'showLoginForm'])->name('staff.login');
 Route::post('staff/login', [StaffAuthController::class, 'login'])->name('staff.login.submit');
