@@ -1014,7 +1014,38 @@ function closeDosageModal() {
   document.getElementById('dosageModal').classList.add('hidden');
 }
 function setDosageText(text) {
-  document.getElementById('dosageInput').value = text;
+  const input = document.getElementById('dosageInput');
+  let current = input.value.trim();
+  
+  const isMeal = text === 'Before Meal' || text === 'After Meal';
+  
+  if (isMeal) {
+    // Clean existing meal instructions from string
+    current = current.replace(/,\s*Before Meal/gi, '')
+                     .replace(/,\s*After Meal/gi, '')
+                     .replace(/Before Meal/gi, '')
+                     .replace(/After Meal/gi, '')
+                     .replace(/,\s*$/g, '') // remove trailing comma if any
+                     .trim();
+                     
+    if (current === '') {
+      input.value = text;
+    } else {
+      input.value = current + ', ' + text;
+    }
+  } else {
+    // It's a timing instruction. Keep existing meal instruction if any
+    const hasBefore = /Before Meal/i.test(current);
+    const hasAfter = /After Meal/i.test(current);
+    
+    if (hasBefore) {
+      input.value = text + ', Before Meal';
+    } else if (hasAfter) {
+      input.value = text + ', After Meal';
+    } else {
+      input.value = text;
+    }
+  }
 }
 function saveDosage() {
   const medId = document.getElementById('dosageMedId').value;
@@ -1237,7 +1268,9 @@ document.addEventListener('DOMContentLoaded', () => {
 // ============================================================
 // INVOICE MODAL
 // ============================================================
+let currentPreviewInvoice = null;
 function showInvoiceModal(invoice) {
+  currentPreviewInvoice = invoice;
   document.getElementById('invoicePreview').innerHTML = buildInvoiceHTML(invoice);
   document.getElementById('invoiceModal').classList.remove('hidden');
 }
@@ -1454,6 +1487,168 @@ function printInvoice() {
   const content = document.getElementById('invoicePrintArea').outerHTML;
   const win = window.open('', '_blank', 'width=340,height=700');
   win.document.write(`<!DOCTYPE html><html><head><title>Receipt — ${document.getElementById('invoicePrintArea')?.querySelector?.('.r-inv-num')?.textContent || 'Invoice'}</title><style>${THERMAL_CSS}</style></head><body>${content}</body></html>`);
+  win.document.close();
+  setTimeout(() => win.print(), 800);
+}
+
+function printDosageCard() {
+  if (!currentPreviewInvoice) return;
+  const inv = currentPreviewInvoice;
+  
+  const dateObj = new Date(inv.date);
+  const formattedDate = `${String(dateObj.getDate()).padStart(2, '0')} / ${String(dateObj.getMonth() + 1).padStart(2, '0')} / ${dateObj.getFullYear()}`;
+  
+  const rows = inv.items.map(it => {
+    let morning = false;
+    let afternoon = false;
+    let evening = false;
+    let night = false;
+    let meal = 'قبل / بعد';
+    let days = '___';
+    
+    if (it.dosage) {
+      const dosageStr = it.dosage.toLowerCase();
+      
+      const patterns = dosageStr.match(/([0-9])\s*[-–—\/]\s*([0-9])\s*[-–—\/]\s*([0-9])(?:\s*[-–—\/]\s*([0-9]))?/);
+      if (patterns) {
+        morning = parseInt(patterns[1]) > 0;
+        afternoon = parseInt(patterns[2]) > 0;
+        evening = parseInt(patterns[3]) > 0;
+        if (patterns[4]) {
+          night = parseInt(patterns[4]) > 0;
+        }
+      } else {
+        if (dosageStr.includes('morning') || dosageStr.includes('صبح')) morning = true;
+        if (dosageStr.includes('afternoon') || dosageStr.includes('noon') || dosageStr.includes('دوپہر')) afternoon = true;
+        if (dosageStr.includes('evening') || dosageStr.includes('شام')) evening = true;
+        if (dosageStr.includes('night') || dosageStr.includes('رات')) night = true;
+      }
+      
+      if (dosageStr.includes('before') || dosageStr.includes('قبل') || dosageStr.includes('khali') || dosageStr.includes('empty')) {
+        meal = 'قبل';
+      } else if (dosageStr.includes('after') || dosageStr.includes('بعد')) {
+        meal = 'بعد';
+      }
+      
+      const dayMatch = dosageStr.match(/(\d+)\s*(?:day|days|din|دن)/);
+      if (dayMatch) {
+        days = dayMatch[1];
+      }
+    }
+    
+    const boxStyle = 'border: 1px solid #000; display: inline-block; width: 14px; height: 14px; line-height: 11px; text-align: center; font-size: 10px; font-weight: bold; vertical-align: middle;';
+    
+    const morningBox = `<span style="${boxStyle}">${morning ? '✓' : '&nbsp;'}</span>`;
+    const afternoonBox = `<span style="${boxStyle}">${afternoon ? '✓' : '&nbsp;'}</span>`;
+    const eveningBox = `<span style="${boxStyle}">${evening ? '✓' : '&nbsp;'}</span>`;
+    const nightBox = `<span style="${boxStyle}">${night ? '✓' : '&nbsp;'}</span>`;
+    
+    return `
+      <tr>
+        <td style="text-align:right; font-weight:bold; padding: 6px 4px;">${it.name}</td>
+        <td style="text-align:center;">${morningBox}</td>
+        <td style="text-align:center;">${afternoonBox}</td>
+        <td style="text-align:center;">${eveningBox}</td>
+        <td style="text-align:center;">${nightBox}</td>
+        <td style="text-align:center; font-weight: 500;">${meal}</td>
+        <td style="text-align:center; font-weight: bold;">${days}</td>
+      </tr>
+    `;
+  }).join('');
+  
+  const cardHTML = `
+    <div class="dosage-card" dir="rtl">
+      <div class="card-header">ادویات یاد رکھنے کا کارڈ</div>
+      
+      <div class="meta-row">
+        <span>مریض کا نام: <span class="meta-val">${inv.custName || '_________________'}</span></span>
+        <span>تاریخ: <span class="meta-val" style="direction: ltr; display: inline-block;">${formattedDate}</span></span>
+      </div>
+      
+      <table class="dosage-table">
+        <thead>
+          <tr>
+            <th style="width: 38%; text-align:right;">دوا کا نام</th>
+            <th style="width: 8%;">صبح</th>
+            <th style="width: 8%;">دوپہر</th>
+            <th style="width: 8%;">شام</th>
+            <th style="width: 8%;">رات</th>
+            <th style="width: 22%;">کھانے سے قبل/بعد</th>
+            <th style="width: 8%;">دن</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows}
+        </tbody>
+      </table>
+      
+      <div class="notes-section">
+        <strong>نوٹس:</strong>
+        <div class="notes-line"></div>
+        <div class="notes-line"></div>
+      </div>
+    </div>
+  `;
+
+  const cardCSS = `
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #fff; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 5px; color: #000; }
+    .dosage-card {
+      width: 76mm;
+      border: 1px dashed #000;
+      padding: 8px 6px;
+      direction: rtl;
+      text-align: right;
+    }
+    .card-header {
+      text-align: center;
+      font-size: 16px;
+      font-weight: bold;
+      margin-bottom: 12px;
+      border-bottom: 2px solid #000;
+      padding-bottom: 4px;
+    }
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      margin-bottom: 10px;
+      font-weight: 500;
+    }
+    .meta-val {
+      border-bottom: 1px dotted #000;
+      padding: 0 4px;
+    }
+    .dosage-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 12px;
+      font-size: 11px;
+    }
+    .dosage-table th, .dosage-table td {
+      border: 1px solid #000;
+      padding: 5px 2px;
+      vertical-align: middle;
+    }
+    .dosage-table th {
+      background: #f0f0f0;
+      font-weight: bold;
+      text-align: center;
+    }
+    .notes-section {
+      font-size: 11px;
+      margin-top: 10px;
+    }
+    .notes-line {
+      border-bottom: 1px solid #ccc;
+      height: 18px;
+      margin-top: 4px;
+    }
+    @page { size: 80mm auto; margin: 3mm; }
+  `;
+
+  const win = window.open('', '_blank', 'width=340,height=700');
+  win.document.write(`<!DOCTYPE html><html><head><title>Dosage Card — ${inv.id}</title><style>${cardCSS}</style></head><body>${cardHTML}</body></html>`);
   win.document.close();
   setTimeout(() => win.print(), 800);
 }

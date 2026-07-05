@@ -102,6 +102,7 @@
     </div>
     <div class="modal-body" id="invoicePreview" style="background:#f0f0f0;padding:24px"></div>
     <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="printDosageCard()" style="background:#10b981; color:white; border:none; margin-right: auto;">Print Dosage Card</button>
       <button class="btn btn-ghost" onclick="closeInvoiceModal()">Close</button>
       <button class="btn btn-primary" onclick="printInvoice()">Print Invoice</button>
     </div>

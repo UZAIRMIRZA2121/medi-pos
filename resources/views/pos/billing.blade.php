@@ -177,13 +177,17 @@
         </div>
         <div class="modal-body">
             <input type="hidden" id="dosageMedId" />
-            <div style="margin-bottom: 10px;">
-                <label style="display:block;margin-bottom:5px;font-size:12px;color:var(--text-muted)">Common Instructions</label>
+            <div style="margin-bottom: 15px;">
+                <label style="display:block;margin-bottom:5px;font-size:12px;color:var(--text-muted);font-weight:bold;">1. Dosage Timings</label>
+                <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;">
+                    <button class="btn btn-sm btn-outline" type="button" onclick="setDosageText('1 Morning, 1 Night')">Morning/Night</button>
+                    <button class="btn btn-sm btn-outline" type="button" onclick="setDosageText('1 Morning, 1 Evening, 1 Night')">3 Times</button>
+                </div>
+                
+                <label style="display:block;margin-bottom:5px;font-size:12px;color:var(--text-muted);font-weight:bold;">2. Meal Instructions</label>
                 <div style="display:flex;gap:5px;flex-wrap:wrap">
-                    <button class="btn btn-sm btn-outline" onclick="setDosageText('1 Morning, 1 Night')">Morning/Night</button>
-                    <button class="btn btn-sm btn-outline" onclick="setDosageText('After Meal')">After Meal</button>
-                    <button class="btn btn-sm btn-outline" onclick="setDosageText('Before Meal')">Before Meal</button>
-                    <button class="btn btn-sm btn-outline" onclick="setDosageText('1 Morning, 1 Evening, 1 Night')">3 Times</button>
+                    <button class="btn btn-sm btn-outline" type="button" onclick="setDosageText('Before Meal')">Before Meal</button>
+                    <button class="btn btn-sm btn-outline" type="button" onclick="setDosageText('After Meal')">After Meal</button>
                 </div>
             </div>
             <label class="form-label">Custom Instruction</label>
