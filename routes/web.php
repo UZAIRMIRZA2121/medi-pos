@@ -150,22 +150,24 @@ Route::middleware(['auth', 'subscription.active'])->group(function () {
     })->name('manual.sync');
 
     // API endpoints for AJAX fetch
-    Route::get('/api/categories', [App\Http\Controllers\CategoryController::class, 'apiIndex']);
-    Route::get('/api/medicines', [App\Http\Controllers\MedicineController::class, 'apiIndex']);
-    Route::get('/api/suppliers', [App\Http\Controllers\SupplierController::class, 'apiIndex']);
-    Route::get('/api/customers', [App\Http\Controllers\CustomerController::class, 'apiIndex']);
-    Route::get('/api/sales', [App\Http\Controllers\SaleController::class, 'apiIndex']);
-    Route::post('/api/sales/{id}/refund', [App\Http\Controllers\SaleController::class, 'refund'])->middleware('privilege:pos');
-    Route::post('/api/sales/{id}/edit', [App\Http\Controllers\SaleController::class, 'editInvoice'])->middleware('privilege:pos');
-    Route::get('/api/expenses', [App\Http\Controllers\ExpenseController::class, 'apiIndex']);
-    
-    // Staff Management API Routes
-    Route::get('/api/staff', [App\Http\Controllers\StaffController::class, 'apiIndex']);
-    Route::post('/api/staff', [App\Http\Controllers\StaffController::class, 'store'])->middleware('privilege:staff');
-    Route::put('/api/staff/{id}', [App\Http\Controllers\StaffController::class, 'update'])->middleware('privilege:staff');
-    Route::delete('/api/staff/{id}', [App\Http\Controllers\StaffController::class, 'destroy'])->middleware('privilege:staff');
-    Route::post('/api/staff/{id}/otp', [App\Http\Controllers\StaffController::class, 'saveOtp'])->middleware('privilege:staff');
-    Route::post('/api/staff/{id}/force-logout', [App\Http\Controllers\StaffController::class, 'forceLogout'])->middleware('privilege:staff');
+    Route::middleware('throttle:web_api')->group(function () {
+        Route::get('/api/categories', [App\Http\Controllers\CategoryController::class, 'apiIndex']);
+        Route::get('/api/medicines', [App\Http\Controllers\MedicineController::class, 'apiIndex']);
+        Route::get('/api/suppliers', [App\Http\Controllers\SupplierController::class, 'apiIndex']);
+        Route::get('/api/customers', [App\Http\Controllers\CustomerController::class, 'apiIndex']);
+        Route::get('/api/sales', [App\Http\Controllers\SaleController::class, 'apiIndex']);
+        Route::post('/api/sales/{id}/refund', [App\Http\Controllers\SaleController::class, 'refund'])->middleware('privilege:pos');
+        Route::post('/api/sales/{id}/edit', [App\Http\Controllers\SaleController::class, 'editInvoice'])->middleware('privilege:pos');
+        Route::get('/api/expenses', [App\Http\Controllers\ExpenseController::class, 'apiIndex']);
+        
+        // Staff Management API Routes
+        Route::get('/api/staff', [App\Http\Controllers\StaffController::class, 'apiIndex']);
+        Route::post('/api/staff', [App\Http\Controllers\StaffController::class, 'store'])->middleware('privilege:staff');
+        Route::put('/api/staff/{id}', [App\Http\Controllers\StaffController::class, 'update'])->middleware('privilege:staff');
+        Route::delete('/api/staff/{id}', [App\Http\Controllers\StaffController::class, 'destroy'])->middleware('privilege:staff');
+        Route::post('/api/staff/{id}/otp', [App\Http\Controllers\StaffController::class, 'saveOtp'])->middleware('privilege:staff');
+        Route::post('/api/staff/{id}/force-logout', [App\Http\Controllers\StaffController::class, 'forceLogout'])->middleware('privilege:staff');
+    });
 });
 
 // Admin Routes

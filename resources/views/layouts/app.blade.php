@@ -40,13 +40,13 @@
 @endphp
 <script>
     window.printSettings = {
-        name: {!! json_encode($printSetting->name ?? 'MediPos Pharmacy') !!},
-        desc: {!! json_encode($printSetting->desc ?? "Shop #12, Main Market") !!},
-        address: {!! json_encode($printSetting->address ?? "Faisalabad, Punjab, Pakistan\nPh: 041-1234567") !!},
-        heading: {!! json_encode($printSetting->heading ?? 'INVOICE') !!},
-        footer: {!! json_encode($printSetting->footer ?? "*** Thank You! ***\nGet well soon. Visit again.") !!},
-        logo: {!! json_encode($printSetting->logo ?? null) !!},
-        qr_code: {!! json_encode($businessSetting->payment_qr_code ?? null) !!}
+        name: @json($printSetting->name ?? 'MediPos Pharmacy'),
+        desc: @json($printSetting->desc ?? "Shop #12, Main Market"),
+        address: @json($printSetting->address ?? "Faisalabad, Punjab, Pakistan\nPh: 041-1234567"),
+        heading: @json($printSetting->heading ?? 'INVOICE'),
+        footer: @json($printSetting->footer ?? "*** Thank You! ***\nGet well soon. Visit again."),
+        logo: @json($printSetting->logo ?? null),
+        qr_code: @json($businessSetting->payment_qr_code ?? null)
     };
 </script>
 
