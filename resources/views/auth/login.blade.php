@@ -72,7 +72,7 @@
             Upload & Restore Backup (.sql)
         </button>
         
-        <form id="offline-restore-form" action="{{ route('restore.offline') }}" method="POST" enctype="multipart/form-data" style="display: none;">
+        <form id="offline-restore-form" action="#" method="POST" enctype="multipart/form-data" style="display: none;">
             @csrf
             <input type="file" name="backup_file" id="offline-restore-input" accept=".sql" onchange="confirmOfflineRestore(this)">
         </form>
