@@ -22,6 +22,7 @@
             <tbody id="medTbody"></tbody>
           </table>
         </div>
+        <div id="medPagination" style="margin-top: 15px; display: flex; justify-content: center; gap: 5px; flex-wrap: wrap;"></div>
       </div>
     </div>
 

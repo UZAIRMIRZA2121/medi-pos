@@ -273,6 +273,14 @@
                           @endif
                           <input type="file" name="logo" class="input w-full" accept="image/*">
                       </div>
+
+                      <div class="form-group" style="margin-bottom: 20px;">
+                          <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Dosage Card Language (ادویات کارڈ کی زبان)</label>
+                          <select name="dosage_card_lang" class="input w-full" style="height: 38px; padding: 0 10px; background: white; border: 1px solid #cbd5e1; border-radius: 6px;">
+                              <option value="urdu" {{ (isset($printSetting) && $printSetting->dosage_card_lang === 'urdu') ? 'selected' : '' }}>Urdu (اردو)</option>
+                              <option value="english" {{ (isset($printSetting) && $printSetting->dosage_card_lang === 'english') ? 'selected' : '' }}>English</option>
+                          </select>
+                      </div>
     
                       <button type="submit" class="btn btn-primary" style="width: 100%;">Save Invoice Settings</button>
                   </form>

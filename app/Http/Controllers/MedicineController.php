@@ -79,9 +79,9 @@ class MedicineController extends Controller
         $alternatives = $request->input('alternatives', []);
         unset($data['alternatives']);
         
-        // Prevent changing stock manually from edit medicine form
-        unset($data['stock_quantity']);
-        unset($data['pack_stock_quantity']);
+        // Allow changing stock manually from edit medicine form
+        // unset($data['stock_quantity']);
+        // unset($data['pack_stock_quantity']);
 
         $medicine->update($data);
         $medicine->alternatives()->sync($alternatives);

@@ -44,6 +44,25 @@
       </div>
       @endif
 
+      <div class="card mb-4" style="border-left: 4px solid #10b981; background: linear-gradient(90deg, #f0fdf4 0%, #ffffff 100%); margin-bottom: 20px;">
+        <div class="card-body" style="padding: 1rem 1.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 15px;">
+            <div>
+                <h4 style="margin: 0; font-weight: 700; color: #1e293b; display: flex; align-items: center; gap: 8px;">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z"></path><polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02"></polygon></svg>
+                    System Video Guide (سستم گائیڈ ویڈیو)
+                </h4>
+                <p style="margin: 5px 0 0; color: #64748b; font-size: 0.9rem;">
+                    Watch the video tutorial to learn how to operate the billing system.
+                </p>
+            </div>
+            <div>
+                <button onclick="openVideoGuide()" class="btn btn-primary" style="background: #10b981; border-color: #10b981; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
+                    Play Video Guide
+                </button>
+            </div>
+        </div>
+      </div>
+
       <div class="stat-grid" id="dashStats">
         <div class="stat-card">
           <div class="stat-icon" style="background:#e6f0ff;color:#0066cc">
@@ -236,6 +255,38 @@
                 }
             }, 10000);
         });
+    </script>
+
+    <!-- Video Guide Modal -->
+    <div id="videoGuideModal" class="modal-overlay" style="z-index: 1100; backdrop-filter: blur(10px); background: rgba(15, 23, 42, 0.6); display: none; align-items: center; justify-content: center; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;">
+      <div class="modal" style="width: 850px; max-width: 90vw; background: var(--surface); border-radius: 12px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); border: 1px solid var(--border); overflow: hidden; position: relative;">
+        <div class="modal-header" style="padding: 16px 24px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
+          <h3 style="margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--text);">System Guidance Video</h3>
+          <button class="modal-close" onclick="closeVideoGuide()" style="background: none; border: none; font-size: 24px; cursor: pointer; color: var(--text-muted);">&times;</button>
+        </div>
+        <div class="modal-body" style="padding: 0; background: #000; flex: none !important; height: auto !important; width: 100% !important; aspect-ratio: 16/9 !important; display: block !important;">
+          <iframe id="guideVideoIframe" src="" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen style="display: block; border: 0; width: 100% !important; height: 100% !important; aspect-ratio: 16/9 !important;"></iframe>
+        </div>
+        <div class="modal-footer" style="padding: 12px 24px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end;">
+          <button class="btn btn-ghost" onclick="closeVideoGuide()">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+        function openVideoGuide() {
+            const modal = document.getElementById('videoGuideModal');
+            const iframe = document.getElementById('guideVideoIframe');
+            iframe.src = "https://www.youtube.com/embed/o57ugO4si4Q?si=DYx916UYFmCaqiY_&autoplay=1";
+            modal.style.display = 'flex';
+        }
+
+        function closeVideoGuide() {
+            const modal = document.getElementById('videoGuideModal');
+            const iframe = document.getElementById('guideVideoIframe');
+            iframe.src = "";
+            modal.style.display = 'none';
+        }
     </script>
 </main>
 @endsection

@@ -170,27 +170,69 @@
     
     <!-- Dosage Modal -->
     <div class="modal-overlay hidden" id="dosageModal" style="z-index: 1000;">
-      <div class="modal" style="max-width: 400px;">
+      <div class="modal" style="max-width: 440px;">
         <div class="modal-header">
           <h3 id="dosageModalTitle">Set Dosage</h3>
           <button class="modal-close" onclick="closeDosageModal()">&times;</button>
         </div>
         <div class="modal-body">
             <input type="hidden" id="dosageMedId" />
-            <div style="margin-bottom: 15px;">
-                <label style="display:block;margin-bottom:5px;font-size:12px;color:var(--text-muted);font-weight:bold;">1. Dosage Timings</label>
-                <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;">
-                    <button class="btn btn-sm btn-outline" type="button" onclick="setDosageText('1 Morning, 1 Night')">Morning/Night</button>
-                    <button class="btn btn-sm btn-outline" type="button" onclick="setDosageText('1 Morning, 1 Evening, 1 Night')">3 Times</button>
+            
+            <!-- Quantity Per Dose & Unit -->
+            <div style="margin-bottom: 12px; display: flex; gap: 10px;">
+                <div style="flex: 1;">
+                    <label style="display:block;margin-bottom:5px;font-size:12px;color:var(--text-muted);font-weight:bold;">Qty Per Dose</label>
+                    <input type="text" id="dosageQty" class="input w-full" value="1" placeholder="e.g. 1, 2, 0.5" style="height: 34px; padding: 0 8px;">
                 </div>
-                
-                <label style="display:block;margin-bottom:5px;font-size:12px;color:var(--text-muted);font-weight:bold;">2. Meal Instructions</label>
-                <div style="display:flex;gap:5px;flex-wrap:wrap">
-                    <button class="btn btn-sm btn-outline" type="button" onclick="setDosageText('Before Meal')">Before Meal</button>
-                    <button class="btn btn-sm btn-outline" type="button" onclick="setDosageText('After Meal')">After Meal</button>
+                <div style="flex: 1;">
+                    <label style="display:block;margin-bottom:5px;font-size:12px;color:var(--text-muted);font-weight:bold;">Unit / Form</label>
+                    <select id="dosageUnit" class="input w-full" style="height: 34px; padding: 0 8px; background: white; border: 1px solid #cbd5e1; border-radius: 6px;">
+                        <option value="Tablet">Tablet</option>
+                        <option value="Capsule">Capsule</option>
+                        <option value="Spoon">Spoon</option>
+                        <option value="Drops">Drops</option>
+                        <option value="Injection">Injection</option>
+                        <option value="ml">ml</option>
+                        <option value="">None</option>
+                    </select>
                 </div>
             </div>
-            <label class="form-label">Custom Instruction</label>
+            <!-- Quantity Warning -->
+            <div id="dosageQtyWarning" style="display: none; color: #ef4444; font-size: 11px; margin-top: -8px; margin-bottom: 12px; font-weight: 500;"></div>
+
+            <!-- Dosage Timings -->
+            <div style="margin-bottom: 12px;">
+                <label style="display:block;margin-bottom:5px;font-size:12px;color:var(--text-muted);font-weight:bold;">1. Dosage Timings (Presets)</label>
+                <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;">
+                    <button class="btn btn-sm btn-outline" type="button" onclick="applyDosagePreset('1-0-1')">Morning/Night</button>
+                    <button class="btn btn-sm btn-outline" type="button" onclick="applyDosagePreset('1-1-1')">3 Times</button>
+                </div>
+                <label style="display:block;margin-bottom:5px;font-size:12px;color:var(--text-muted);font-weight:bold;">Individual Timings (Toggles)</label>
+                <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                    <button class="btn btn-sm btn-outline" type="button" id="btnDoseMorning" onclick="toggleDoseTime('morning')">Morning (صبح)</button>
+                    <button class="btn btn-sm btn-outline" type="button" id="btnDoseAfternoon" onclick="toggleDoseTime('afternoon')">Afternoon (دوپہر)</button>
+                    <button class="btn btn-sm btn-outline" type="button" id="btnDoseEvening" onclick="toggleDoseTime('evening')">Evening (شام)</button>
+                    <button class="btn btn-sm btn-outline" type="button" id="btnDoseNight" onclick="toggleDoseTime('night')">Night (رات)</button>
+                </div>
+            </div>
+            
+            <!-- Meal Instructions -->
+            <div style="margin-bottom: 12px;">
+                <label style="display:block;margin-bottom:5px;font-size:12px;color:var(--text-muted);font-weight:bold;">2. Meal Instructions</label>
+                <div style="display:flex;gap:5px;flex-wrap:wrap">
+                    <button class="btn btn-sm btn-outline" type="button" id="btnMealBefore" onclick="toggleMealDose('Before Meal')">Before Meal</button>
+                    <button class="btn btn-sm btn-outline" type="button" id="btnMealAfter" onclick="toggleMealDose('After Meal')">After Meal</button>
+                    <button class="btn btn-sm btn-outline" type="button" id="btnMealAny" onclick="toggleMealDose('Any Time')">Any Time</button>
+                </div>
+            </div>
+
+            <!-- Duration in Days -->
+            <div style="margin-bottom: 15px;">
+                <label style="display:block;margin-bottom:5px;font-size:12px;color:var(--text-muted);font-weight:bold;">3. Duration (Days)</label>
+                <input type="number" id="dosageDays" class="input w-full" min="1" placeholder="Number of days (e.g. 5, 7)" style="height: 34px; padding: 0 8px;">
+            </div>
+
+            <label class="form-label" style="font-size:12px;font-weight:bold;">Custom Instruction / Preview</label>
             <input type="text" id="dosageInput" class="input w-full" placeholder="e.g. 1 Tablet Morning..." onkeydown="if(event.key==='Enter') saveDosage()"/>
         </div>
         <div class="modal-footer">

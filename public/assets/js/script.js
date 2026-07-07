@@ -1002,51 +1002,262 @@ function clearCart() {
   document.getElementById('posNotes').value = '';
 }
 
+// State for the active dosage editing
+let activeDosageState = {
+  morning: false,
+  afternoon: false,
+  evening: false,
+  night: false,
+  meal: '', // 'Before Meal', 'After Meal', 'Any Time'
+};
+
 function openDosageModal(medId) {
   const item = cart.find(c => c.medId == medId);
   if (!item) return;
+  
   document.getElementById('dosageMedId').value = medId;
   document.getElementById('dosageInput').value = item.dosage || '';
+  
+  // Reset state
+  activeDosageState = {
+    morning: false,
+    afternoon: false,
+    evening: false,
+    night: false,
+    meal: ''
+  };
+  document.getElementById('dosageQty').value = '1';
+  document.getElementById('dosageUnit').value = 'Tablet';
+  document.getElementById('dosageDays').value = '';
+  
+  // Parse existing dosage if any
+  if (item.dosage) {
+    const dosageStr = item.dosage.toLowerCase();
+    
+    // Parse Qty (e.g. "1.5 Tablet" or "2 Capsule")
+    const qtyMatch = item.dosage.match(/^([\d\/\.]+)\s*([A-Za-z]+)?/);
+    if (qtyMatch) {
+      document.getElementById('dosageQty').value = qtyMatch[1];
+      if (qtyMatch[2]) {
+        const unit = qtyMatch[2].charAt(0).toUpperCase() + qtyMatch[2].slice(1);
+        if (['Tablet', 'Capsule', 'Spoon', 'Drops', 'Injection', 'Ml'].includes(unit)) {
+          document.getElementById('dosageUnit').value = unit === 'Ml' ? 'ml' : unit;
+        }
+      }
+    }
+    
+    // Parse timing checkboxes
+    const patterns = dosageStr.match(/([0-9])\s*[-–—\/]\s*([0-9])\s*[-–—\/]\s*([0-9])(?:\s*[-–—\/]\s*([0-9]))?/);
+    if (patterns) {
+      activeDosageState.morning = parseInt(patterns[1]) > 0;
+      activeDosageState.afternoon = parseInt(patterns[2]) > 0;
+      activeDosageState.evening = parseInt(patterns[3]) > 0;
+      if (patterns[4]) {
+        activeDosageState.night = parseInt(patterns[4]) > 0;
+      }
+    } else {
+      if (dosageStr.includes('morning') || dosageStr.includes('صبح')) activeDosageState.morning = true;
+      if (dosageStr.includes('afternoon') || dosageStr.includes('noon') || dosageStr.includes('دوپہر')) activeDosageState.afternoon = true;
+      if (dosageStr.includes('evening') || dosageStr.includes('شام')) activeDosageState.evening = true;
+      if (dosageStr.includes('night') || dosageStr.includes('رات')) activeDosageState.night = true;
+    }
+    
+    // Parse meal
+    if (dosageStr.includes('before meal') || dosageStr.includes('قبل')) {
+      activeDosageState.meal = 'Before Meal';
+    } else if (dosageStr.includes('after meal') || dosageStr.includes('بعد')) {
+      activeDosageState.meal = 'After Meal';
+    } else if (dosageStr.includes('any time')) {
+      activeDosageState.meal = 'Any Time';
+    }
+    
+    // Parse days
+    const dayMatch = dosageStr.match(/(\d+)\s*(?:day|days|din|دن)/i);
+    if (dayMatch) {
+      document.getElementById('dosageDays').value = dayMatch[1];
+    }
+  }
+  
+  // Render visual states
+  updateDosageButtonStates();
+  
+  // Attach listeners if not already attached
+  if (!window.dosageListenersAttached) {
+    const qtyEl = document.getElementById('dosageQty');
+    const unitEl = document.getElementById('dosageUnit');
+    const daysEl = document.getElementById('dosageDays');
+    if (qtyEl) qtyEl.addEventListener('input', () => updateDosagePreview(false));
+    if (unitEl) unitEl.addEventListener('change', () => updateDosagePreview(false));
+    if (daysEl) daysEl.addEventListener('input', () => updateDosagePreview(true));
+    window.dosageListenersAttached = true;
+  }
+  
+  // Update preview on open, but triggeredByDaysInput = true to preserve existing days values
+  updateDosagePreview(true);
+  
   document.getElementById('dosageModal').classList.remove('hidden');
   document.getElementById('dosageInput').focus();
 }
+
+function updateDosageButtonStates() {
+  const times = ['morning', 'afternoon', 'evening', 'night'];
+  times.forEach(t => {
+    const btn = document.getElementById('btnDose' + t.charAt(0).toUpperCase() + t.slice(1));
+    if (btn) {
+      if (activeDosageState[t]) {
+        btn.classList.add('btn-primary');
+        btn.classList.remove('btn-outline');
+      } else {
+        btn.classList.remove('btn-primary');
+        btn.classList.add('btn-outline');
+      }
+    }
+  });
+  
+  const meals = {
+    'Before Meal': 'btnMealBefore',
+    'After Meal': 'btnMealAfter',
+    'Any Time': 'btnMealAny'
+  };
+  
+  Object.keys(meals).forEach(m => {
+    const btn = document.getElementById(meals[m]);
+    if (btn) {
+      if (activeDosageState.meal === m) {
+        btn.classList.add('btn-primary');
+        btn.classList.remove('btn-outline');
+      } else {
+        btn.classList.remove('btn-primary');
+        btn.classList.add('btn-outline');
+      }
+    }
+  });
+}
+
+function toggleDoseTime(time) {
+  activeDosageState[time] = !activeDosageState[time];
+  updateDosageButtonStates();
+  updateDosagePreview(false);
+}
+
+function toggleMealDose(meal) {
+  if (activeDosageState.meal === meal) {
+    activeDosageState.meal = ''; // untoggle
+  } else {
+    activeDosageState.meal = meal;
+  }
+  updateDosageButtonStates();
+  updateDosagePreview(false);
+}
+
+function applyDosagePreset(preset) {
+  if (preset === '1-0-1') {
+    activeDosageState.morning = true;
+    activeDosageState.afternoon = false;
+    activeDosageState.evening = false;
+    activeDosageState.night = true;
+  } else if (preset === '1-1-1') {
+    activeDosageState.morning = true;
+    activeDosageState.afternoon = true;
+    activeDosageState.evening = true;
+    activeDosageState.night = false;
+  }
+  updateDosageButtonStates();
+  updateDosagePreview(false);
+}
+
+function updateDosagePreview(triggeredByDaysInput = false) {
+  const medId = document.getElementById('dosageMedId').value;
+  const item = cart.find(c => c.medId == medId);
+  const totalQty = item ? item.qty : 1;
+  
+  // Custom parsing to handle fractions like 1/2
+  let qtyVal = 0;
+  const qtyStr = document.getElementById('dosageQty').value.trim();
+  if (qtyStr.includes('/')) {
+    const parts = qtyStr.split('/');
+    if (parts.length === 2) {
+      const num = parseFloat(parts[0]);
+      const den = parseFloat(parts[1]);
+      if (den > 0) qtyVal = num / den;
+    }
+  } else {
+    qtyVal = parseFloat(qtyStr) || 0;
+  }
+  
+  // Validation for Qty Per Dose
+  const warningEl = document.getElementById('dosageQtyWarning');
+  const saveBtn = document.querySelector('#dosageModal .modal-footer button.btn-primary');
+  
+  if (qtyVal > totalQty) {
+    if (warningEl) {
+      warningEl.textContent = `Qty per dose cannot exceed total quantity in cart (${totalQty})`;
+      warningEl.style.display = 'block';
+    }
+    if (saveBtn) saveBtn.disabled = true;
+  } else {
+    if (warningEl) {
+      warningEl.style.display = 'none';
+    }
+    if (saveBtn) saveBtn.disabled = false;
+  }
+  
+  // Calculate days automatically if not triggered by days input
+  if (!triggeredByDaysInput) {
+    let dosesPerDay = 0;
+    if (activeDosageState.morning) dosesPerDay += 1;
+    if (activeDosageState.afternoon) dosesPerDay += 1;
+    if (activeDosageState.evening) dosesPerDay += 1;
+    if (activeDosageState.night) dosesPerDay += 1;
+    
+    if (qtyVal > 0 && dosesPerDay > 0 && item) {
+      const calculatedDays = item.qty / (qtyVal * dosesPerDay);
+      // Round to 1 decimal place
+      const roundedDays = Math.round(calculatedDays * 10) / 10;
+      document.getElementById('dosageDays').value = roundedDays;
+    } else {
+      document.getElementById('dosageDays').value = '';
+    }
+  }
+  
+  const qty = document.getElementById('dosageQty').value.trim();
+  const unit = document.getElementById('dosageUnit').value;
+  const days = document.getElementById('dosageDays').value.trim();
+  
+  let times = [];
+  if (activeDosageState.morning) times.push('Morning');
+  if (activeDosageState.afternoon) times.push('Afternoon');
+  if (activeDosageState.evening) times.push('Evening');
+  if (activeDosageState.night) times.push('Night');
+  
+  let text = '';
+  if (qty) {
+    text += qty;
+    if (unit) text += ' ' + unit;
+  }
+  
+  if (times.length > 0) {
+    if (text) text += ' - ';
+    text += times.map(t => '1 ' + t).join(', ');
+  }
+  
+  if (activeDosageState.meal) {
+    if (text) text += ', ';
+    text += activeDosageState.meal;
+  }
+  
+  if (days) {
+    if (text) text += ', ';
+    text += days + (parseFloat(days) === 1 ? ' Day' : ' Days');
+  }
+  
+  document.getElementById('dosageInput').value = text;
+}
+
 function closeDosageModal() {
   document.getElementById('dosageModal').classList.add('hidden');
 }
-function setDosageText(text) {
-  const input = document.getElementById('dosageInput');
-  let current = input.value.trim();
-  
-  const isMeal = text === 'Before Meal' || text === 'After Meal';
-  
-  if (isMeal) {
-    // Clean existing meal instructions from string
-    current = current.replace(/,\s*Before Meal/gi, '')
-                     .replace(/,\s*After Meal/gi, '')
-                     .replace(/Before Meal/gi, '')
-                     .replace(/After Meal/gi, '')
-                     .replace(/,\s*$/g, '') // remove trailing comma if any
-                     .trim();
-                     
-    if (current === '') {
-      input.value = text;
-    } else {
-      input.value = current + ', ' + text;
-    }
-  } else {
-    // It's a timing instruction. Keep existing meal instruction if any
-    const hasBefore = /Before Meal/i.test(current);
-    const hasAfter = /After Meal/i.test(current);
-    
-    if (hasBefore) {
-      input.value = text + ', Before Meal';
-    } else if (hasAfter) {
-      input.value = text + ', After Meal';
-    } else {
-      input.value = text;
-    }
-  }
-}
+
 function saveDosage() {
   const medId = document.getElementById('dosageMedId').value;
   const text = document.getElementById('dosageInput').value.trim();
@@ -1279,52 +1490,53 @@ function closeInvoiceModal() { document.getElementById('invoiceModal').classList
 // Thermal receipt CSS — 80mm roll width (~302px usable)
 const THERMAL_CSS = `
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  @page { size: 80mm auto; margin: 4mm 3mm; }
-  body { background: #fff; }
+  @page { size: 77mm auto; margin: 0; }
+  body { background: #fff; margin: 0; padding: 0; }
   .receipt {
-    width: 76mm;
+    width: 100%;
+    padding: 0;
+    margin: 0;
     font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-    font-size: 13px;
+    font-size: 11px;
     font-weight: normal;
     color: #000;
     background: #fff;
-    padding: 0;
-    line-height: 1.5;
+    line-height: 1.4;
   }
   .r-center { text-align: center; }
   .r-logo {
-    width: 42px; height: 42px;
+    width: 36px; height: 36px;
     background: #000 !important;
     border-radius: 50%;
     display: flex; align-items: center; justify-content: center;
-    margin: 0 auto 6px;
+    margin: 0 auto 4px;
     color: #fff !important;
-    font-size: 18px;
+    font-size: 16px;
     font-weight: normal;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
   .r-store-name {
-    font-size: 24px;
+    font-size: 18px;
     font-weight: normal;
     letter-spacing: 0.5px;
     margin-bottom: 2px;
   }
-  .r-store-sub { font-size: 13px; font-weight: normal; color: #000; line-height: 1.6; }
-  .r-divider { border: none; border-top: 1px dashed #000; margin: 6px 0; }
-  .r-divider-solid { border: none; border-top: 1px solid #000; margin: 5px 0; }
-  .r-divider-double { border: none; border-top: 2px solid #000; margin: 5px 0; }
-  .r-row { display: flex; justify-content: space-between; font-size: 13px; font-weight: normal; padding: 1px 0; }
+  .r-store-sub { font-size: 10px; font-weight: normal; color: #000; line-height: 1.5; }
+  .r-divider { border: none; border-top: 1px dashed #000; margin: 4px 0; }
+  .r-divider-solid { border: none; border-top: 1px solid #000; margin: 4px 0; }
+  .r-divider-double { border: none; border-top: 2px solid #000; margin: 4px 0; }
+  .r-row { display: flex; justify-content: space-between; font-size: 11px; font-weight: normal; padding: 1px 0; }
   .r-row .label { color: #000; }
   .r-row .val { font-weight: normal; }
-  .r-inv-num { font-size: 14px; font-weight: normal; letter-spacing: 1px; }
+  .r-inv-num { font-size: 12px; font-weight: normal; letter-spacing: 1px; }
   /* Items table */
-  .r-items { width: 100%; border-collapse: collapse; margin: 4px 0; }
+  .r-items { width: 100%; border-collapse: collapse; margin: 3px 0; }
   .r-items thead tr { border-bottom: 1px solid #000; border-top: 1px solid #000; }
   .r-items th {
-    font-size: 12px;
+    font-size: 10px;
     font-weight: normal;
-    padding: 3px 2px;
+    padding: 2px 2px;
     text-transform: uppercase;
     letter-spacing: 0.05em;
   }
@@ -1332,32 +1544,32 @@ const THERMAL_CSS = `
   .r-items th:nth-child(2), .r-items td:nth-child(2) { text-align: center; }
   .r-items th:nth-child(3), .r-items td:nth-child(3) { text-align: right; }
   .r-items td {
-    font-size: 13px;
+    font-size: 11px;
     font-weight: normal;
-    padding: 3px 2px;
+    padding: 2px 2px;
     vertical-align: top;
     border-bottom: 1px dashed #666;
   }
   .r-items tbody tr:last-child td { border-bottom: none; }
-  .r-item-name { font-size: 13px; font-weight: normal; line-height: 1.3; }
+  .r-item-name { font-size: 11px; font-weight: normal; line-height: 1.25; }
   /* Totals */
-  .r-totals { width: 100%; font-size: 13px; font-weight: normal; margin-top: 2px; }
-  .r-totals td { padding: 2px 0; }
+  .r-totals { width: 100%; font-size: 11px; font-weight: normal; margin-top: 2px; }
+  .r-totals td { padding: 1px 0; }
   .r-totals td:last-child { text-align: right; font-weight: normal; }
-  .r-grand { font-size: 16px; font-weight: normal; }
-  .r-grand td:last-child { font-size: 16px; font-weight: normal; }
+  .r-grand { font-size: 14px; font-weight: normal; }
+  .r-grand td:last-child { font-size: 14px; font-weight: normal; }
   /* Paid / Due */
-  .r-paid { font-size: 14px; font-weight: normal; }
+  .r-paid { font-size: 12px; font-weight: normal; }
   .r-due { color: #000; font-weight: normal; }
   .r-ret { color: #000; font-weight: normal; }
   /* Notes */
-  .r-notes { font-size: 12px; font-weight: normal; color: #000; border-left: 2px solid #000; padding-left: 5px; margin: 4px 0; }
+  .r-notes { font-size: 10px; font-weight: normal; color: #000; border-left: 2px solid #000; padding-left: 5px; margin: 3px 0; }
   /* Footer */
-  .r-footer { text-align: center; font-size: 13px; font-weight: normal; color: #000; margin-top: 4px; line-height: 1.7; }
-  .r-footer .r-thanks { font-size: 10px; font-weight: bold; color: #000; }
-  .r-barcode { font-family: 'Courier New', Courier, monospace; font-size: 12px; font-weight: normal; letter-spacing: 2px; color: #000; }
+  .r-footer { text-align: center; font-size: 11px; font-weight: normal; color: #000; margin-top: 3px; line-height: 1.6; }
+  .r-footer .r-thanks { font-size: 9px; font-weight: bold; color: #000; }
+  .r-barcode { font-family: 'Courier New', Courier, monospace; font-size: 11px; font-weight: normal; letter-spacing: 2px; color: #000; }
   @media print {
-    @page { size: 80mm auto; margin: 3mm; }
+    @page { size: 77mm auto; margin: 0; }
     body { margin: 0; font-smooth: never; -webkit-font-smoothing: none; }
   }
 `;
@@ -1495,19 +1707,33 @@ function printDosageCard() {
   if (!currentPreviewInvoice) return;
   const inv = currentPreviewInvoice;
   
+  const isEnglish = (window.printSettings?.dosage_card_lang || 'urdu') === 'english';
+  
   const dateObj = new Date(inv.date);
   const formattedDate = `${String(dateObj.getDate()).padStart(2, '0')} / ${String(dateObj.getMonth() + 1).padStart(2, '0')} / ${dateObj.getFullYear()}`;
+  
+  const labelBefore = isEnglish ? 'Before' : 'قبل';
+  const labelAfter = isEnglish ? 'After' : 'بعد';
+  const labelAny = isEnglish ? 'Any Time' : 'کسی بھی وقت';
+  const labelBeforeAfter = isEnglish ? 'Before/After' : 'قبل / بعد';
   
   const rows = inv.items.map(it => {
     let morning = false;
     let afternoon = false;
     let evening = false;
     let night = false;
-    let meal = 'قبل / بعد';
+    let meal = labelBeforeAfter;
     let days = '___';
+    let qtyPerDose = '✓';
     
     if (it.dosage) {
       const dosageStr = it.dosage.toLowerCase();
+      
+      // Parse Qty (e.g. "2 Tablet" -> "2", "1/2 Tablet" -> "1/2", "0.5 Capsule" -> "0.5")
+      const qtyMatch = it.dosage.match(/^([\d\/\.]+)/);
+      if (qtyMatch) {
+        qtyPerDose = qtyMatch[1];
+      }
       
       const patterns = dosageStr.match(/([0-9])\s*[-–—\/]\s*([0-9])\s*[-–—\/]\s*([0-9])(?:\s*[-–—\/]\s*([0-9]))?/);
       if (patterns) {
@@ -1525,9 +1751,11 @@ function printDosageCard() {
       }
       
       if (dosageStr.includes('before') || dosageStr.includes('قبل') || dosageStr.includes('khali') || dosageStr.includes('empty')) {
-        meal = 'قبل';
+        meal = labelBefore;
       } else if (dosageStr.includes('after') || dosageStr.includes('بعد')) {
-        meal = 'بعد';
+        meal = labelAfter;
+      } else if (dosageStr.includes('any') || dosageStr.includes('کسی') || dosageStr.includes('har waqt')) {
+        meal = labelAny;
       }
       
       const dayMatch = dosageStr.match(/(\d+)\s*(?:day|days|din|دن)/);
@@ -1538,14 +1766,16 @@ function printDosageCard() {
     
     const boxStyle = 'border: 1px solid #000; display: inline-block; width: 14px; height: 14px; line-height: 11px; text-align: center; font-size: 10px; font-weight: bold; vertical-align: middle;';
     
-    const morningBox = `<span style="${boxStyle}">${morning ? '✓' : '&nbsp;'}</span>`;
-    const afternoonBox = `<span style="${boxStyle}">${afternoon ? '✓' : '&nbsp;'}</span>`;
-    const eveningBox = `<span style="${boxStyle}">${evening ? '✓' : '&nbsp;'}</span>`;
-    const nightBox = `<span style="${boxStyle}">${night ? '✓' : '&nbsp;'}</span>`;
+    const morningBox = `<span style="${boxStyle}">${morning ? qtyPerDose : '&nbsp;'}</span>`;
+    const afternoonBox = `<span style="${boxStyle}">${afternoon ? qtyPerDose : '&nbsp;'}</span>`;
+    const eveningBox = `<span style="${boxStyle}">${evening ? qtyPerDose : '&nbsp;'}</span>`;
+    const nightBox = `<span style="${boxStyle}">${night ? qtyPerDose : '&nbsp;'}</span>`;
+    
+    const alignment = isEnglish ? 'text-align:left;' : 'text-align:right;';
     
     return `
       <tr>
-        <td style="text-align:right; font-weight:bold; padding: 6px 4px;">${it.name}</td>
+        <td style="${alignment} font-weight:bold; padding: 6px 4px;">${it.name}</td>
         <td style="text-align:center;">${morningBox}</td>
         <td style="text-align:center;">${afternoonBox}</td>
         <td style="text-align:center;">${eveningBox}</td>
@@ -1556,25 +1786,40 @@ function printDosageCard() {
     `;
   }).join('');
   
+  const textTitle = isEnglish ? 'Medicine Dosage Card' : 'ادویات یاد رکھنے کا کارڈ';
+  const textPatientName = isEnglish ? 'Patient Name' : 'مریض کا نام';
+  const textDate = isEnglish ? 'Date' : 'تاریخ';
+  const textMedName = isEnglish ? 'Medicine Name' : 'دوا کا نام';
+  const textMorning = isEnglish ? 'Morn' : 'صبح';
+  const textAfternoon = isEnglish ? 'Noon' : 'دوپہر';
+  const textEvening = isEnglish ? 'Eve' : 'شام';
+  const textNight = isEnglish ? 'Night' : 'رات';
+  const textMeal = isEnglish ? 'Before/After' : 'کھانے سے قبل/بعد';
+  const textDays = isEnglish ? 'Days' : 'دن';
+  const textNotes = isEnglish ? 'Notes' : 'نوٹس';
+  
+  const textDirection = isEnglish ? 'ltr' : 'rtl';
+  const textAlignment = isEnglish ? 'left' : 'right';
+
   const cardHTML = `
-    <div class="dosage-card" dir="rtl">
-      <div class="card-header">ادویات یاد رکھنے کا کارڈ</div>
+    <div class="dosage-card" dir="${textDirection}">
+      <div class="card-header">${textTitle}</div>
       
       <div class="meta-row">
-        <span>مریض کا نام: <span class="meta-val">${inv.custName || '_________________'}</span></span>
-        <span>تاریخ: <span class="meta-val" style="direction: ltr; display: inline-block;">${formattedDate}</span></span>
+        <span>${textPatientName}: <span class="meta-val">${inv.custName || '_________________'}</span></span>
+        <span>${textDate}: <span class="meta-val" style="direction: ltr; display: inline-block;">${formattedDate}</span></span>
       </div>
       
       <table class="dosage-table">
         <thead>
           <tr>
-            <th style="width: 38%; text-align:right;">دوا کا نام</th>
-            <th style="width: 8%;">صبح</th>
-            <th style="width: 8%;">دوپہر</th>
-            <th style="width: 8%;">شام</th>
-            <th style="width: 8%;">رات</th>
-            <th style="width: 22%;">کھانے سے قبل/بعد</th>
-            <th style="width: 8%;">دن</th>
+            <th style="width: 38%; text-align:${textAlignment};">${textMedName}</th>
+            <th style="width: 8%;">${textMorning}</th>
+            <th style="width: 8%;">${textAfternoon}</th>
+            <th style="width: 8%;">${textEvening}</th>
+            <th style="width: 8%;">${textNight}</th>
+            <th style="width: 22%;">${textMeal}</th>
+            <th style="width: 8%;">${textDays}</th>
           </tr>
         </thead>
         <tbody>
@@ -1583,7 +1828,7 @@ function printDosageCard() {
       </table>
       
       <div class="notes-section">
-        <strong>نوٹس:</strong>
+        <strong>${textNotes}:</strong>
         <div class="notes-line"></div>
         <div class="notes-line"></div>
       </div>
@@ -1592,27 +1837,27 @@ function printDosageCard() {
 
   const cardCSS = `
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: #fff; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 5px; color: #000; }
+    body { background: #fff; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 0; color: #000; }
     .dosage-card {
-      width: 76mm;
+      width: 100%;
       border: 1px dashed #000;
       padding: 8px 6px;
-      direction: rtl;
-      text-align: right;
+      direction: ${textDirection};
+      text-align: ${textAlignment};
     }
     .card-header {
       text-align: center;
-      font-size: 16px;
+      font-size: 13px;
       font-weight: bold;
-      margin-bottom: 12px;
+      margin-bottom: 6px;
       border-bottom: 2px solid #000;
-      padding-bottom: 4px;
+      padding-bottom: 2px;
     }
     .meta-row {
       display: flex;
       justify-content: space-between;
-      font-size: 12px;
-      margin-bottom: 10px;
+      font-size: 10px;
+      margin-bottom: 6px;
       font-weight: 500;
     }
     .meta-val {
@@ -1622,12 +1867,12 @@ function printDosageCard() {
     .dosage-table {
       width: 100%;
       border-collapse: collapse;
-      margin-bottom: 12px;
-      font-size: 11px;
+      margin-bottom: 6px;
+      font-size: 9px;
     }
     .dosage-table th, .dosage-table td {
       border: 1px solid #000;
-      padding: 5px 2px;
+      padding: 3px 1px;
       vertical-align: middle;
     }
     .dosage-table th {
@@ -1636,15 +1881,15 @@ function printDosageCard() {
       text-align: center;
     }
     .notes-section {
-      font-size: 11px;
-      margin-top: 10px;
+      font-size: 9.5px;
+      margin-top: 6px;
     }
     .notes-line {
       border-bottom: 1px solid #ccc;
-      height: 18px;
-      margin-top: 4px;
+      height: 14px;
+      margin-top: 3px;
     }
-    @page { size: 80mm auto; margin: 3mm; }
+    @page { size: 77mm auto; margin: 0; }
   `;
 
   const win = window.open('', '_blank', 'width=340,height=700');
@@ -2212,6 +2457,17 @@ function toggleMedStockFilter(type) {
     renderMedicines();
 }
 
+let medCurrentPage = 1;
+const medItemsPerPage = 50;
+let lastMedSearch = '';
+let lastMedCat = '';
+let lastMedStockFilter = '';
+
+function goToMedPage(page) {
+    medCurrentPage = page;
+    renderMedicines();
+}
+
 function renderMedicines() {
   const q = (document.getElementById('medSearch')?.value || '').toLowerCase();
   const catF = document.getElementById('medCatFilter')?.value;
@@ -2236,8 +2492,21 @@ function renderMedicines() {
       });
   }
 
-  document.getElementById('medTbody').innerHTML = meds.length ?
-    meds.map(m => {
+  if (q !== lastMedSearch || catF !== lastMedCat || medStockFilterType !== lastMedStockFilter) {
+      medCurrentPage = 1;
+      lastMedSearch = q;
+      lastMedCat = catF;
+      lastMedStockFilter = medStockFilterType;
+  }
+
+  const totalItems = meds.length;
+  const totalPages = Math.ceil(totalItems / medItemsPerPage);
+  if (medCurrentPage > totalPages) medCurrentPage = Math.max(1, totalPages);
+
+  const paginatedMeds = meds.slice((medCurrentPage - 1) * medItemsPerPage, medCurrentPage * medItemsPerPage);
+
+  document.getElementById('medTbody').innerHTML = paginatedMeds.length ?
+    paginatedMeds.map(m => {
       const exp = isExpired(m.expiry);
       const low = isLowStock(m);
       const cat = getCategory(m.catId);
@@ -2270,6 +2539,37 @@ function renderMedicines() {
       </tr>`;
     }).join('') :
     '<tr><td colspan="11" class="empty-cell">No medicines found</td></tr>';
+
+  const paginationContainer = document.getElementById('medPagination');
+  if (paginationContainer) {
+      if (totalPages > 1) {
+          let html = '';
+          html += `<button class="btn btn-sm ${medCurrentPage === 1 ? 'btn-outline-gray' : 'btn-outline-primary'}" ${medCurrentPage === 1 ? 'disabled' : ''} onclick="goToMedPage(${medCurrentPage - 1})">Prev</button>`;
+          
+          let startPage = Math.max(1, medCurrentPage - 2);
+          let endPage = Math.min(totalPages, medCurrentPage + 2);
+          
+          if (startPage > 1) {
+              html += `<button class="btn btn-sm btn-outline-primary" onclick="goToMedPage(1)">1</button>`;
+              if (startPage > 2) html += `<span style="padding: 5px;">...</span>`;
+          }
+          
+          for (let i = startPage; i <= endPage; i++) {
+              html += `<button class="btn btn-sm ${i === medCurrentPage ? 'btn-primary' : 'btn-outline-primary'}" onclick="goToMedPage(${i})">${i}</button>`;
+          }
+          
+          if (endPage < totalPages) {
+              if (endPage < totalPages - 1) html += `<span style="padding: 5px;">...</span>`;
+              html += `<button class="btn btn-sm btn-outline-primary" onclick="goToMedPage(${totalPages})">${totalPages}</button>`;
+          }
+          
+          html += `<button class="btn btn-sm ${medCurrentPage === totalPages ? 'btn-outline-gray' : 'btn-outline-primary'}" ${medCurrentPage === totalPages ? 'disabled' : ''} onclick="goToMedPage(${medCurrentPage + 1})">Next</button>`;
+          
+          paginationContainer.innerHTML = html;
+      } else {
+          paginationContainer.innerHTML = '';
+      }
+  }
 }
 
 let medAlternativesSelect = null;
@@ -2313,9 +2613,9 @@ function openMedModal(id) {
     document.getElementById('medPackPurchase').value = m.packPurchase || '';
     document.getElementById('medPackSale').value = m.packSale || '';
     document.getElementById('medPackStock').value = Math.floor(m.stock / (m.itemsPerPack || 1));
-    document.getElementById('medPackStock').readOnly = true;
-    document.getElementById('medPackStock').style.backgroundColor = 'var(--bg-secondary, #f0f0f0)';
-    document.getElementById('medPackStock').title = 'Stock can only be updated via Purchase Orders or Sales';
+    document.getElementById('medPackStock').readOnly = false;
+    document.getElementById('medPackStock').style.backgroundColor = '';
+    document.getElementById('medPackStock').title = '';
     document.getElementById('medItemsPerPack').value = m.itemsPerPack || 1;
     
     const alts = m.alternatives ? m.alternatives.map(a => a.id) : [];

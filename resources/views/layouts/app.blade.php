@@ -46,7 +46,8 @@
         heading: @json($printSetting->heading ?? 'INVOICE'),
         footer: @json($printSetting->footer ?? "*** Thank You! ***\nGet well soon. Visit again."),
         logo: @json($printSetting->logo ?? null),
-        qr_code: @json($businessSetting->payment_qr_code ?? null)
+        qr_code: @json($businessSetting->payment_qr_code ?? null),
+        dosage_card_lang: @json($printSetting->dosage_card_lang ?? 'urdu')
     };
 </script>
 

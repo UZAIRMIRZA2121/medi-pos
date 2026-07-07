@@ -23,7 +23,8 @@ class PrintSettingController extends Controller
             'address' => 'nullable|string',
             'heading' => 'nullable|string|max:255',
             'footer' => 'nullable|string',
-            'logo' => 'nullable|image|max:2048'
+            'logo' => 'nullable|image|max:2048',
+            'dosage_card_lang' => 'nullable|in:urdu,english'
         ]);
 
         $setting = PrintSetting::first();
@@ -42,6 +43,7 @@ class PrintSettingController extends Controller
         $setting->address = $data['address'] ?? null;
         $setting->heading = $data['heading'] ?? 'INVOICE';
         $setting->footer = $data['footer'] ?? null;
+        $setting->dosage_card_lang = $data['dosage_card_lang'] ?? 'urdu';
         
         $setting->save();
 
