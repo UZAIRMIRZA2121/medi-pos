@@ -127,8 +127,20 @@ async function api(url, method = 'GET', body = null) {
     return true;
 }
 
+let initialSyncComplete = false;
+
 async function syncData() {
     try {
+        if (document.getElementById('page-categories')) renderCategories();
+        if (document.getElementById('page-medicines')) renderMedicines();
+        if (document.getElementById('page-suppliers')) renderSuppliers();
+        if (document.getElementById('page-customers')) renderCustomers();
+        if (document.getElementById('page-alerts')) renderAlerts();
+        if (document.getElementById('page-sales')) renderSales();
+        if (document.getElementById('page-invoices')) renderInvoices();
+        if (document.getElementById('page-pos')) renderPOS();
+        if (document.getElementById('page-staff')) renderStaff();
+
         const [cats, meds, supps, custs, sales, staffData] = await Promise.all([
             api('/api/categories'),
             api('/api/medicines'),
@@ -158,10 +170,13 @@ async function syncData() {
         if (document.getElementById('page-invoices')) renderInvoices();
         if (document.getElementById('page-pos')) renderPOS();
         if (document.getElementById('page-staff')) renderStaff();
+        
+        initialSyncComplete = true;
 
     } catch(e) {
         console.error('Failed to sync data', e);
         toast('Database connection error', 'danger');
+        initialSyncComplete = true; // prevent infinite loading state
     }
 }
 
@@ -2505,40 +2520,52 @@ function renderMedicines() {
 
   const paginatedMeds = meds.slice((medCurrentPage - 1) * medItemsPerPage, medCurrentPage * medItemsPerPage);
 
-  document.getElementById('medTbody').innerHTML = paginatedMeds.length ?
-    paginatedMeds.map(m => {
-      const exp = isExpired(m.expiry);
-      const low = isLowStock(m);
-      const cat = getCategory(m.catId);
-      const d = daysDiff(m.expiry);
-      return `<tr class="${exp ? 'row-expired' : low ? 'row-lowstock' : ''}">
-        <td>
-          <div style="font-weight:500">${m.name}</div>
-          ${m.barcode ? `<div style="font-size:11px;color:var(--text-muted);font-family:var(--mono)">${m.barcode}</div>` : ''}
-        </td>
-        <td>${m.generic || '-'}</td>
-        <td>${cat.name ? `<span class="badge" style="background:${cat.color}22;color:${cat.color}">${cat.name}</span>` : '-'}</td>
-        <td>${m.company || '-'}</td>
-        <td style="font-family:var(--mono);font-size:12px">${m.batch || '-'}</td>
-        <td style="font-weight:600">${fmtCur(m.sale)}</td>
-        <td>
-          <span class="badge ${low ? 'badge-warning' : Math.floor(m.stock / (m.itemsPerPack || 1)) <= 0 ? 'badge-danger' : 'badge-success'}">
-            ${Math.floor(m.stock / (m.itemsPerPack || 1))} <span style="font-size: 0.9em; opacity: 0.8; margin-left: 3px;">(${m.stock % (m.itemsPerPack || 1)})</span>
-          </span>
-        </td>
-        <td style="text-align: center;">${m.itemsPerPack || 1}</td>
-        <td>
-          <span class="badge ${exp ? 'badge-danger' : d <= 30 ? 'badge-warning' : 'badge-success'}">${fmtDate(m.expiry)}</span>
-        </td>
-        <td>${m.rx === 'yes' ? '<span class="badge badge-info">Rx</span>' : '<span class="badge badge-gray">OTC</span>'}</td>
-        <td>
-          <button class="action-btn" style="color:var(--primary)" onclick="openMedicineOrderModal(${m.id})" title="Purchase Order">${ORDER_SVG}</button>
-          <button class="action-btn edit" onclick="openMedModal(${m.id})" title="Edit">${EDIT_SVG}</button>
-          <button class="action-btn del" onclick="deleteMedicine(${m.id})" title="Delete">${DEL_SVG}</button>
-        </td>
-      </tr>`;
-    }).join('') :
-    '<tr><td colspan="11" class="empty-cell">No medicines found</td></tr>';
+  if (paginatedMeds.length) {
+      document.getElementById('medTbody').innerHTML = paginatedMeds.map(m => {
+        const exp = isExpired(m.expiry);
+        const low = isLowStock(m);
+        const cat = getCategory(m.catId);
+        const d = daysDiff(m.expiry);
+        return `<tr class="${exp ? 'row-expired' : low ? 'row-lowstock' : ''}">
+          <td>
+            <div style="font-weight:500">${m.name}</div>
+            ${m.barcode ? `<div style="font-size:11px;color:var(--text-muted);font-family:var(--mono)">${m.barcode}</div>` : ''}
+          </td>
+          <td>${m.generic || '-'}</td>
+          <td>${cat.name ? `<span class="badge" style="background:${cat.color}22;color:${cat.color}">${cat.name}</span>` : '-'}</td>
+          <td>${m.company || '-'}</td>
+          <td style="font-family:var(--mono);font-size:12px">${m.batch || '-'}</td>
+          <td style="font-weight:600">${fmtCur(m.sale)}</td>
+          <td>
+            <span class="badge ${low ? 'badge-warning' : Math.floor(m.stock / (m.itemsPerPack || 1)) <= 0 ? 'badge-danger' : 'badge-success'}">
+              ${Math.floor(m.stock / (m.itemsPerPack || 1))} <span style="font-size: 0.9em; opacity: 0.8; margin-left: 3px;">(${m.stock % (m.itemsPerPack || 1)})</span>
+            </span>
+          </td>
+          <td style="text-align: center;">${m.itemsPerPack || 1}</td>
+          <td>
+            <span class="badge ${exp ? 'badge-danger' : d <= 30 ? 'badge-warning' : 'badge-success'}">${fmtDate(m.expiry)}</span>
+          </td>
+          <td>${m.rx === 'yes' ? '<span class="badge badge-info">Rx</span>' : '<span class="badge badge-gray">OTC</span>'}</td>
+          <td>
+            <button class="action-btn" style="color:var(--primary)" onclick="openMedicineOrderModal(${m.id})" title="Purchase Order">${ORDER_SVG}</button>
+            <button class="action-btn edit" onclick="openMedModal(${m.id})" title="Edit">${EDIT_SVG}</button>
+            <button class="action-btn del" onclick="deleteMedicine(${m.id})" title="Delete">${DEL_SVG}</button>
+          </td>
+        </tr>`;
+      }).join('');
+  } else {
+      if (!initialSyncComplete) {
+          document.getElementById('medTbody').innerHTML = `<tr><td colspan="11" style="text-align: center; padding: 40px;">
+              <svg width="40" height="40" viewBox="0 0 50 50" style="animation: spin 1s linear infinite; margin: 0 auto; display: block;">
+                  <circle cx="25" cy="25" r="20" fill="none" stroke="var(--primary)" stroke-width="4" stroke-dasharray="31.4 31.4" stroke-linecap="round"></circle>
+              </svg>
+              <div style="margin-top: 15px; color: var(--text-muted); font-size: 16px; font-weight: 500;">Loading Medicines...</div>
+              <style>@keyframes spin { 100% { transform: rotate(360deg); } }</style>
+          </td></tr>`;
+      } else {
+          document.getElementById('medTbody').innerHTML = '<tr><td colspan="11" class="empty-cell">No medicines found</td></tr>';
+      }
+  }
 
   const paginationContainer = document.getElementById('medPagination');
   if (paginationContainer) {

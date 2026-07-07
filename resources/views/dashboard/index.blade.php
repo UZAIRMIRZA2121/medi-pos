@@ -6,61 +6,90 @@
 <!-- DASHBOARD -->
     <div class="page" id="page-dashboard">
     
-      @if(isset($subscription) && $subscription)
-      <div class="card mb-4" style="border-left: 4px solid #4f46e5; background: linear-gradient(90deg, #f8faff 0%, #ffffff 100%); margin-bottom: 20px">
-        <div class="card-body" style="padding: 1rem 1.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 15px;">
-            <div >
-                <h4 style="margin: 0; font-weight: 700; color: #1e293b; display: flex; align-items: center; gap: 8px;">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#4f46e5" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-                    Current Plan: {{ $subscription->package ? $subscription->package->name : 'Custom' }}
-                </h4>
-                <p style="margin: 5px 0 0; color: #64748b; font-size: 0.9rem;">
-                    Your subscription is currently active.
-                </p>
-            </div>
-            <div style="display: flex; align-items: center; gap: 15px;">
-                @if(is_null($subscription->end_date))
-                    <div style="text-align: right;">
-                        <div style="font-size: 0.8rem; color: #64748b; text-transform: uppercase; font-weight: 600; letter-spacing: 1px;">Validity</div>
-                        <div style="font-size: 1.1rem; font-weight: 800; color: #10b981;">Lifetime</div>
-                    </div>
-                @else
-                    @php
-                        $daysLeft = \Carbon\Carbon::now()->startOfDay()->diffInDays(\Carbon\Carbon::parse($subscription->end_date)->startOfDay(), false);
-                    @endphp
-                    <div style="text-align: right;">
-                        <div style="font-size: 0.8rem; color: #64748b; text-transform: uppercase; font-weight: 600; letter-spacing: 1px;">Time Left</div>
-                        @if($daysLeft < 0)
-                            <div style="font-size: 1.1rem; font-weight: 800; color: #ef4444;">Expired</div>
-                        @elseif($daysLeft <= 7)
-                            <div style="font-size: 1.1rem; font-weight: 800; color: #f59e0b;">{{ $daysLeft }} Days</div>
-                        @else
-                            <div style="font-size: 1.1rem; font-weight: 800; color: #10b981;">{{ $daysLeft }} Days</div>
-                        @endif
-                    </div>
-                @endif
-            </div>
-        </div>
-      </div>
-      @endif
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(450px, 1fr)); gap: 20px; margin-bottom: 20px;">
+          @if(isset($subscription) && $subscription)
+          <div class="card h-100" style="border-left: 4px solid #4f46e5; background: linear-gradient(90deg, #f8faff 0%, #ffffff 100%);">
+              <div class="card-body" style="padding: 1rem 1.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 15px;">
+                  <div>
+                      <h4 style="margin: 0; font-weight: 700; color: #1e293b; display: flex; align-items: center; gap: 8px;">
+                          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#4f46e5" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                          Current Plan: {{ $subscription->package ? $subscription->package->name : 'Custom' }}
+                      </h4>
+                      <p style="margin: 5px 0 0; color: #64748b; font-size: 0.9rem;">
+                          Your subscription is currently active.
+                      </p>
+                  </div>
+                  @if(is_null($subscription->end_date))
+                      <div style="text-align: right;">
+                          <div style="font-size: 0.8rem; color: #64748b; text-transform: uppercase; font-weight: 600; letter-spacing: 1px;">Validity</div>
+                          <div style="font-size: 1.1rem; font-weight: 800; color: #10b981;">Lifetime</div>
+                      </div>
+                  @else
+                      @php
+                          $daysLeft = \Carbon\Carbon::now()->startOfDay()->diffInDays(\Carbon\Carbon::parse($subscription->end_date)->startOfDay(), false);
+                      @endphp
+                      <div style="text-align: right;">
+                          <div style="font-size: 0.8rem; color: #64748b; text-transform: uppercase; font-weight: 600; letter-spacing: 1px;">Time Left</div>
+                          @if($daysLeft < 0)
+                              <div style="font-size: 1.1rem; font-weight: 800; color: #ef4444;">Expired</div>
+                          @elseif($daysLeft <= 7)
+                              <div style="font-size: 1.1rem; font-weight: 800; color: #f59e0b;">{{ $daysLeft }} Days</div>
+                          @else
+                              <div style="font-size: 1.1rem; font-weight: 800; color: #10b981;">{{ $daysLeft }} Days</div>
+                          @endif
+                      </div>
+                  @endif
+              </div>
+          </div>
+          @else
+          @php
+              $user = auth()->user();
+              $trialEndDate = $user->created_at->addDays(30);
+              $daysLeft = \Carbon\Carbon::now()->startOfDay()->diffInDays($trialEndDate->startOfDay(), false);
+          @endphp
+          <div class="card h-100" style="border-left: 4px solid #f59e0b; background: linear-gradient(90deg, #fffbeb 0%, #ffffff 100%);">
+              <div class="card-body" style="padding: 1rem 1.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 15px;">
+                  <div>
+                      <h4 style="margin: 0; font-weight: 700; color: #1e293b; display: flex; align-items: center; gap: 8px;">
+                          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#f59e0b" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                          Current Plan: Trial Account
+                      </h4>
+                      <p style="margin: 5px 0 0; color: #64748b; font-size: 0.9rem;">
+                          You are currently on a 30-day free trial.
+                      </p>
+                  </div>
+                  <div style="text-align: right;">
+                      <div style="font-size: 0.8rem; color: #64748b; text-transform: uppercase; font-weight: 600; letter-spacing: 1px;">Time Left</div>
+                      @if($daysLeft < 0)
+                          <div style="font-size: 1.1rem; font-weight: 800; color: #ef4444;">Expired</div>
+                      @elseif($daysLeft <= 7)
+                          <div style="font-size: 1.1rem; font-weight: 800; color: #ef4444;">{{ $daysLeft }} Days</div>
+                      @else
+                          <div style="font-size: 1.1rem; font-weight: 800; color: #f59e0b;">{{ $daysLeft }} Days</div>
+                      @endif
+                  </div>
+              </div>
+          </div>
+          @endif
 
-      <div class="card mb-4" style="border-left: 4px solid #10b981; background: linear-gradient(90deg, #f0fdf4 0%, #ffffff 100%); margin-bottom: 20px;">
-        <div class="card-body" style="padding: 1rem 1.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 15px;">
-            <div>
-                <h4 style="margin: 0; font-weight: 700; color: #1e293b; display: flex; align-items: center; gap: 8px;">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z"></path><polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02"></polygon></svg>
-                    System Video Guide (سستم گائیڈ ویڈیو)
-                </h4>
-                <p style="margin: 5px 0 0; color: #64748b; font-size: 0.9rem;">
-                    Watch the video tutorial to learn how to operate the billing system.
-                </p>
+          <div class="card h-100" style="border-left: 4px solid #10b981; background: linear-gradient(90deg, #f0fdf4 0%, #ffffff 100%);">
+            <div class="card-body" style="padding: 1rem 1.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 15px;">
+                <div>
+                    <h4 style="margin: 0; font-weight: 700; color: #1e293b; display: flex; align-items: center; gap: 8px;">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z"></path><polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02"></polygon></svg>
+                        System Video Guide (سستم گائیڈ ویڈیو)
+                    </h4>
+                    <p style="margin: 5px 0 0; color: #64748b; font-size: 0.9rem;">
+                        Watch the video tutorial to learn how to operate the billing system.
+                    </p>
+                </div>
+                <div>
+                    <button onclick="openVideoGuide()" class="btn btn-primary" style="background: #10b981; border-color: #10b981; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
+                        Play Video Guide
+                    </button>
+                </div>
             </div>
-            <div>
-                <button onclick="openVideoGuide()" class="btn btn-primary" style="background: #10b981; border-color: #10b981; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
-                    Play Video Guide
-                </button>
-            </div>
-        </div>
+          </div>
       </div>
 
       <div class="stat-grid" id="dashStats">

@@ -50,6 +50,11 @@ class RegisteredUserController extends Controller
             'package_id' => $request->package_id,
         ]);
 
+        // Auto-generate categories and medicines for the new user
+        \Illuminate\Support\Facades\Artisan::call('app:seed-user-medicines', [
+            'user_id' => $user->id
+        ]);
+
         event(new Registered($user));
 
         Auth::login($user);
