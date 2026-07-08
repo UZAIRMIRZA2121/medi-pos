@@ -1142,8 +1142,6 @@
       <ul class="navbar-nav mx-auto gap-1">
         <li class="nav-item"><a class="nav-link-custom" href="#hero">Home</a></li>
         <li class="nav-item"><a class="nav-link-custom" href="#features">Features</a></li>
-        <li class="nav-item"><a class="nav-link-custom" href="#packages">Pricing</a></li>
-        <li class="nav-item"><a class="nav-link-custom" href="#packages">Packages</a></li>
         <li class="nav-item"><a class="nav-link-custom" href="#why">Why Us</a></li>
         <li class="nav-item"><a class="nav-link-custom" href="#footer">Contact</a></li>
       </ul>
@@ -1267,8 +1265,6 @@
       <div class="col-6 col-lg-2">
         <div class="footer-heading">Product</div>
         <a href="#features" class="footer-link">Features</a>
-        <a href="#packages" class="footer-link">Pricing</a>
-        <a href="#packages" class="footer-link">Packages</a>
         <a href="#why" class="footer-link">Why MediPOS</a>
         <a href="#" class="footer-link">Changelog</a>
       </div>

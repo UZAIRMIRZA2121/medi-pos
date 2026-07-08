@@ -28,6 +28,11 @@ class ExpenseController extends Controller
         $data = $request->except('img');
         $data['store_id'] = Auth::id();
 
+        $activeShift = \App\Models\Shift::where('status', 'open')->where('staff_id', session('staff_id'))->first();
+        if ($activeShift) {
+            $data['shift_id'] = $activeShift->id;
+        }
+
         if ($request->hasFile('img')) {
             $data['img'] = $request->file('img')->store('expenses', 'public');
         }
@@ -37,6 +42,10 @@ class ExpenseController extends Controller
         }
 
         Expense::create($data);
+
+        if ($request->wantsJson()) {
+            return response()->json(['success' => true, 'message' => 'Expense created successfully.']);
+        }
 
         return redirect()->route('expenses.index')->with('success', 'Expense created successfully.');
     }

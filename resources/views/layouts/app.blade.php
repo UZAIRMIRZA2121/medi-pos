@@ -111,6 +111,7 @@ body.pos-fullscreen .whatsapp-float-btn svg {
 
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/js/tom-select.complete.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
     <!-- Core JS -->
     <script src="{{ asset('assets/js/script.js') }}?v={{ time() }}"></script>
 </body>

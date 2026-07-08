@@ -1,0 +1,151 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Shift;
+use App\Models\Sale;
+use App\Models\Expense;
+use App\Models\CustomerPayment;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+
+class ShiftController extends Controller
+{
+    public function index()
+    {
+        $shifts = Shift::with('staff')->latest()->paginate(15);
+        return view('shifts.index', compact('shifts'));
+    }
+
+    public function show($id)
+    {
+        $shift = Shift::with('staff')->findOrFail($id);
+        
+        $summary = $this->calculateShiftSummary($shift);
+        
+        $sales = Sale::with('customer', 'staff')->where('shift_id', $shift->id)->latest()->get();
+        $expenses = Expense::where('shift_id', $shift->id)->latest()->get();
+        $payments = CustomerPayment::with('customer')->where('shift_id', $shift->id)->latest()->get();
+
+        return view('shifts.show', compact('shift', 'summary', 'sales', 'expenses', 'payments'));
+    }
+
+    public function open(Request $request)
+    {
+        $request->validate([
+            'opening_balance' => 'required|numeric|min:0',
+            'notes' => 'nullable|string',
+        ]);
+
+        $existingShift = Shift::where('status', 'open')->where('staff_id', session('staff_id'))->first();
+        if ($existingShift) {
+            return redirect()->route('pos.index')->with('error', 'A shift is already open.');
+        }
+
+        Shift::create([
+            'staff_id' => session('staff_id'),
+            'opened_at' => now(),
+            'opening_balance' => $request->opening_balance,
+            'status' => 'open',
+            'notes' => $request->notes,
+        ]);
+
+        return redirect()->route('pos.index')->with('success', 'Shift opened successfully.');
+    }
+
+    public function close(Request $request)
+    {
+        $request->validate([
+            'closing_balance' => 'required|numeric|min:0',
+            'notes' => 'nullable|string',
+        ]);
+
+        $shift = Shift::where('status', 'open')->where('staff_id', session('staff_id'))->first();
+        if (!$shift) {
+            return response()->json(['success' => false, 'message' => 'No active shift found.'], 422);
+        }
+
+        $summary = $this->calculateShiftSummary($shift);
+        $expectedCash = $summary['expected_cash'];
+        $diff = $request->closing_balance - $expectedCash;
+
+        $shift->update([
+            'closed_at' => now(),
+            'closing_balance' => $request->closing_balance,
+            'status' => 'closed',
+            'notes' => $request->notes ? ($shift->notes ? $shift->notes . "\n" . $request->notes : $request->notes) : $shift->notes,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Shift closed successfully.',
+            'redirect' => route('pos.index')
+        ]);
+    }
+
+    public function summary()
+    {
+        $shift = Shift::where('status', 'open')->where('staff_id', session('staff_id'))->first();
+        if (!$shift) {
+            return response()->json(['success' => false, 'message' => 'No active shift found.'], 404);
+        }
+
+        $summary = $this->calculateShiftSummary($shift);
+        
+        return response()->json([
+            'success' => true,
+            'shift' => $shift,
+            'summary' => $summary
+        ]);
+    }
+
+    private function calculateShiftSummary(Shift $shift)
+    {
+        $cashSales = Sale::where('shift_id', $shift->id)
+            ->where('payment_method', 'cash')
+            ->selectRaw('SUM(paid_amount - return_amount) as total')
+            ->first()->total ?? 0;
+
+        $cardSales = Sale::where('shift_id', $shift->id)
+            ->where('payment_method', 'card')
+            ->selectRaw('SUM(paid_amount - return_amount) as total')
+            ->first()->total ?? 0;
+
+        $onlineSales = Sale::where('shift_id', $shift->id)
+            ->where('payment_method', 'online')
+            ->selectRaw('SUM(paid_amount - return_amount) as total')
+            ->first()->total ?? 0;
+
+        $customerCashPayments = CustomerPayment::where('shift_id', $shift->id)
+            ->where('payment_method', 'cash')
+            ->sum('amount');
+
+        $customerCardPayments = CustomerPayment::where('shift_id', $shift->id)
+            ->where('payment_method', 'card')
+            ->sum('amount');
+
+        $customerOnlinePayments = CustomerPayment::where('shift_id', $shift->id)
+            ->where('payment_method', 'online')
+            ->sum('amount');
+
+        $expensesPaid = Expense::where('shift_id', $shift->id)
+            ->where('status', 'paid')
+            ->sum('amount');
+
+        $expectedCash = $shift->opening_balance + $cashSales + $customerCashPayments - $expensesPaid;
+
+        return [
+            'opening_balance' => (float)$shift->opening_balance,
+            'cash_sales' => (float)$cashSales,
+            'card_sales' => (float)$cardSales,
+            'online_sales' => (float)$onlineSales,
+            'customer_cash_payments' => (float)$customerCashPayments,
+            'customer_card_payments' => (float)$customerCardPayments,
+            'customer_online_payments' => (float)$customerOnlinePayments,
+            'expenses_paid' => (float)$expensesPaid,
+            'expected_cash' => (float)$expectedCash,
+            'total_sales' => (float)($cashSales + $cardSales + $onlineSales),
+            'total_customer_payments' => (float)($customerCashPayments + $customerCardPayments + $customerOnlinePayments),
+        ];
+    }
+}

@@ -523,3 +523,165 @@
     </div>
   </div>
 </div>
+
+<!-- Shift Summary Modal -->
+<div class="modal-overlay hidden" id="shiftSummaryModal" style="z-index: 1000;">
+  <div class="modal" style="width: 500px; max-width: 95vw;">
+    <div class="modal-header">
+      <h3>Active Shift Cash Flow</h3>
+      <button class="modal-close" onclick="closeShiftSummaryModal()">&times;</button>
+    </div>
+    <div class="modal-body" style="padding: 16px;">
+      <table style="width: 100%; border-collapse: collapse; font-size: 0.95rem;" id="shiftSummaryTable">
+        <tr style="height: 35px;">
+            <td style="color: var(--text-muted); font-weight: 500;">(+) Opening Cash Balance:</td>
+            <td style="text-align: right; font-weight: 700;" id="summaryOpeningCash">PKR 0.00</td>
+        </tr>
+        <tr style="height: 35px;">
+            <td style="color: #10b981; font-weight: 500;">(+) Cash Sales:</td>
+            <td style="text-align: right; font-weight: 700; color: #10b981;" id="summaryCashSales">PKR 0.00</td>
+        </tr>
+        <tr style="height: 35px;">
+            <td style="color: #10b981; font-weight: 500;">(+) Customer Cash Payments:</td>
+            <td style="text-align: right; font-weight: 700; color: #10b981;" id="summaryCustomerPayments">PKR 0.00</td>
+        </tr>
+        <tr style="height: 35px; border-bottom: 1px solid var(--border-color);">
+            <td style="color: #ef4444; font-weight: 500;">(-) Expenses Paid (Cash):</td>
+            <td style="text-align: right; font-weight: 700; color: #ef4444;" id="summaryCashExpenses">PKR 0.00</td>
+        </tr>
+        <tr style="height: 45px; font-weight: 800; font-size: 1.05rem;">
+            <td style="color: var(--text-color);">(=) Expected Cash in Drawer:</td>
+            <td style="text-align: right; color: var(--text-color);" id="summaryExpectedCash">PKR 0.00</td>
+        </tr>
+        <tr style="height: 35px; border-top: 1px solid var(--border-color);">
+            <td colspan="2" style="padding-top: 15px; font-weight: 700; font-size: 0.85rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px;">Other Payments (Digital)</td>
+        </tr>
+        <tr style="height: 32px;">
+            <td style="color: var(--text-muted);">Card Sales:</td>
+            <td style="text-align: right; font-weight: 600;" id="summaryCardSales">PKR 0.00</td>
+        </tr>
+        <tr style="height: 32px;">
+            <td style="color: var(--text-muted);">Online Sales:</td>
+            <td style="text-align: right; font-weight: 600;" id="summaryOnlineSales">PKR 0.00</td>
+        </tr>
+      </table>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-ghost" onclick="closeShiftSummaryModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Close Shift Modal -->
+<div class="modal-overlay hidden" id="closeShiftModal" style="z-index: 1000;">
+  <div class="modal" style="width: 440px; max-width: 95vw;">
+    <div class="modal-header" style="border-bottom: 1px solid #ef4444;">
+      <h3 style="color: #ef4444;">Close Cashier Shift</h3>
+      <button class="modal-close" onclick="closeCloseShiftModal()">&times;</button>
+    </div>
+    <div class="modal-body" style="padding: 16px;">
+      <div style="background: rgba(239, 68, 68, 0.05); padding: 12px; border-radius: 6px; border-left: 3px solid #ef4444; margin-bottom: 15px;">
+        <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500; display: block;">EXPECTED CASH IN DRAWER:</span>
+        <span style="font-size: 1.3rem; font-weight: 800; color: #ef4444;" id="closeExpectedCash">PKR 0.00</span>
+      </div>
+
+      <form id="closeShiftForm" onsubmit="submitCloseShift(event)">
+        <div class="form-group" style="margin-bottom: 15px;">
+          <label style="font-weight: 600; display: block; margin-bottom: 5px;">Actual Cash in Drawer (PKR) <span style="color: var(--danger)">*</span></label>
+          <input type="number" step="0.01" min="0" id="closeActualCash" class="input w-full" placeholder="0.00" required style="font-size: 1.1rem; font-weight: 700; height: 42px;"/>
+          <small style="color: var(--text-muted); display: block; margin-top: 4px; font-size: 0.8rem;">Count and enter the actual physical cash inside the drawer.</small>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 20px;">
+          <label style="font-weight: 600; display: block; margin-bottom: 5px;">Closing Notes / Comments</label>
+          <textarea id="closeNotes" class="input w-full" rows="3" placeholder="e.g. Discrepancy details or notes..."></textarea>
+        </div>
+
+        <div style="display: flex; gap: 10px; justify-content: flex-end;">
+          <button type="button" class="btn btn-ghost" onclick="closeCloseShiftModal()">Cancel</button>
+          <button type="submit" class="btn btn-danger" style="background:#dc3545; color:#fff; border:none; padding:8px 16px; border-radius:6px; cursor:pointer; font-weight:600;">Close Shift</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Scanner Modal -->
+<div class="modal-overlay hidden" id="scannerModal" style="z-index: 1100;">
+  <div class="modal" style="width: 480px; max-width: 95vw;">
+    <div class="modal-header" style="border-bottom: 1px solid var(--primary);">
+      <h3>Scan Barcode / QR Code</h3>
+      <button class="modal-close" onclick="closeScannerModal()">&times;</button>
+    </div>
+    <div class="modal-body" style="padding: 16px; text-align: center;">
+      <div id="reader" style="width: 100%; border-radius: 8px; overflow: hidden; background: #000; min-height: 250px;"></div>
+      <div style="margin-top: 12px; color: var(--text-muted); font-size: 0.9rem; font-weight: 500;" id="scannerStatus">
+        Initializing camera...
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-ghost" onclick="closeScannerModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Print Barcode Modal -->
+<div class="modal-overlay hidden" id="qrPrintModal" style="z-index: 1150;">
+  <div class="modal" style="width: 380px; max-width: 95vw;">
+    <div class="modal-header">
+      <h3 id="qrModalTitle">Print Barcode</h3>
+      <button class="modal-close" onclick="closeQrModal()">&times;</button>
+    </div>
+    <div class="modal-body" style="text-align: center; padding: 20px;">
+      <p id="qrMedName" style="font-weight: 600; font-size: 1.1rem; margin-bottom: 5px;"></p>
+      <p id="qrMedCompany" style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 15px;"></p>
+      
+      <div style="display: inline-block; padding: 10px; background: #fff; border: 1px solid #ddd; border-radius: 8px;">
+        <svg id="barcodeContainer"></svg>
+      </div>
+      
+    </div>
+    <div class="modal-footer" style="justify-content: center;">
+      <button type="button" class="btn btn-ghost" onclick="closeQrModal()">Close</button>
+      <button type="button" class="btn btn-primary" onclick="printQrCode()">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:5px;vertical-align:text-bottom;"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+        Print Thermal
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- POS Add Expense Modal -->
+<div class="modal-overlay hidden" id="posExpenseModal" style="z-index: 1200;">
+  <div class="modal" style="width: 400px; max-width: 95vw;">
+    <div class="modal-header">
+      <h3>Add Expense</h3>
+      <button class="modal-close" onclick="closePosExpenseModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Expense Name / Title *</label>
+        <input type="text" id="posExpenseName" class="input w-full" placeholder="e.g. Tea, Fuel, etc.">
+      </div>
+      <div class="form-group">
+        <label>Amount (PKR) *</label>
+        <input type="number" id="posExpenseAmount" class="input w-full" min="0" placeholder="0.00">
+      </div>
+      <div class="form-group">
+        <label>Description (Optional)</label>
+        <textarea id="posExpenseDesc" class="input w-full" rows="2" placeholder="Optional notes..."></textarea>
+      </div>
+      <div class="form-group" style="display: none;">
+        <label>Status</label>
+        <select id="posExpenseStatus" class="input w-full">
+            <option value="paid">Paid</option>
+            <option value="pending" selected>Pending</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-ghost" onclick="closePosExpenseModal()">Cancel</button>
+      <button type="button" class="btn btn-primary" id="savePosExpenseBtn" onclick="savePosExpense()">Save Expense</button>
+    </div>
+  </div>
+</div>

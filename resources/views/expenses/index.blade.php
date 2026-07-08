@@ -32,6 +32,7 @@
                     <th>Image</th>
                     <th>Name</th>
                     <th>Amount</th>
+                    <th>Created By</th>
                     <th>Description</th>
                     <th>Status</th>
                     <th>Paid At</th>
@@ -49,7 +50,8 @@
                         @endif
                     </td>
                     <td>{{ $expense->name }}</td>
-                    <td>${{ number_format($expense->amount, 2) }}</td>
+                    <td>PKR {{ number_format($expense->amount, 2) }}</td>
+                    <td><span style="font-weight: 500; color: var(--text-primary);">{{ $expense->creator_name }}</span></td>
                     <td>{{ $expense->desc }}</td>
                     <td>
                         <span class="badge {{ $expense->status === 'paid' ? 'badge-success' : 'badge-warning' }}" style="padding: 4px 8px; border-radius: 4px; background: {{ $expense->status === 'paid' ? '#28a745' : '#ffc107' }}; color: {{ $expense->status === 'paid' ? '#fff' : '#000' }}; font-size: 12px; display:inline-block;">

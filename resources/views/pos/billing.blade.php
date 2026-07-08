@@ -13,6 +13,9 @@
       @media (max-width: 600px) {
         .pos-action-grid { grid-template-columns: 1fr !important; }
       }
+      .pos-search-input {
+        padding-right: 84px !important;
+      }
     </style>
     <div class="page" id="page-pos">
       <div class="pos-layout">
@@ -28,6 +31,9 @@
                 <div class="pos-search-box">
                   <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                   <input type="text" id="posSearch" class="pos-search-input" placeholder="Search medicine by name, generic or barcode..."/>
+                  <button type="button" class="pos-search-voice" id="posSearchCamera" onclick="openScannerModal()" title="Scan QR / Barcode" style="right: 56px; color: var(--primary);">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                  </button>
                   <button type="button" class="pos-search-voice" id="posSearchVoice" onclick="startVoiceSearch()" title="Search by Voice">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
                   </button>
@@ -136,6 +142,11 @@
               <button class="btn btn-outline btn-full" id="holdBillBtn" onclick="holdBill()">Hold Bill</button>
             </div>
             <button class="btn btn-ghost btn-full" onclick="clearCart()" style="margin-top: 8px;">Clear Cart</button>
+            <div style="margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px;">
+              <button class="btn btn-outline btn-full" onclick="viewActiveShiftSummary()" style="border-color: #10b981; color: #10b981; font-weight:600; font-size:11px; padding: 6px 2px;" type="button">Summary</button>
+              <button class="btn btn-outline btn-full" onclick="openPosExpenseModal()" style="border-color: #f59e0b; color: #f59e0b; font-weight:600; font-size:11px; padding: 6px 2px;" type="button">Expense</button>
+              <button class="btn btn-outline btn-full" onclick="openCloseShiftModal()" style="border-color: #ef4444; color: #ef4444; font-weight:600; font-size:11px; padding: 6px 2px;" type="button">Close Shift</button>
+            </div>
             <label style="display:flex; align-items:center; justify-content:center; gap:8px; margin-top:12px; font-size:13px; cursor:pointer; color:var(--text-muted)">
               <div class="custom-toggle">
                 <input type="checkbox" id="autoPrint" {{ (isset($settings) && $settings->auto_print) ? 'checked' : '' }}>
@@ -244,8 +255,211 @@
 </div>
 
 <script>
-    document.getElementById('posDate').textContent = fmtDateTime(new Date());
-    setInterval(() => document.getElementById('posDate').textContent = fmtDateTime(new Date()), 60000);
+    if (document.getElementById('posDate')) {
+        document.getElementById('posDate').textContent = fmtDateTime(new Date());
+        setInterval(() => {
+            if (document.getElementById('posDate')) {
+                document.getElementById('posDate').textContent = fmtDateTime(new Date());
+            }
+        }, 60000);
+    }
+
+    function viewActiveShiftSummary() {
+        fetch("{{ route('shifts.summary') }}")
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    const s = data.summary;
+                    document.getElementById('summaryOpeningCash').textContent = 'PKR ' + s.opening_balance.toFixed(2);
+                    document.getElementById('summaryCashSales').textContent = 'PKR ' + s.cash_sales.toFixed(2);
+                    document.getElementById('summaryCustomerPayments').textContent = 'PKR ' + s.customer_cash_payments.toFixed(2);
+                    document.getElementById('summaryCashExpenses').textContent = 'PKR ' + s.expenses_paid.toFixed(2);
+                    document.getElementById('summaryExpectedCash').textContent = 'PKR ' + s.expected_cash.toFixed(2);
+                    document.getElementById('summaryCardSales').textContent = 'PKR ' + s.card_sales.toFixed(2);
+                    document.getElementById('summaryOnlineSales').textContent = 'PKR ' + s.online_sales.toFixed(2);
+                    
+                    document.getElementById('shiftSummaryModal').classList.remove('hidden');
+                } else {
+                    Swal.fire('Error', data.message || 'Failed to fetch shift summary.', 'error');
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                Swal.fire('Error', 'Failed to connect to server.', 'error');
+            });
+    }
+
+    function closeShiftSummaryModal() {
+        document.getElementById('shiftSummaryModal').classList.add('hidden');
+    }
+
+    function openCloseShiftModal() {
+        fetch("{{ route('shifts.summary') }}")
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    const s = data.summary;
+                    document.getElementById('closeExpectedCash').textContent = 'PKR ' + s.expected_cash.toFixed(2);
+                    document.getElementById('closeActualCash').value = s.expected_cash.toFixed(2);
+                    document.getElementById('closeNotes').value = '';
+                    document.getElementById('closeShiftModal').classList.remove('hidden');
+                } else {
+                    Swal.fire('Error', data.message || 'Failed to fetch shift summary.', 'error');
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                Swal.fire('Error', 'Failed to connect to server.', 'error');
+            });
+    }
+
+    function closeCloseShiftModal() {
+        document.getElementById('closeShiftModal').classList.add('hidden');
+    }
+
+    function submitCloseShift(e) {
+        e.preventDefault();
+        
+        const actual = document.getElementById('closeActualCash').value;
+        const notes = document.getElementById('closeNotes').value;
+        
+        fetch("{{ route('shifts.close') }}", {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+            },
+            body: JSON.stringify({
+                closing_balance: actual,
+                notes: notes
+            })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                Swal.fire({
+                    title: 'Shift Closed!',
+                    text: data.message,
+                    icon: 'success',
+                    timer: 2000,
+                    showConfirmButton: false
+                }).then(() => {
+                    window.location.href = data.redirect;
+                });
+            } else {
+                Swal.fire('Error', data.message || 'Failed to close shift.', 'error');
+            }
+        })
+        .catch(err => {
+            console.error(err);
+            Swal.fire('Error', 'Failed to submit data.', 'error');
+        });
+    }
+</script>
+
+<!-- Load html5-qrcode library -->
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+    let html5QrCode = null;
+
+    function openScannerModal() {
+        document.getElementById('scannerModal').classList.remove('hidden');
+        document.getElementById('scannerStatus').textContent = 'Requesting camera permission...';
+
+        setTimeout(() => {
+            if (!html5QrCode) {
+                html5QrCode = new Html5Qrcode("reader");
+            }
+
+            const qrCodeSuccessCallback = (decodedText, decodedResult) => {
+                console.log(`Scan result: ${decodedText}`);
+                
+                let foundMed = null;
+                if (typeof store !== 'undefined') {
+                    const meds = store.get('medicines') || [];
+                    const scanVal = decodedText.trim().toLowerCase();
+                    foundMed = meds.find(m => (m.barcode || '').toString().trim().toLowerCase() === scanVal);
+                }
+
+                if (foundMed) {
+                    if (typeof addToCart === 'function') {
+                        addToCart(foundMed.id);
+                    }
+                } else {
+                    const searchEl = document.getElementById('posSearch');
+                    if (searchEl) {
+                        searchEl.value = decodedText;
+                        
+                        const clearBtn = document.getElementById('posSearchClear');
+                        if (clearBtn) clearBtn.classList.remove('hidden');
+                        
+                        if (typeof posFilter !== 'undefined') {
+                            posFilter.q = decodedText;
+                        }
+                        if (typeof renderMedGrid === 'function') {
+                            renderMedGrid();
+                        }
+                    }
+                    toast(`Barcode "${decodedText}" not matched to any medicine.`, 'warning');
+                }
+                
+                playBeep();
+                closeScannerModal();
+            };
+
+            const config = { 
+                fps: 15, 
+                qrbox: function(width, height) {
+                    const size = Math.min(width, height) * 0.7;
+                    return { width: size, height: size };
+                }
+            };
+
+            html5QrCode.start(
+                { facingMode: "environment" }, 
+                config, 
+                qrCodeSuccessCallback
+            )
+            .then(() => {
+                document.getElementById('scannerStatus').textContent = 'Camera active. Point at a Barcode or QR Code.';
+            })
+            .catch(err => {
+                console.error("Camera start failed", err);
+                document.getElementById('scannerStatus').innerHTML = '<span style="color: var(--danger)">Failed to open camera. Make sure camera permissions are allowed.</span>';
+            });
+        }, 300);
+    }
+
+    function closeScannerModal() {
+        document.getElementById('scannerModal').classList.add('hidden');
+        if (html5QrCode && html5QrCode.isScanning) {
+            html5QrCode.stop().then(() => {
+                console.log("Scanner stopped.");
+            }).catch(err => {
+                console.error("Failed to stop scanner", err);
+            });
+        }
+    }
+
+    function playBeep() {
+        try {
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(1000, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.1);
+        } catch (e) {
+            console.error("Audio feedback not supported", e);
+        }
+    }
 </script>
 
 </main>

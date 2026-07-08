@@ -28,13 +28,21 @@ class CustomerLedgerController extends Controller
 
         \DB::beginTransaction();
         try {
-            $payment = \App\Models\CustomerPayment::create([
+            $activeShift = \App\Models\Shift::where('status', 'open')->where('staff_id', session('staff_id'))->first();
+            
+            $paymentData = [
                 'customer_id' => $customer->id,
                 'amount' => $request->amount,
                 'payment_method' => $request->payment_method ?? 'cash',
                 'date' => $request->date,
                 'notes' => $request->notes
-            ]);
+            ];
+
+            if ($activeShift) {
+                $paymentData['shift_id'] = $activeShift->id;
+            }
+
+            $payment = \App\Models\CustomerPayment::create($paymentData);
 
             $prevBalance = $customer->balance;
             $newBalance = $prevBalance - $request->amount;

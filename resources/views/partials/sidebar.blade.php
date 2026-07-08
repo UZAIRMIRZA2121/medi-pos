@@ -6,9 +6,11 @@
           $staffPrivileges = $currentStaff ? ($currentStaff->privileges ?? []) : [];
       }
       
-      function hasPrivilege($slug, $staffPrivileges) {
-          if (!session()->has('staff_id')) return true; // Store owner has all
-          return in_array($slug, $staffPrivileges);
+      if (!function_exists('hasPrivilege')) {
+          function hasPrivilege($slug, $staffPrivileges) {
+              if (!session()->has('staff_id')) return true; // Store owner has all
+              return in_array($slug, $staffPrivileges);
+          }
       }
   @endphp
   <div class="sidebar-brand">
@@ -94,6 +96,10 @@
       <a class="nav-item {{ request()->routeIs('pos.index') ? 'active' : '' }}" href="{{ route('pos.index') }}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
         POS / Billing
+      </a>
+      <a class="nav-item {{ request()->routeIs('shifts.*') ? 'active' : '' }}" href="{{ route('shifts.index') }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+        Shift History / Cash Flow
       </a>
       @endif
       @if(hasPrivilege('invoices', $staffPrivileges))

@@ -10,11 +10,20 @@ use App\Models\Customer;
 class PosController extends Controller
 {
     public function index() {
+        $activeShift = \App\Models\Shift::where('status', 'open')->where('staff_id', session('staff_id'))->first();
+        if (!$activeShift) {
+            return view('pos.open-shift');
+        }
         $settings = \App\Models\BusinessSetting::where('user_id', auth()->id())->first();
-        return view('pos.billing', compact('settings'));
+        return view('pos.billing', compact('settings', 'activeShift'));
     }
     
     public function checkout(Request $request) {
+        $activeShift = \App\Models\Shift::where('status', 'open')->where('staff_id', session('staff_id'))->first();
+        if (!$activeShift) {
+            return response()->json(['message' => 'No active shift found. Please open a shift first.'], 422);
+        }
+
         $data = $request->validate([
             'customer_id' => 'nullable|exists:customers,id',
             'discount_percent' => 'numeric|min:0|max:100',
@@ -67,6 +76,9 @@ class PosController extends Controller
             $grand = $subtotal - $discAmt + $taxAmt;
             
             $paid = $data['paid_amount'] ?? 0;
+            if (empty($data['customer_id']) && $paid <= 0) {
+                $paid = $grand;
+            }
             $due = max(0, $grand - $paid);
             $ret = max(0, $paid - $grand);
             
@@ -76,8 +88,9 @@ class PosController extends Controller
             $invoice_number = 'INV' . str_pad($nextId, 4, '0', STR_PAD_LEFT);
             
             $sale = Sale::create([
-                'customer_id' => $data['customer_id'],
+                'customer_id' => $data['customer_id'] ?? null,
                 'staff_id' => session('staff_id'),
+                'shift_id' => $activeShift->id,
                 'invoice_number' => $invoice_number,
                 'total_items' => $total_items,
                 'subtotal' => $subtotal,
@@ -102,7 +115,7 @@ class PosController extends Controller
                 ]);
             }
             
-            if ($data['customer_id']) {
+            if (!empty($data['customer_id'])) {
                 $customer = Customer::find($data['customer_id']);
                 if ($customer && $grand > 0) {
                     $prevBalance = $customer->balance;
@@ -144,12 +157,12 @@ class PosController extends Controller
                 $sale->refresh();
             }
             
-            $customer = $data['customer_id'] ? Customer::find($data['customer_id']) : null;
+            $customer = !empty($data['customer_id']) ? Customer::find($data['customer_id']) : null;
             
             // Format to match what script.js showInvoiceModal expects
             return response()->json([
                 'id' => $invoice_number,
-                'custId' => $data['customer_id'],
+                'custId' => $sale->customer_id,
                 'custName' => $customer ? $customer->name : 'Walk-in Customer',
                 'items' => $items_details,
                 'subtotal' => $subtotal,

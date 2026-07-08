@@ -7,4 +7,5 @@ class Sale extends Model {
     public function customer() { return $this->belongsTo(Customer::class); }
     public function staff() { return $this->belongsTo(Staff::class, 'staff_id'); }
     public function items() { return $this->hasMany(SaleItem::class); }
+    public function shift() { return $this->belongsTo(Shift::class); }
 }

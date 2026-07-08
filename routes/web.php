@@ -61,6 +61,14 @@ Route::middleware(['auth', 'role:store,cashier', 'subscription.active'])->group(
     Route::get('/dashboard', [App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard')->middleware('privilege:dashboard');
     Route::get('/pos', [App\Http\Controllers\PosController::class, 'index'])->name('pos.index')->middleware('privilege:pos');
     Route::post('/pos/checkout', [App\Http\Controllers\PosController::class, 'checkout'])->name('pos.checkout')->middleware('privilege:pos');
+    Route::post('/pos/expense', [App\Http\Controllers\ExpenseController::class, 'store'])->name('pos.expense.store')->middleware('privilege:pos');
+    
+    // Shift Routes
+    Route::post('/pos/shift/open', [App\Http\Controllers\ShiftController::class, 'open'])->name('shifts.open')->middleware('privilege:pos');
+    Route::post('/pos/shift/close', [App\Http\Controllers\ShiftController::class, 'close'])->name('shifts.close')->middleware('privilege:pos');
+    Route::get('/pos/shift/summary', [App\Http\Controllers\ShiftController::class, 'summary'])->name('shifts.summary')->middleware('privilege:pos');
+    Route::get('/shifts', [App\Http\Controllers\ShiftController::class, 'index'])->name('shifts.index')->middleware('privilege:pos');
+    Route::get('/shifts/{id}', [App\Http\Controllers\ShiftController::class, 'show'])->name('shifts.show')->middleware('privilege:pos');
 
     Route::resource('expenses', App\Http\Controllers\ExpenseController::class)->except(['create', 'show', 'edit'])->middleware('privilege:expenses');
     Route::get('/sales', [App\Http\Controllers\SaleController::class, 'index'])->name('sales.index')->middleware('privilege:sales_history');

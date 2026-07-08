@@ -1142,8 +1142,6 @@
       <ul class="navbar-nav mx-auto gap-1">
         <li class="nav-item"><a class="nav-link-custom" href="#hero">Home</a></li>
         <li class="nav-item"><a class="nav-link-custom" href="#features">Features</a></li>
-        <li class="nav-item"><a class="nav-link-custom" href="#packages">Pricing</a></li>
-        <li class="nav-item"><a class="nav-link-custom" href="#packages">Packages</a></li>
         <li class="nav-item"><a class="nav-link-custom" href="#why">Why Us</a></li>
         <li class="nav-item"><a class="nav-link-custom" href="#footer">Contact</a></li>
       </ul>
@@ -1259,12 +1257,15 @@
           Manage inventory, sales, purchases, customers, suppliers, reports, and billing with one powerful POS system built for modern pharmacies.
         </p>
         <div class="hero-btns">
-          <a href="#packages" class="btn-primary-custom">
-            <i class="bi bi-rocket-takeoff me-2"></i>Get Started Free
-          </a>
-          <a href="#packages" class="btn-outline-custom">
-            <i class="bi bi-tag me-2"></i>View Pricing
-          </a>
+          @if (Route::has('register'))
+              <a href="{{ route('register') }}" class="btn-primary-custom">
+                <i class="bi bi-rocket-takeoff me-2"></i>Get Started Free
+              </a>
+          @else
+              <a href="https://wa.me/923086452242?text={{ urlencode('Hello MediPOS Team, I would like to get started with MediPOS.') }}" target="_blank" class="btn-primary-custom">
+                <i class="bi bi-rocket-takeoff me-2"></i>Get Started Free
+              </a>
+          @endif
         </div>
         <div class="hero-stats">
           <div class="hero-stat">
@@ -1706,9 +1707,15 @@
       </h2>
       <p class="cta-sub">Join 500+ pharmacies already growing their business with MediPOS. Setup takes less than 15 minutes.</p>
       <div class="d-flex gap-3 justify-content-center flex-wrap">
-        <a href="#packages" class="btn-primary-custom">
-          <i class="bi bi-rocket-takeoff me-2"></i>Start Free Trial
-        </a>
+        @if (Route::has('register'))
+            <a href="{{ route('register') }}" class="btn-primary-custom">
+              <i class="bi bi-rocket-takeoff me-2"></i>Start Free Trial
+            </a>
+        @else
+            <a href="https://wa.me/923086452242?text={{ urlencode('Hello MediPOS Team, I would like to start a free trial of MediPOS.') }}" target="_blank" class="btn-primary-custom">
+              <i class="bi bi-rocket-takeoff me-2"></i>Start Free Trial
+            </a>
+        @endif
         <a href="#" class="btn-outline-custom">
           <i class="bi bi-calendar-check me-2"></i>Book a Demo
         </a>
@@ -1749,8 +1756,6 @@
       <div class="col-6 col-lg-2">
         <div class="footer-heading">Product</div>
         <a href="#features" class="footer-link">Features</a>
-        <a href="#packages" class="footer-link">Pricing</a>
-        <a href="#packages" class="footer-link">Packages</a>
         <a href="#why" class="footer-link">Why MediPOS</a>
         <a href="#" class="footer-link">Changelog</a>
       </div>
