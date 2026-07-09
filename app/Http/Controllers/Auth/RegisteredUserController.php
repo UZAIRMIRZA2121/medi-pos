@@ -55,6 +55,12 @@ class RegisteredUserController extends Controller
             'user_id' => $user->id
         ]);
 
+        try {
+            \Illuminate\Support\Facades\Mail::to($user->email)->send(new \App\Mail\WelcomeEmail($user));
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('Failed to send welcome email: ' . $e->getMessage());
+        }
+
         event(new Registered($user));
 
         Auth::login($user);

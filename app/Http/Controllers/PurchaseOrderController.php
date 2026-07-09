@@ -34,7 +34,7 @@ class PurchaseOrderController extends Controller
     }
 
     public function receive($id) {
-        $order = \App\Models\PurchaseOrder::with('items.medicine')
+        $order = \App\Models\PurchaseOrder::with(['items.medicine', 'supplier'])
             ->where('user_id', auth()->id())
             ->findOrFail($id);
 
@@ -55,6 +55,26 @@ class PurchaseOrderController extends Controller
                 }
             }
             $order->update(['status' => 'received']);
+
+            $activeShiftId = session('staff_id') ? \App\Models\Shift::where('status', 'open')->where('staff_id', session('staff_id'))->value('id') : null;
+
+            $details = [];
+            foreach ($order->items as $item) {
+                if ($item->medicine) {
+                    $details[] = $item->quantity . 'x ' . $item->medicine->name;
+                }
+            }
+            $descStr = 'Items: ' . implode(', ', $details);
+
+            \App\Models\Expense::create([
+                'store_id' => auth()->id(),
+                'shift_id' => $activeShiftId,
+                'name' => 'Purchase Order ' . $order->order_number . ' (' . ($order->supplier->name ?? 'Supplier') . ')',
+                'amount' => $order->total_amount,
+                'desc' => $descStr,
+                'status' => 'pending'
+            ]);
+
             \Illuminate\Support\Facades\DB::commit();
             return response()->json(['success' => true, 'message' => 'Order marked as received and stock updated.']);
         } catch (\Throwable $e) {
