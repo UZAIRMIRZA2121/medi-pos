@@ -10,6 +10,7 @@ use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\AlertController;
 use App\Http\Controllers\ProfileController;
+
 use App\Http\Controllers\StaffAuthController;
 
 Route::get('/fix-cache', function() {
