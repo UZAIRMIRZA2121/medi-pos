@@ -1764,7 +1764,7 @@ function buildInvoiceHTML(inv) {
          <table style="width:100%; font-size: 11px; text-align: left;">
              <tr><td>Debit (Bill)</td><td style="text-align:right">${fmtCur(Math.abs(inv.grand))}</td></tr>
              <tr><td>Credit (Paid)</td><td style="text-align:right">${fmtCur(Math.abs(inv.paid))}</td></tr>
-             <tr><td style="font-weight:bold">Current Balance</td><td style="text-align:right; font-weight:bold">${fmtCur(custBalance)}</td></tr>
+             <tr><td style="font-weight:bold">${custBalance > 0 ? 'Remaining Payable' : (custBalance < 0 ? 'Advance Balance' : 'Current Balance')}</td><td style="text-align:right; font-weight:bold">${fmtCur(Math.abs(custBalance))}</td></tr>
          </table>
       </div>
       ` : ''}
