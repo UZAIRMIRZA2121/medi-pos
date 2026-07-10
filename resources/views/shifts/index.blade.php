@@ -83,12 +83,20 @@
                     document.getElementById('closeNotes').value = '';
                     document.getElementById('closeShiftModal').classList.remove('hidden');
                 } else {
-                    alert(data.message || 'Failed to fetch shift summary.');
+                    if (typeof toast === 'function') {
+                        toast(data.message || 'Failed to fetch shift summary.', 'danger');
+                    } else {
+                        alert(data.message || 'Failed to fetch shift summary.');
+                    }
                 }
             })
             .catch(err => {
                 console.error(err);
-                alert('Failed to connect to server.');
+                if (typeof toast === 'function') {
+                    toast('Failed to connect to server.', 'danger');
+                } else {
+                    alert('Failed to connect to server.');
+                }
             });
     }
 
@@ -120,15 +128,27 @@
         .then(res => res.json())
         .then(data => {
             if (data.success) {
-                alert(data.message);
-                window.location.reload();
+                if (typeof toast === 'function') {
+                    toast(data.message, 'success');
+                } else {
+                    alert(data.message);
+                }
+                setTimeout(() => window.location.reload(), 1000);
             } else {
-                alert(data.message || 'Failed to close shift.');
+                if (typeof toast === 'function') {
+                    toast(data.message || 'Failed to close shift.', 'danger');
+                } else {
+                    alert(data.message || 'Failed to close shift.');
+                }
             }
         })
         .catch(err => {
             console.error(err);
-            alert('An error occurred while closing the shift.');
+            if (typeof toast === 'function') {
+                toast('An error occurred while closing the shift.', 'danger');
+            } else {
+                alert('An error occurred while closing the shift.');
+            }
         });
     }
 </script>
