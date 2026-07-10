@@ -15,7 +15,7 @@
         </div>
         <div class="table-wrap">
           <table class="table">
-            <thead><tr><th>Name</th><th>Company</th><th>Phone</th><th>Email</th><th>Address</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Name</th><th>Company</th><th>Phone</th><th>Email</th><th>Address</th><th>Balance</th><th>Actions</th></tr></thead>
             <tbody id="suppTbody"></tbody>
           </table>
         </div>

@@ -194,10 +194,10 @@
 
 <!-- Edit Purchase Order Modal -->
 <div id="editPurchaseOrderModal" class="modal-overlay hidden">
-  <div class="modal" style="max-width: 600px;">
+  <div class="modal" style="max-width: 900px;">
     <div class="modal-header">
       <h3 class="modal-title">Edit Purchase Order</h3>
-      <button class="close-btn" onclick="document.getElementById('editPurchaseOrderModal').classList.add('hidden');">&times;</button>
+      <button class="action-btn del" style="font-size: 1.2rem; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: none; cursor: pointer; border-radius: 8px; background: #fee2e2; color: #ef4444;" onclick="document.getElementById('editPurchaseOrderModal').classList.add('hidden');">&times;</button>
     </div>
     <div class="modal-body">
       <input type="hidden" id="editOrderId" value="">
@@ -206,6 +206,9 @@
           <thead>
             <tr>
               <th>Medicine</th>
+              <th>Pur. Price</th>
+              <th>Sale Price</th>
+              <th>Expiry Date</th>
               <th>Quantity (Packs)</th>
             </tr>
           </thead>
@@ -682,6 +685,42 @@
     <div class="modal-footer">
       <button type="button" class="btn btn-ghost" onclick="closePosExpenseModal()">Cancel</button>
       <button type="button" class="btn btn-primary" id="savePosExpenseBtn" onclick="savePosExpense()">Save Expense</button>
+    </div>
+  </div>
+</div>
+
+<!-- Supplier Ledger Modal -->
+<div id="supplierLedgerModal" class="modal-overlay hidden" style="z-index: 1000;">
+  <div class="modal" style="max-width: 800px; width: 95%;">
+    <div class="modal-header">
+      <h3 class="modal-title">Supplier Ledger</h3>
+      <button class="action-btn del" style="font-size: 1.2rem; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: none; cursor: pointer; border-radius: 8px; background: #fee2e2; color: #ef4444;" onclick="document.getElementById('supplierLedgerModal').classList.add('hidden')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+        <div>
+          <h4 id="supplierLedgerName" style="font-size:1.1rem; font-weight:600; margin-bottom:0.25rem;"></h4>
+          <div style="color:var(--text-light)">Current Balance: <span id="supplierLedgerBalance" style="font-weight:600; color:var(--text)"></span></div>
+        </div>
+        <button class="btn btn-primary" id="supplierPayBtn" onclick="openSupplierPaymentModal()">Pay Payment</button>
+      </div>
+      <div class="table-responsive" style="max-height: 400px; overflow-y:auto;">
+        <table class="table w-full">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Reference</th>
+              <th>Details</th>
+              <th style="text-align:right">Debit (Paid)</th>
+              <th style="text-align:right">Credit (Purchased)</th>
+              <th style="text-align:right">Balance</th>
+            </tr>
+          </thead>
+          <tbody id="supplierLedgerTbody">
+            <!-- Populated via JS -->
+          </tbody>
+        </table>
+      </div>
     </div>
   </div>
 </div>

@@ -52,7 +52,7 @@
                 <div class="form-group" style="flex:1; min-width: 45%;">
                   <label>Customer</label>
                   <div style="display: flex; gap: 4px;">
-                    <select id="posCustomer" class="input" style="flex: 1;">
+                    <select id="posCustomer" class="input" style="flex: 1;" onchange="renderCartSummary()">
                       <option value="">Walk-in Customer</option>
                     </select>
                     <button type="button" id="posQuickCustomerBtn" class="btn btn-sm btn-outline" style="padding: 0 10px;" onclick="openQuickCustomerModal()" title="Quick Add Customer">+</button>
@@ -132,6 +132,13 @@
               </div>
               <div class="sum-row"><span>Due Amount</span><span id="sumDue">PKR 0.00</span></div>
               <div class="sum-row"><span>Return Amount</span><span id="sumReturn">PKR 0.00</span></div>
+              <div class="sum-row" id="custBalanceRow" style="display:none; color:#0056b3; font-weight:500;"><span>Customer Balance</span><span id="sumCustBalance">PKR 0.00</span></div>
+              <div class="sum-row" id="adjustLedgerRow" style="display:none; justify-content: flex-end; padding-top: 5px;">
+                <label style="font-size: 11px; display: flex; align-items: center; gap: 5px; cursor: pointer; color: var(--text-muted)">
+                  <input type="checkbox" id="adjustLedgerCb" style="cursor: pointer;" onchange="renderCartSummary()">
+                  Adjust Return in Ledger
+                </label>
+              </div>
             </div>
             <button class="btn btn-primary btn-full" id="checkoutBtn" onclick="checkout()">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 010-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 000-5C13 2 12 7 12 7z"/></svg>

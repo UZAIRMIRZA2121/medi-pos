@@ -33,7 +33,7 @@ class PurchaseOrderController extends Controller
         return response()->json($order);
     }
 
-    public function receive($id) {
+    public function receive(Request $request, $id) {
         $order = \App\Models\PurchaseOrder::with(['items.medicine', 'supplier'])
             ->where('user_id', auth()->id())
             ->findOrFail($id);
@@ -75,8 +75,29 @@ class PurchaseOrderController extends Controller
                 'status' => 'pending'
             ]);
 
+            if ($order->supplier_id) {
+                $lastLedger = \App\Models\SupplierLedger::where('supplier_id', $order->supplier_id)
+                    ->orderBy('id', 'desc')->first();
+                $prevBalance = $lastLedger ? $lastLedger->balance : 0;
+
+                $paidAmount = $request->input('paid_amount', 0);
+                $creditAmount = $order->total_amount; // amount owed to supplier for purchase
+                $newBalance = $prevBalance + $creditAmount - $paidAmount;
+
+                \App\Models\SupplierLedger::create([
+                    'supplier_id' => $order->supplier_id,
+                    'date' => date('Y-m-d'),
+                    'type' => 'purchase',
+                    'reference_id' => $order->order_number,
+                    'credit' => $creditAmount,
+                    'debit' => $paidAmount,
+                    'balance' => $newBalance,
+                    'notes' => 'Purchase Order Received. Paid: ' . $paidAmount
+                ]);
+            }
+
             \Illuminate\Support\Facades\DB::commit();
-            return response()->json(['success' => true, 'message' => 'Order marked as received and stock updated.']);
+            return response()->json(['success' => true, 'message' => 'Order marked as received and ledger updated.']);
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\DB::rollBack();
             return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
@@ -144,20 +165,55 @@ class PurchaseOrderController extends Controller
         $request->validate([
             'items' => 'required|array',
             'items.*.id' => 'required|exists:purchase_order_items,id',
-            'items.*.qty' => 'required|integer|min:1'
+            'items.*.qty' => 'required|integer|min:1',
+            'items.*.purchase_price' => 'nullable|numeric|min:0',
+            'items.*.sale_price' => 'nullable|numeric|min:0',
+            'items.*.expiry_date' => 'nullable|date'
         ]);
         
         $totalAmount = 0;
         
         foreach ($request->items as $itemData) {
-            $item = \App\Models\PurchaseOrderItem::where('purchase_order_id', $order->id)->find($itemData['id']);
+            $item = \App\Models\PurchaseOrderItem::with('medicine')->where('purchase_order_id', $order->id)->find($itemData['id']);
             if ($item) {
-                $subtotal = $item->purchase_price * $itemData['qty'];
+                $purchasePrice = isset($itemData['purchase_price']) && $itemData['purchase_price'] !== null ? $itemData['purchase_price'] : $item->purchase_price;
+                
+                $subtotal = $purchasePrice * $itemData['qty'];
                 $totalAmount += $subtotal;
+                
                 $item->update([
                     'quantity' => $itemData['qty'],
+                    'purchase_price' => $purchasePrice,
                     'subtotal' => $subtotal
                 ]);
+
+                if ($item->medicine) {
+                    $medUpdate = [];
+                    if (isset($itemData['purchase_price']) && $itemData['purchase_price'] !== null) {
+                        $medUpdate['pack_purchase_price'] = $itemData['purchase_price'];
+                        if ($item->medicine->items_per_pack > 0) {
+                            $medUpdate['purchase_price'] = $itemData['purchase_price'] / $item->medicine->items_per_pack;
+                        } else {
+                            $medUpdate['purchase_price'] = $itemData['purchase_price'];
+                        }
+                    }
+                    if (isset($itemData['sale_price']) && $itemData['sale_price'] !== null) {
+                        $medUpdate['pack_sale_price'] = $itemData['sale_price'];
+                        if ($item->medicine->items_per_pack > 0) {
+                            $medUpdate['sale_price'] = $itemData['sale_price'] / $item->medicine->items_per_pack;
+                        } else {
+                            $medUpdate['sale_price'] = $itemData['sale_price'];
+                        }
+                    }
+                    if (isset($itemData['expiry_date']) && $itemData['expiry_date'] !== null) {
+                        if ($item->medicine->stock_quantity <= 0) {
+                            $medUpdate['expiry_date'] = $itemData['expiry_date'];
+                        }
+                    }
+                    if (!empty($medUpdate)) {
+                        $item->medicine->update($medUpdate);
+                    }
+                }
             }
         }
         

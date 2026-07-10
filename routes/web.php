@@ -162,6 +162,8 @@ Route::middleware(['auth', 'subscription.active'])->group(function () {
         Route::get('/api/categories', [App\Http\Controllers\CategoryController::class, 'apiIndex']);
         Route::get('/api/medicines', [App\Http\Controllers\MedicineController::class, 'apiIndex']);
         Route::get('/api/suppliers', [App\Http\Controllers\SupplierController::class, 'apiIndex']);
+        Route::get('/api/suppliers/{id}/ledger', [App\Http\Controllers\SupplierController::class, 'getLedger']);
+        Route::post('/api/suppliers/{id}/payment', [App\Http\Controllers\SupplierController::class, 'storePayment']);
         Route::get('/api/customers', [App\Http\Controllers\CustomerController::class, 'apiIndex']);
         Route::get('/api/sales', [App\Http\Controllers\SaleController::class, 'apiIndex']);
         Route::post('/api/sales/{id}/refund', [App\Http\Controllers\SaleController::class, 'refund'])->middleware('privilege:pos');

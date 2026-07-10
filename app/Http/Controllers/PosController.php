@@ -35,6 +35,7 @@ class PosController extends Controller
             'items.*.medicine_id' => 'required|exists:medicines,id',
             'items.*.quantity' => 'required|integer|min:1',
             'items.*.dosage' => 'nullable|string',
+            'adjust_ledger' => 'nullable|boolean',
         ]);
 
         try {
@@ -81,6 +82,13 @@ class PosController extends Controller
             }
             $due = max(0, $grand - $paid);
             $ret = max(0, $paid - $grand);
+            
+            $origDue = $due;
+            $adjust_ledger = !empty($data['adjust_ledger']) && !empty($data['customer_id']);
+            if ($adjust_ledger) {
+                if ($ret > 0) $ret = 0; // Not returned in cash
+                if ($due > 0) $due = 0; // Charged to ledger
+            }
             
             // Generate Invoice ID e.g., INV1004
             $storeSaleCount = Sale::count();
@@ -132,18 +140,34 @@ class PosController extends Controller
                         'notes' => 'Sale Invoice ' . $invoice_number
                     ]);
                     
-                    $actualPaid = $grand - $due;
-                    if ($actualPaid > 0) {
-                        $newBalance = $newBalance - $actualPaid;
+                    $basePaid = $grand - $origDue;
+                    $origRet = max(0, $paid - $grand);
+                    
+                    if ($basePaid > 0) {
+                        $newBalance = $newBalance - $basePaid;
                         \App\Models\CustomerLedger::create([
                             'customer_id' => $customer->id,
                             'date' => date('Y-m-d'),
                             'type' => 'payment',
                             'reference_id' => $invoice_number,
                             'debit' => 0,
-                            'credit' => $actualPaid,
+                            'credit' => $basePaid,
                             'balance' => $newBalance,
                             'notes' => 'Payment for Invoice ' . $invoice_number
+                        ]);
+                    }
+                    
+                    if ($adjust_ledger && $origRet > 0) {
+                        $newBalance = $newBalance - $origRet;
+                        \App\Models\CustomerLedger::create([
+                            'customer_id' => $customer->id,
+                            'date' => date('Y-m-d'),
+                            'type' => 'advance',
+                            'reference_id' => $invoice_number,
+                            'debit' => 0,
+                            'credit' => $origRet,
+                            'balance' => $newBalance,
+                            'notes' => 'Adjusted Return (Advance) for Invoice ' . $invoice_number
                         ]);
                     }
                 }
@@ -174,6 +198,8 @@ class PosController extends Controller
                 'paid' => $paid,
                 'due' => $due,
                 'ret' => $ret,
+                'ledger_deduction' => (isset($adjust_ledger) && $adjust_ledger && isset($origDue) && $origDue > 0) ? $origDue : 0,
+                'ledger_advance' => (isset($adjust_ledger) && $adjust_ledger && isset($origRet) && $origRet > 0) ? $origRet : 0,
                 'payment' => $data['payment_method'] ?? 'cash',
                 'notes' => $data['notes'] ?? '',
                 'date' => $sale->created_at->toISOString(),
