@@ -299,6 +299,9 @@ class SeedUserMedicines extends Command
 
         DB::beginTransaction();
         try {
+            $medicinesAdded = 0;
+            $allMedicines = [];
+
             foreach ($data as $catData) {
                 // Find or create category for this user
                 $category = Category::withoutGlobalScopes()
@@ -347,11 +350,64 @@ class SeedUserMedicines extends Command
                         $medicine->update(['stock_quantity' => 0]);
                         $this->line("  -> Already Exists (Stock reset to 0): {$medicine->name}");
                     }
+                    
+                    $medicinesAdded++;
+                    $allMedicines[] = [
+                        'category_id' => $category->id,
+                        'base_data' => $medData
+                    ];
+                }
+            }
+            
+            // Generate variations to reach 1000 medicines
+            $target = 1000;
+            $variantCounter = 1;
+            $medIndex = 0;
+            $totalBase = count($allMedicines);
+
+            $this->info("Base medicines added. Generating variations to reach {$target}...");
+
+            while ($medicinesAdded < $target) {
+                $source = $allMedicines[$medIndex];
+                $medData = $source['base_data'];
+                
+                $variantName = $medData['name'] . " (V" . $variantCounter . ")";
+                $variantBarcode = $medData['barcode'] . sprintf("%03d", $variantCounter);
+                
+                $medicine = Medicine::withoutGlobalScopes()
+                    ->where('user_id', $userId)
+                    ->where('category_id', $source['category_id'])
+                    ->where('name', $variantName)
+                    ->first();
+                    
+                if (!$medicine) {
+                    Medicine::create([
+                        'user_id' => $userId,
+                        'category_id' => $source['category_id'],
+                        'supplier_id' => $supplier->id,
+                        'name' => $variantName,
+                        'generic_name' => $medData['generic_name'],
+                        'company' => $medData['company'],
+                        'barcode' => $variantBarcode,
+                        'purchase_price' => $medData['purchase_price'],
+                        'sale_price' => $medData['sale_price'],
+                        'stock_quantity' => 0,
+                        'rack' => $medData['rack'],
+                        'requires_prescription' => $medData['requires_prescription'],
+                        'description' => $medData['description'] . ' (Variant)',
+                    ]);
+                }
+                
+                $medicinesAdded++;
+                $medIndex++;
+                if ($medIndex >= $totalBase) {
+                    $medIndex = 0;
+                    $variantCounter++;
                 }
             }
 
             DB::commit();
-            $this->info("Successfully seeded comprehensive categories and medicines (135+ items) for User ID {$userId}!");
+            $this->info("Successfully seeded {$target} medicines for User ID {$userId}!");
             return Command::SUCCESS;
 
         } catch (\Exception $e) {
