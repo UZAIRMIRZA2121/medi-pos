@@ -46,8 +46,10 @@
                       <td style="text-align: right; font-weight: 600;">
                           @php
                               $endTime = $shift->closed_at ?? now();
-                              $diffInMinutes = $shift->opened_at->diffInMinutes($endTime);
-                              if ($diffInMinutes < 60) {
+                              $diffInMinutes = (int) $shift->opened_at->diffInMinutes($endTime);
+                              if ($diffInMinutes == 0) {
+                                  echo '< 1 min';
+                              } elseif ($diffInMinutes < 60) {
                                   echo $diffInMinutes . ' min';
                               } else {
                                   $hours = floor($diffInMinutes / 60);
