@@ -41,6 +41,22 @@
                       <td style="color: var(--text-muted); font-weight: 500;">Closed At:</td>
                       <td style="text-align: right; font-weight: 600;">{{ $shift->closed_at ? $shift->closed_at->format('Y-m-d h:i A') : 'Active Shift' }}</td>
                   </tr>
+                  <tr style="height: 35px;">
+                      <td style="color: var(--text-muted); font-weight: 500;">Duration:</td>
+                      <td style="text-align: right; font-weight: 600;">
+                          @php
+                              $endTime = $shift->closed_at ?? now();
+                              $diffInMinutes = $shift->opened_at->diffInMinutes($endTime);
+                              if ($diffInMinutes < 60) {
+                                  echo $diffInMinutes . ' min';
+                              } else {
+                                  $hours = floor($diffInMinutes / 60);
+                                  $minutes = $diffInMinutes % 60;
+                                  echo $hours . ' hr ' . $minutes . ' min';
+                              }
+                          @endphp
+                      </td>
+                  </tr>
                   @if($shift->notes)
                   <tr>
                       <td colspan="2" style="padding-top: 15px; border-top: 1px solid var(--border-color);">

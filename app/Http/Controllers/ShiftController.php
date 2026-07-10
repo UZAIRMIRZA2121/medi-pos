@@ -14,6 +14,9 @@ class ShiftController extends Controller
     public function index()
     {
         $shifts = Shift::with('staff')->latest()->paginate(15);
+        foreach ($shifts as $shift) {
+            $shift->expected_cash = $this->calculateShiftSummary($shift)['expected_cash'];
+        }
         return view('shifts.index', compact('shifts'));
     }
 
@@ -58,9 +61,15 @@ class ShiftController extends Controller
         $request->validate([
             'closing_balance' => 'required|numeric|min:0',
             'notes' => 'nullable|string',
+            'shift_id' => 'nullable|exists:shifts,id',
         ]);
 
-        $shift = Shift::where('status', 'open')->where('staff_id', session('staff_id'))->first();
+        if ($request->has('shift_id') && $request->shift_id) {
+            $shift = Shift::where('status', 'open')->where('id', $request->shift_id)->first();
+        } else {
+            $shift = Shift::where('status', 'open')->where('staff_id', session('staff_id'))->first();
+        }
+        
         if (!$shift) {
             return response()->json(['success' => false, 'message' => 'No active shift found.'], 422);
         }
@@ -83,9 +92,14 @@ class ShiftController extends Controller
         ]);
     }
 
-    public function summary()
+    public function summary(Request $request)
     {
-        $shift = Shift::where('status', 'open')->where('staff_id', session('staff_id'))->first();
+        if ($request->has('shift_id') && $request->shift_id) {
+            $shift = Shift::where('status', 'open')->where('id', $request->shift_id)->first();
+        } else {
+            $shift = Shift::where('status', 'open')->where('staff_id', session('staff_id'))->first();
+        }
+        
         if (!$shift) {
             return response()->json(['success' => false, 'message' => 'No active shift found.'], 404);
         }

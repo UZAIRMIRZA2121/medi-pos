@@ -23,6 +23,7 @@
                     <th>Opened At</th>
                     <th>Closed At</th>
                     <th>Opening Cash</th>
+                    <th>Expected Cash</th>
                     <th>Closing Cash</th>
                     <th>Status</th>
                     <th>Actions</th>
@@ -36,6 +37,7 @@
                     <td>{{ $shift->opened_at->format('Y-m-d h:i A') }}</td>
                     <td>{{ $shift->closed_at ? $shift->closed_at->format('Y-m-d h:i A') : '-' }}</td>
                     <td>PKR {{ number_format($shift->opening_balance, 2) }}</td>
+                    <td>PKR {{ number_format($shift->expected_cash, 2) }}</td>
                     <td>{{ $shift->closing_balance ? 'PKR ' . number_format($shift->closing_balance, 2) : '-' }}</td>
                     <td>
                         <span class="badge" style="padding: 4px 8px; border-radius: 4px; background: {{ $shift->status === 'open' ? '#10b981' : '#64748b' }}; color: #fff; font-size: 11px; display:inline-block; font-weight: 600;">
@@ -43,6 +45,9 @@
                         </span>
                     </td>
                     <td>
+                        @if($shift->status === 'open')
+                        <button type="button" class="btn btn-sm btn-danger" style="text-decoration: none; display: inline-block; background-color: #ef4444; color: white; border: none; margin-right: 5px;" onclick="openCloseShiftModal({{ $shift->id }})">Close Shift</button>
+                        @endif
                         <a href="{{ route('shifts.show', $shift->id) }}" class="btn btn-sm btn-secondary" style="text-decoration: none; display: inline-block;">View Cash Flow</a>
                     </td>
                 </tr>
@@ -62,4 +67,70 @@
       </div>
     </div>
 </main>
+
+<script>
+    let closingShiftId = null;
+
+    function openCloseShiftModal(shiftId) {
+        closingShiftId = shiftId;
+        fetch(`{{ route('shifts.summary') }}?shift_id=${shiftId}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    const s = data.summary;
+                    document.getElementById('closeExpectedCash').textContent = 'PKR ' + s.expected_cash.toFixed(2);
+                    document.getElementById('closeActualCash').value = s.expected_cash.toFixed(2);
+                    document.getElementById('closeNotes').value = '';
+                    document.getElementById('closeShiftModal').classList.remove('hidden');
+                } else {
+                    alert(data.message || 'Failed to fetch shift summary.');
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                alert('Failed to connect to server.');
+            });
+    }
+
+    function closeCloseShiftModal() {
+        document.getElementById('closeShiftModal').classList.add('hidden');
+        closingShiftId = null;
+    }
+
+    function submitCloseShift(e) {
+        e.preventDefault();
+        
+        const actual = document.getElementById('closeActualCash').value;
+        const notes = document.getElementById('closeNotes').value;
+        
+        if (!closingShiftId) return;
+
+        fetch("{{ route('shifts.close') }}", {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+            },
+            body: JSON.stringify({
+                closing_balance: actual,
+                notes: notes,
+                shift_id: closingShiftId
+            })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                alert(data.message);
+                window.location.reload();
+            } else {
+                alert(data.message || 'Failed to close shift.');
+            }
+        })
+        .catch(err => {
+            console.error(err);
+            alert('An error occurred while closing the shift.');
+        });
+    }
+</script>
+
 @endsection
