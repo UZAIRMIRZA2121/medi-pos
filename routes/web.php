@@ -12,7 +12,7 @@ use App\Http\Controllers\AlertController;
 use App\Http\Controllers\ProfileController;
 
 use App\Http\Controllers\StaffAuthController;
-
+    
 Route::get('/fix-cache', function() {
     \Illuminate\Support\Facades\Artisan::call('route:clear');
     \Illuminate\Support\Facades\Artisan::call('config:clear');

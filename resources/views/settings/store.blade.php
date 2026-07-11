@@ -496,19 +496,7 @@
 </main>
 
 <script>
-function switchTab(tab) {
-    const tabs = ['store', 'invoice', 'package'];
-    
-    tabs.forEach(t => {
-        document.getElementById('tab-' + t).style.display = 'none';
-        document.getElementById('btn-' + t).style.borderBottomColor = 'transparent';
-        document.getElementById('btn-' + t).style.color = '#64748b';
-    });
-    
-    document.getElementById('tab-' + tab).style.display = 'block';
-    document.getElementById('btn-' + tab).style.borderBottomColor = '#0066cc';
-    document.getElementById('btn-' + tab).style.color = '#0066cc';
-}
+
 
 document.addEventListener('DOMContentLoaded', function() {
     const settingsPaymentMethodSelect = document.getElementById('settingsPaymentMethodSelect');

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5575fc"/>
+      <stop offset="100%" stop-color="#8951fc"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="8" stdDeviation="6" flood-opacity="0.1"/>
+    </filter>
+  </defs>
+
+  <!-- Background rounded rectangle -->
+  <rect width="256" height="256" rx="64" fill="url(#bgGrad)"/>
+  
+  <!-- Outer border -->
+  <rect width="256" height="256" rx="64" fill="none" stroke="#0b4ecf" stroke-width="6"/>
+
+  <!-- White heart -->
+  <path d="M128,198 C128,198 42,135 42,86 C42,54 68,30 98,46 C112,54 128,80 128,80 C128,80 144,54 158,46 C188,30 214,54 214,86 C214,135 128,198 128,198 Z" fill="#ffffff" filter="url(#shadow)"/>
+
+  <!-- Heartbeat pulse line -->
+  <path d="M52,110 L94,110 L110,75 L136,155 L156,110 L204,110" fill="none" stroke="#5fa0fc" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

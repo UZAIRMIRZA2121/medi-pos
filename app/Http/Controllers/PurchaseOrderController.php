@@ -21,8 +21,9 @@ class PurchaseOrderController extends Controller
         }
             
         $orders = $query->orderBy('created_at', 'desc')->paginate(20)->withQueryString();
+        $suppliers = \App\Models\Supplier::where('user_id', auth()->id())->orderBy('name')->get();
             
-        return view('purchase_orders.index', compact('orders'));
+        return view('purchase_orders.index', compact('orders', 'suppliers'));
     }
 
     public function show($id) {
