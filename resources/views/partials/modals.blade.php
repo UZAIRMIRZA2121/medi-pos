@@ -548,6 +548,10 @@
             <td style="color: #10b981; font-weight: 500;">(+) Customer Cash Payments:</td>
             <td style="text-align: right; font-weight: 700; color: #10b981;" id="summaryCustomerPayments">PKR 0.00</td>
         </tr>
+        <tr style="height: 35px;">
+            <td style="color: #ef4444; font-weight: 500;">(-) Refunds Paid (Cash):</td>
+            <td style="text-align: right; font-weight: 700; color: #ef4444;" id="summaryRefundsPaid">PKR 0.00</td>
+        </tr>
         <tr style="height: 35px; border-bottom: 1px solid var(--border-color);">
             <td style="color: #ef4444; font-weight: 500;">(-) Expenses Paid (Cash):</td>
             <td style="text-align: right; font-weight: 700; color: #ef4444;" id="summaryCashExpenses">PKR 0.00</td>
@@ -557,7 +561,7 @@
             <td style="text-align: right; color: var(--text-color);" id="summaryExpectedCash">PKR 0.00</td>
         </tr>
         <tr style="height: 35px; border-top: 1px solid var(--border-color);">
-            <td colspan="2" style="padding-top: 15px; font-weight: 700; font-size: 0.85rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px;">Other Payments (Digital)</td>
+            <td colspan="2" style="padding-top: 15px; font-weight: 700; font-size: 0.85rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px;">Digital & Credit Transactions</td>
         </tr>
         <tr style="height: 32px;">
             <td style="color: var(--text-muted);">Card Sales:</td>
@@ -566,6 +570,33 @@
         <tr style="height: 32px;">
             <td style="color: var(--text-muted);">Online Sales:</td>
             <td style="text-align: right; font-weight: 600;" id="summaryOnlineSales">PKR 0.00</td>
+        </tr>
+        <tr style="height: 32px;">
+            <td style="color: var(--text-muted);">Customer Ledger Payments (Card):</td>
+            <td style="text-align: right; font-weight: 600; color: #10b981;" id="summaryCustomerCardPayments">PKR 0.00</td>
+        </tr>
+        <tr style="height: 32px;">
+            <td style="color: var(--text-muted);">Customer Ledger Payments (Online):</td>
+            <td style="text-align: right; font-weight: 600; color: #10b981;" id="summaryCustomerOnlinePayments">PKR 0.00</td>
+        </tr>
+        <tr style="height: 32px;">
+            <td style="color: var(--text-muted);">Sales Charged to Ledger (Credit):</td>
+            <td style="text-align: right; font-weight: 600; color: #ef4444;" id="summaryLedgerSales">PKR 0.00</td>
+        </tr>
+        <tr style="height: 35px; border-top: 1px solid var(--border-color);">
+            <td colspan="2" style="padding-top: 15px; font-weight: 700; font-size: 0.85rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px;">Customer Ledger Summary</td>
+        </tr>
+        <tr style="height: 32px;">
+            <td style="color: var(--text-muted);">Total Ledger Payments Received:</td>
+            <td style="text-align: right; font-weight: 600; color: #10b981;" id="summaryLedgerPayments">PKR 0.00</td>
+        </tr>
+        <tr style="height: 32px;">
+            <td style="color: var(--text-muted);">Total Credit Sales/Charges:</td>
+            <td style="text-align: right; font-weight: 600; color: #ef4444;" id="summaryLedgerCharges">PKR 0.00</td>
+        </tr>
+        <tr style="height: 32px;">
+            <td style="color: var(--text-muted);">Net Ledger Balance Change:</td>
+            <td style="text-align: right; font-weight: 700;" id="summaryLedgerNet">PKR 0.00</td>
         </tr>
       </table>
     </div>
@@ -700,9 +731,12 @@
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
         <div>
           <h4 id="supplierLedgerName" style="font-size:1.1rem; font-weight:600; margin-bottom:0.25rem;"></h4>
-          <div style="color:var(--text-light)">Current Balance: <span id="supplierLedgerBalance" style="font-weight:600; color:var(--text)"></span></div>
+          <div style="color:var(--text-light)"><span id="supplierLedgerBalanceLabel">Current Balance:</span> <span id="supplierLedgerBalance" style="font-weight:600; color:var(--text)"></span></div>
         </div>
-        <button class="btn btn-primary" id="supplierPayBtn" onclick="openSupplierPaymentModal()">Pay Payment</button>
+        <div>
+            <button class="btn btn-outline" style="margin-right: 5px;" onclick="openSupplierReceiveModal()">Receive Payment</button>
+            <button class="btn btn-primary" id="supplierPayBtn" onclick="openSupplierPaymentModal()">Pay Payment</button>
+        </div>
       </div>
       <div class="table-responsive" style="max-height: 400px; overflow-y:auto;">
         <table class="table w-full">

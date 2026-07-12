@@ -91,6 +91,10 @@
                       <td style="color: #10b981; font-weight: 500;">(+) Customer Cash Payments:</td>
                       <td style="text-align: right; font-weight: 600; color: #10b981;">PKR {{ number_format($summary['customer_cash_payments'], 2) }}</td>
                   </tr>
+                  <tr style="height: 32px;">
+                      <td style="color: #ef4444; font-weight: 500;">(-) Refunds Paid (Cash):</td>
+                      <td style="text-align: right; font-weight: 600; color: #ef4444;">PKR {{ number_format($summary['refunds_paid'] ?? 0, 2) }}</td>
+                  </tr>
                   <tr style="height: 32px; border-bottom: 1px solid var(--border-color);">
                       <td style="color: #ef4444; font-weight: 500;">(-) Expenses Paid (Cash):</td>
                       <td style="text-align: right; font-weight: 600; color: #ef4444;">PKR {{ number_format($summary['expenses_paid'], 2) }}</td>
@@ -165,6 +169,7 @@
                   <button class="btn btn-ghost active-tab-btn" onclick="switchTab('sales-tab')" id="btn-sales-tab" style="padding: 10px 15px; border-bottom: 3px solid #3B82F6; border-radius: 0; font-weight: 600; color: #3B82F6; background: transparent; border-top: none; border-left: none; border-right: none; cursor: pointer;">Sales ({{ $sales->count() }})</button>
                   <button class="btn btn-ghost" onclick="switchTab('expenses-tab')" id="btn-expenses-tab" style="padding: 10px 15px; border-bottom: 3px solid transparent; border-radius: 0; font-weight: 600; color: var(--text-muted); background: transparent; border-top: none; border-left: none; border-right: none; cursor: pointer;">Expenses ({{ $expenses->count() }})</button>
                   <button class="btn btn-ghost" onclick="switchTab('payments-tab')" id="btn-payments-tab" style="padding: 10px 15px; border-bottom: 3px solid transparent; border-radius: 0; font-weight: 600; color: var(--text-muted); background: transparent; border-top: none; border-left: none; border-right: none; cursor: pointer;">Customer Ledger Payments ({{ $payments->count() }})</button>
+                  <button class="btn btn-ghost" onclick="switchTab('refunds-tab')" id="btn-refunds-tab" style="padding: 10px 15px; border-bottom: 3px solid transparent; border-radius: 0; font-weight: 600; color: var(--text-muted); background: transparent; border-top: none; border-left: none; border-right: none; cursor: pointer;">Refunds ({{ $refunds->count() }})</button>
               </div>
           </div>
 
@@ -272,6 +277,37 @@
                           @if($payments->isEmpty())
                           <tr>
                               <td colspan="6" style="text-align: center; padding: 20px; color: var(--text-muted);">No ledger payments recorded during this shift.</td>
+                          </tr>
+                          @endif
+                      </tbody>
+                  </table>
+              </div>
+          </div>
+
+          <!-- Refunds Tab Content -->
+          <div id="refunds-tab" class="tab-content" style="display: none;">
+              <div class="table-wrap">
+                  <table class="table">
+                      <thead>
+                          <tr>
+                              <th>Invoice No.</th>
+                              <th>Customer</th>
+                              <th>Amount Returned</th>
+                              <th>Date</th>
+                          </tr>
+                      </thead>
+                      <tbody>
+                          @foreach($refunds as $refund)
+                          <tr>
+                              <td><strong>{{ $refund->sale ? $refund->sale->invoice_number : '-' }}</strong></td>
+                              <td>{{ ($refund->sale && $refund->sale->customer) ? $refund->sale->customer->name : 'Walk-in Customer' }}</td>
+                              <td><strong style="color: #ef4444;">PKR {{ number_format($refund->amount, 2) }}</strong></td>
+                              <td>{{ $refund->created_at->format('h:i A') }}</td>
+                          </tr>
+                          @endforeach
+                          @if($refunds->isEmpty())
+                          <tr>
+                              <td colspan="4" style="text-align: center; padding: 20px; color: var(--text-muted);">No refunds recorded during this shift.</td>
                           </tr>
                           @endif
                       </tbody>

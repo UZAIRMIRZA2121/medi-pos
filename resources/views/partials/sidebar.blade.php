@@ -93,8 +93,8 @@
     <div class="nav-group">
       <span class="nav-group-label">Sales</span>
       @if(hasPrivilege('pos', $staffPrivileges))
-      <a class="nav-item {{ request()->routeIs('pos.index') ? 'active' : '' }}" href="{{ route('pos.index') }}">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+      <a class="nav-item {{ request()->routeIs('pos.index') ? 'active' : '' }}" href="{{ route('pos.index') }}" onclick="sessionStorage.removeItem('editInvoiceId'); try { let s = JSON.parse(localStorage.getItem('medipos_store')) || {}; s.cart = []; localStorage.setItem('medipos_store', JSON.stringify(s)); } catch(e){}">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
         POS / Billing
       </a>
       <a class="nav-item {{ request()->routeIs('shifts.*') ? 'active' : '' }}" href="{{ route('shifts.index') }}">
@@ -152,6 +152,10 @@
         Purchase Orders
       </a>
       @endif
+      <a class="nav-item {{ request()->routeIs('returns.*') ? 'active' : '' }}" href="{{ route('returns.index') }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10h10a8 8 0 0 1 8 8v2M3 10l6 6m-6-6l6-6"/></svg>
+        Expired Returns
+      </a>
     </div>
     @endif
     @if(hasPrivilege('suppliers', $staffPrivileges) || hasPrivilege('customers', $staffPrivileges) || hasPrivilege('staff', $staffPrivileges))

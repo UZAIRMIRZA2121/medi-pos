@@ -36,13 +36,42 @@ class PosController extends Controller
             'items.*.quantity' => 'required|integer|min:1',
             'items.*.dosage' => 'nullable|string',
             'adjust_ledger' => 'nullable|boolean',
+            'invoice_id' => 'nullable|string',
         ]);
 
         try {
             DB::beginTransaction();
             
+            $isEditing = !empty($data['invoice_id']);
+            $sale = null;
+            $oldLedgerCharge = 0;
+            $oldCustomerId = null;
+            $invoice_number = null;
+            
+            if ($isEditing) {
+                $sale = Sale::where('invoice_number', $data['invoice_id'])->first();
+                if (!$sale) {
+                    throw new \Exception("Invoice not found for editing");
+                }
+                
+                $invoice_number = $sale->invoice_number;
+                $oldLedgerCharge = $sale->grand_total - $sale->paid_amount - $sale->due_amount + $sale->return_amount;
+                $oldCustomerId = $sale->customer_id;
+                
+                // Revert stock for old items
+                foreach ($sale->items as $oldItem) {
+                    $med = Medicine::find($oldItem->medicine_id);
+                    if ($med) {
+                        $med->stock_quantity += $oldItem->quantity;
+                        $med->save();
+                    }
+                }
+                $sale->items()->delete();
+            }
+            
             $subtotal = 0;
             $total_items = 0;
+            $total_purchase = 0;
             $items_details = [];
             
             foreach ($data['items'] as $item) {
@@ -58,11 +87,13 @@ class PosController extends Controller
                 $item_subtotal = $item['quantity'] * $medicine->sale_price;
                 $subtotal += $item_subtotal;
                 $total_items += $item['quantity'];
+                $total_purchase += $item['quantity'] * $medicine->purchase_price;
                 
                 $items_details[] = [
                     'medicine_id' => $medicine->id,
                     'name' => $medicine->name, // For the frontend format
                     'price' => $medicine->sale_price,
+                    'purchase_price' => $medicine->purchase_price,
                     'qty' => $item['quantity'],
                     'sub' => $item_subtotal,
                     'dosage' => $item['dosage'] ?? null
@@ -75,6 +106,8 @@ class PosController extends Controller
             $discAmt = $subtotal * ($discount_percent / 100);
             $taxAmt = ($subtotal - $discAmt) * ($tax_percent / 100);
             $grand = $subtotal - $discAmt + $taxAmt;
+            
+            $profit = $grand - $total_purchase;
             
             $paid = $data['paid_amount'] ?? 0;
             if (empty($data['customer_id']) && $paid <= 0) {
@@ -91,15 +124,16 @@ class PosController extends Controller
             }
             
             // Generate Invoice ID e.g., INV1004
-            $storeSaleCount = Sale::count();
-            $nextId = 1001 + $storeSaleCount;
-            $invoice_number = 'INV' . str_pad($nextId, 4, '0', STR_PAD_LEFT);
+            if (!$isEditing) {
+                $storeSaleCount = Sale::count();
+                $nextId = 1001 + $storeSaleCount;
+                $invoice_number = 'INV' . str_pad($nextId, 4, '0', STR_PAD_LEFT);
+            }
             
-            $sale = Sale::create([
+            $saleData = [
                 'customer_id' => $data['customer_id'] ?? null,
                 'staff_id' => session('staff_id'),
                 'shift_id' => $activeShift->id,
-                'invoice_number' => $invoice_number,
                 'total_items' => $total_items,
                 'subtotal' => $subtotal,
                 'discount_percent' => $discount_percent,
@@ -109,8 +143,16 @@ class PosController extends Controller
                 'due_amount' => $due,
                 'return_amount' => $ret,
                 'payment_method' => $data['payment_method'] ?? 'cash',
-                'notes' => $data['notes'] ?? ''
-            ]);
+                'notes' => $data['notes'] ?? '',
+                'profit' => $profit
+            ];
+            
+            if ($isEditing) {
+                $sale->update($saleData);
+            } else {
+                $saleData['invoice_number'] = $invoice_number;
+                $sale = Sale::create($saleData);
+            }
             
             foreach ($items_details as $detail) {
                 SaleItem::create([
@@ -118,6 +160,8 @@ class PosController extends Controller
                     'medicine_id' => $detail['medicine_id'],
                     'quantity' => $detail['qty'],
                     'unit_price' => $detail['price'],
+                    'purchase_price' => $detail['purchase_price'],
+                    'sale_price' => $detail['price'],
                     'subtotal' => $detail['sub'],
                     'dosage' => $detail['dosage']
                 ]);
@@ -125,51 +169,109 @@ class PosController extends Controller
             
             if (!empty($data['customer_id'])) {
                 $customer = Customer::find($data['customer_id']);
-                if ($customer && $grand > 0) {
-                    $prevBalance = $customer->balance;
-                    $newBalance = $prevBalance + $grand;
+                
+                if ($isEditing && $oldCustomerId == $data['customer_id']) {
+                    // Same customer, differential charge
+                    $newLedgerCharge = $grand - $paid - $due + $ret;
+                    $diff = $newLedgerCharge - $oldLedgerCharge;
+                    if ($customer && abs($diff) > 0.001) {
+                        $custBalance = $customer->balance;
+                        \App\Models\CustomerLedger::create([
+                            'customer_id' => $customer->id,
+                            'shift_id' => $activeShift ? $activeShift->id : null,
+                            'date' => date('Y-m-d'),
+                            'type' => 'adjustment',
+                            'reference_id' => $invoice_number,
+                            'debit' => $diff > 0 ? $diff : 0,
+                            'credit' => $diff < 0 ? abs($diff) : 0,
+                            'balance' => $custBalance + $diff,
+                            'notes' => 'Invoice adjusted ' . $invoice_number
+                        ]);
+                    }
+                } else {
+                    // New invoice OR new customer on edited invoice
+                    if ($isEditing && $oldCustomerId && abs($oldLedgerCharge) > 0.001) {
+                        $oldCust = Customer::find($oldCustomerId);
+                        if ($oldCust) {
+                            \App\Models\CustomerLedger::create([
+                                'customer_id' => $oldCustomerId,
+                                'shift_id' => $activeShift ? $activeShift->id : null,
+                                'date' => date('Y-m-d'),
+                                'type' => 'adjustment',
+                                'reference_id' => $invoice_number,
+                                'debit' => 0,
+                                'credit' => $oldLedgerCharge,
+                                'balance' => $oldCust->balance - $oldLedgerCharge,
+                                'notes' => 'Invoice re-assigned ' . $invoice_number
+                            ]);
+                        }
+                    }
                     
+                    if ($customer && $grand > 0) {
+                        $prevBalance = $customer->balance;
+                        $newBalance = $prevBalance + $grand;
+                        
+                        \App\Models\CustomerLedger::create([
+                            'customer_id' => $customer->id,
+                            'shift_id' => $activeShift ? $activeShift->id : null,
+                            'date' => date('Y-m-d'),
+                            'type' => 'sale',
+                            'reference_id' => $invoice_number,
+                            'debit' => $grand,
+                            'credit' => 0,
+                            'balance' => $newBalance,
+                            'notes' => 'Sale Invoice ' . $invoice_number
+                        ]);
+                        
+                        $basePaid = $grand - $origDue;
+                        $origRet = max(0, $paid - $grand);
+                        
+                        if ($basePaid > 0) {
+                            $newBalance = $newBalance - $basePaid;
+                            \App\Models\CustomerLedger::create([
+                                'customer_id' => $customer->id,
+                                'shift_id' => $activeShift ? $activeShift->id : null,
+                                'date' => date('Y-m-d'),
+                                'type' => 'payment',
+                                'reference_id' => $invoice_number,
+                                'debit' => 0,
+                                'credit' => $basePaid,
+                                'balance' => $newBalance,
+                                'notes' => 'Payment for Invoice ' . $invoice_number
+                            ]);
+                        }
+                        
+                        if ($adjust_ledger && $origRet > 0) {
+                            $newBalance = $newBalance - $origRet;
+                            \App\Models\CustomerLedger::create([
+                                'customer_id' => $customer->id,
+                                'shift_id' => $activeShift ? $activeShift->id : null,
+                                'date' => date('Y-m-d'),
+                                'type' => 'advance',
+                                'reference_id' => $invoice_number,
+                                'debit' => 0,
+                                'credit' => $origRet,
+                                'balance' => $newBalance,
+                                'notes' => 'Adjusted Return (Advance) for Invoice ' . $invoice_number
+                            ]);
+                        }
+                    }
+                }
+            } else if ($isEditing && $oldCustomerId && abs($oldLedgerCharge) > 0.001) {
+                // Changed to walk-in customer! Reverse old customer.
+                $oldCust = Customer::find($oldCustomerId);
+                if ($oldCust) {
                     \App\Models\CustomerLedger::create([
-                        'customer_id' => $customer->id,
+                        'customer_id' => $oldCustomerId,
+                        'shift_id' => $activeShift ? $activeShift->id : null,
                         'date' => date('Y-m-d'),
-                        'type' => 'sale',
+                        'type' => 'adjustment',
                         'reference_id' => $invoice_number,
-                        'debit' => $grand,
-                        'credit' => 0,
-                        'balance' => $newBalance,
-                        'notes' => 'Sale Invoice ' . $invoice_number
+                        'debit' => 0,
+                        'credit' => $oldLedgerCharge,
+                        'balance' => $oldCust->balance - $oldLedgerCharge,
+                        'notes' => 'Invoice converted to walk-in ' . $invoice_number
                     ]);
-                    
-                    $basePaid = $grand - $origDue;
-                    $origRet = max(0, $paid - $grand);
-                    
-                    if ($basePaid > 0) {
-                        $newBalance = $newBalance - $basePaid;
-                        \App\Models\CustomerLedger::create([
-                            'customer_id' => $customer->id,
-                            'date' => date('Y-m-d'),
-                            'type' => 'payment',
-                            'reference_id' => $invoice_number,
-                            'debit' => 0,
-                            'credit' => $basePaid,
-                            'balance' => $newBalance,
-                            'notes' => 'Payment for Invoice ' . $invoice_number
-                        ]);
-                    }
-                    
-                    if ($adjust_ledger && $origRet > 0) {
-                        $newBalance = $newBalance - $origRet;
-                        \App\Models\CustomerLedger::create([
-                            'customer_id' => $customer->id,
-                            'date' => date('Y-m-d'),
-                            'type' => 'advance',
-                            'reference_id' => $invoice_number,
-                            'debit' => 0,
-                            'credit' => $origRet,
-                            'balance' => $newBalance,
-                            'notes' => 'Adjusted Return (Advance) for Invoice ' . $invoice_number
-                        ]);
-                    }
                 }
             }
             DB::commit();

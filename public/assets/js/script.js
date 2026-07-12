@@ -183,7 +183,12 @@ async function syncData() {
 // ============================================================
 // STATE
 // ============================================================
-let cart = store.get('cart', []);
+let cart = [];
+if (sessionStorage.getItem('editInvoiceId') || sessionStorage.getItem('loadInvoiceData')) {
+    cart = store.get('cart') || [];
+} else {
+    store.set('cart', []);
+}
 let currentPage = 'dashboard';
 
 // ============================================================
@@ -341,21 +346,48 @@ function renderPOS() {
           if (loadData.tax) document.getElementById('posTax').value = loadData.tax;
           if (loadData.paymentMethod) document.getElementById('posPayment').value = loadData.paymentMethod;
           if (loadData.notes) document.getElementById('posNotes').value = loadData.notes;
+          if (loadData.paid !== undefined) document.getElementById('posPaid').value = loadData.paid;
       } catch (e) {}
       sessionStorage.removeItem('loadInvoiceData');
-      store.set('cart', []);
+  }
+
+  const editInvId = sessionStorage.getItem('editInvoiceId');
+  const btn = document.getElementById('checkoutBtn');
+  const title = document.getElementById('billSummaryTitle');
+  const refundBtn = document.getElementById('posRefundBtn');
+  const clearBtn = document.getElementById('posClearBtn');
+  
+  if (editInvId && btn) {
+      btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg> Update Invoice`;
+      if (title) title.innerHTML = `Bill Summary <span class="badge" style="background-color: var(--danger); color: white; margin-left: 8px; font-size: 0.8rem; padding: 4px 8px;">Editing ${editInvId}</span>`;
+      if (refundBtn) {
+          refundBtn.classList.remove('hidden');
+          refundBtn.onclick = () => openRefundModal(editInvId);
+      }
+      if (clearBtn) {
+          clearBtn.classList.remove('hidden');
+          clearBtn.innerHTML = 'Cancel Edit';
+      }
+  } else {
+      if (btn) btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 010-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 000-5C13 2 12 7 12 7z"/></svg> Generate Invoice`;
+      if (title) title.innerHTML = `Bill Summary`;
+      if (refundBtn) refundBtn.classList.add('hidden');
+      if (clearBtn) {
+          clearBtn.classList.remove('hidden');
+          clearBtn.innerHTML = 'Clear Cart';
+      }
   }
 
   renderMedGrid();
   renderCart();
 }
 
-async function loadInvoiceToPOS(invId) {
+async function loadInvoiceToPOS(invId, isEditMode = false) {
   try {
     toast('Loading invoice to POS...', 'info');
     const response = await fetch('/api/sales');
     const sales = await response.json();
-    const invoice = sales.find(s => s.id === invId);
+    const invoice = sales.find(s => s.id == invId);
     if (!invoice) {
       toast('Invoice not found', 'error');
       return;
@@ -373,14 +405,25 @@ async function loadInvoiceToPOS(invId) {
     // Save to store
     store.set('cart', cart);
     
+    const netPaid = parseFloat(invoice.paid) - parseFloat(invoice.ret || 0);
+
     // Save POS settings to apply after navigation
     sessionStorage.setItem('loadInvoiceData', JSON.stringify({
       customerId: invoice.custId,
       discount: invoice.discount,
       tax: invoice.tax,
+      paid: netPaid,
       paymentMethod: invoice.payment_method || 'Cash',
       notes: invoice.notes || ''
     }));
+    
+    if (isEditMode) {
+      sessionStorage.setItem('editInvoiceId', invId);
+      sessionStorage.setItem('editInvoicePaid', netPaid);
+    } else {
+      sessionStorage.removeItem('editInvoiceId');
+      sessionStorage.removeItem('editInvoicePaid');
+    }
     
     navigate('pos');
   } catch (e) {
@@ -1012,12 +1055,28 @@ function removeFromCart(medId) {
 
 function clearCart() {
   cart = [];
+  store.set('cart', []);
   renderCart();
   renderMedGrid();
   document.getElementById('posDiscount').value = 0;
   document.getElementById('posTax').value = 0;
   document.getElementById('posPaid').value = 0;
   document.getElementById('posNotes').value = '';
+  
+  sessionStorage.removeItem('editInvoiceId');
+  const btn = document.getElementById('checkoutBtn');
+  if (btn) {
+      btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 010-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 000-5C13 2 12 7 12 7z"/></svg> Generate Invoice`;
+  }
+  const title = document.getElementById('billSummaryTitle');
+  if (title) title.innerHTML = `Bill Summary`;
+  const refundBtn = document.getElementById('posRefundBtn');
+  const clearBtn = document.getElementById('posClearBtn');
+  if (refundBtn) refundBtn.classList.add('hidden');
+  if (clearBtn) {
+      clearBtn.classList.remove('hidden');
+      clearBtn.innerHTML = 'Clear Cart';
+  }
 }
 
 // State for the active dosage editing
@@ -1288,6 +1347,7 @@ function saveDosage() {
 }
 
 function renderCart() {
+  store.set('cart', cart);
   const totalQty = cart.reduce((s, c) => s + c.qty, 0);
   const badge = document.getElementById('cartBadge');
   if (badge) badge.textContent = totalQty + ' item' + (totalQty !== 1 ? 's' : '');
@@ -1329,9 +1389,19 @@ function renderCartSummary() {
   const taxAmt = (subtotal - discAmt) * tax / 100;
   const grand = subtotal - discAmt + taxAmt;
 
+  const editInvId = sessionStorage.getItem('editInvoiceId');
   const paidEl = document.getElementById('posPaid');
   if (paidEl && paidEl.value === '') {
     paidEl.value = 0;
+  }
+
+  const alreadyPaidRow = document.getElementById('alreadyPaidRow');
+  const sumAlreadyPaid = document.getElementById('sumAlreadyPaid');
+  if (editInvId && alreadyPaidRow && sumAlreadyPaid) {
+    alreadyPaidRow.style.display = 'flex';
+    sumAlreadyPaid.textContent = fmtCur(sessionStorage.getItem('editInvoicePaid') || 0);
+  } else if (alreadyPaidRow) {
+    alreadyPaidRow.style.display = 'none';
   }
 
   const paid = parseFloat(paidEl?.value || 0);
@@ -1340,16 +1410,19 @@ function renderCartSummary() {
   
   let dispDue = realDue;
   let dispRet = realRet;
-  const cb = document.getElementById('adjustLedgerCb');
   
   const custIdForLedger = document.getElementById('posCustomer')?.value;
   const custObj = custIdForLedger ? store.get('customers')?.find(c => c.id == custIdForLedger) : null;
   const bal = custObj ? parseFloat(custObj.balance || 0) : 0;
   
-  if (cb && cb.checked) {
-      const netAmount = grand - paid + bal;
-      dispDue = Math.max(0, netAmount);
+  let dispBal = bal;
+  
+  const adjustLedgerCb = document.getElementById('adjustLedgerCb');
+  if (adjustLedgerCb && adjustLedgerCb.checked) {
+      dispDue = 0;
       dispRet = 0;
+      // Visually calculate new balance based on the net difference
+      dispBal = bal + (grand - paid);
   }
 
   document.getElementById('sumItems').textContent = cart.reduce((s, c) => s + c.qty, 0);
@@ -1365,7 +1438,16 @@ function renderCartSummary() {
   if (adjustRow) {
     if (custIdForLedger) {
       if (balRow) {
-          document.getElementById('sumCustBalance').textContent = fmtCur(bal);
+          if (dispBal > 0) {
+              document.getElementById('custBalanceLabel').textContent = 'Customer will pay';
+              document.getElementById('sumCustBalance').textContent = fmtCur(dispBal);
+          } else if (dispBal < 0) {
+              document.getElementById('custBalanceLabel').textContent = 'Store will pay';
+              document.getElementById('sumCustBalance').textContent = fmtCur(Math.abs(dispBal));
+          } else {
+              document.getElementById('custBalanceLabel').textContent = 'Settled';
+              document.getElementById('sumCustBalance').textContent = fmtCur(0);
+          }
           balRow.style.display = 'flex';
       }
       adjustRow.style.display = 'flex';
@@ -1414,6 +1496,7 @@ async function checkout() {
   }
 
   const payload = {
+      invoice_id: sessionStorage.getItem('editInvoiceId') || null,
       customer_id: custId,
       discount_percent: discount,
       tax_percent: tax,
@@ -1437,6 +1520,7 @@ async function checkout() {
 
       const invoice = await api('/pos/checkout', 'POST', payload);
       
+      sessionStorage.removeItem('editInvoiceId');
       clearCart();
       await syncData();
       
@@ -1681,7 +1765,8 @@ function buildInvoiceHTML(inv) {
  const sFooter = (window.printSettings?.footer || "Thank You!\nGet Well Soon.").replace(/\n/g, '<br>');
   const sLogo = window.printSettings?.logo ? `<img src="${window.printSettings.logo}" style="max-height:40px; margin-bottom: 5px;">` : `<div class="r-logo">${sName.charAt(0)}</div>`;
 
-  const isRefund = String(inv.id).startsWith('REF-') || inv.payment === 'refund';
+  const isRefund = String(inv.id).startsWith('REF-') || inv.payment === 'refund' || inv.status === 'refunded';
+  const refundBanner = inv.status === 'refunded' ? `<div style="text-align:center; color:red; border:2px solid red; font-size:14px; font-weight:bold; padding:6px; margin: 8px 0; border-radius:4px; text-transform:uppercase; letter-spacing:1px;">Refunded Invoice</div>` : '';
 
   return `<div class="receipt" id="invoicePrintArea">
 
@@ -1696,6 +1781,7 @@ function buildInvoiceHTML(inv) {
       </div>
       <div style="font-weight:bold; font-size:14px; margin-top:5px;">${sHeading}</div>
     </div>
+    ${refundBanner}
 
     <hr class="r-divider-solid"/>
 
@@ -2061,16 +2147,38 @@ function renderInvoices() {
     
     let matchText = !q || i.id.toLowerCase().includes(q) || i.custName.toLowerCase().includes(q);
     
+    const isFullyPaid = parseFloat(i.due) <= 0 && parseFloat(i.paid) >= parseFloat(i.grand);
+    const isLedgerSettled = parseFloat(i.due) <= 0 && parseFloat(i.paid) < parseFloat(i.grand);
+    const isPartial = parseFloat(i.due) > 0 && parseFloat(i.paid) > 0;
+    const isUnpaid = parseFloat(i.due) > 0 && parseFloat(i.paid) === 0;
+
     let matchFilter = true;
-    if (currentInvoiceFilter === 'paid') matchFilter = parseFloat(i.due) <= 0;
-    else if (currentInvoiceFilter === 'unpaid') matchFilter = parseFloat(i.paid) === 0 && parseFloat(i.due) > 0;
-    else if (currentInvoiceFilter === 'partial') matchFilter = parseFloat(i.paid) > 0 && parseFloat(i.due) > 0;
+    if (currentInvoiceFilter === 'paid') matchFilter = isFullyPaid;
+    else if (currentInvoiceFilter === 'unpaid') matchFilter = isUnpaid;
+    else if (currentInvoiceFilter === 'partial') matchFilter = isPartial;
+    else if (currentInvoiceFilter === 'ledger') matchFilter = isLedgerSettled;
 
     return matchDate && matchText && matchFilter;
   }).sort((a, b) => new Date(b.date) - new Date(a.date));
 
   document.getElementById('invoicesTbody').innerHTML = list.length ?
-    list.map(i => `<tr>
+    list.map(i => {
+      let statusBadge = '';
+      if (i.status === 'refunded' || i.items.length === 0 || parseFloat(i.grand) === 0) {
+          statusBadge = '<span class="badge badge-gray" style="background:#475569;color:white;">Refunded</span>';
+      } else if (parseFloat(i.due) <= 0 && parseFloat(i.paid) >= parseFloat(i.grand)) {
+          statusBadge = '<span class="badge badge-success">Paid</span>';
+      } else if (parseFloat(i.due) <= 0 && parseFloat(i.paid) < parseFloat(i.grand)) {
+          statusBadge = '<span class="badge badge-info">Ledger</span>';
+      } else if (parseFloat(i.paid) > 0) {
+          statusBadge = '<span class="badge badge-warning">Partial</span>';
+      } else {
+          statusBadge = '<span class="badge badge-danger">Unpaid</span>';
+      }
+      
+      const isRefunded = (i.status === 'refunded' || i.items.length === 0 || parseFloat(i.grand) === 0);
+      
+      return `<tr>
       <td><span class="badge badge-primary" style="font-family:var(--mono)">${i.id}</span></td>
       <td>${i.custName}</td>
       <td>${i.items.length}</td>
@@ -2078,29 +2186,30 @@ function renderInvoices() {
       <td style="color:var(--success)">${fmtCur(i.paid)}</td>
       <td style="color:${i.due > 0 ? 'var(--danger)' : 'var(--text-muted)'}">${fmtCur(i.due)}</td>
       <td style="color:${i.ret > 0 ? 'var(--info)' : 'var(--text-muted)'}">${fmtCur(i.ret)}</td>
-      <td><span class="badge badge-gray" style="text-transform:capitalize">${i.payment}</span></td>
+      <td>${statusBadge}</td>
       <td>${fmtDateTime(i.date)}</td>
       <td>
         <button class="action-btn view" onclick="viewInvoice('${i.id}')" title="View">${VIEW_SVG}</button>
-        <button class="action-btn" style="color:var(--warning)" onclick="openRefundModal('${i.id}')" title="Refund">${REFUND_SVG}</button>
-        <button class="action-btn edit" style="color:var(--primary)" onclick="openEditInvoiceModal('${i.id}')" title="Edit">${EDIT_SVG}</button>
-        <button class="action-btn" style="color:#0ea5e9" onclick="loadInvoiceToPOS('${i.id}')" title="Open in POS">
+        ${!isRefunded ? `<button class="action-btn" style="color:var(--warning)" onclick="openRefundModal('${i.id}')" title="Refund">${REFUND_SVG}</button>` : ''}
+        ${!isRefunded ? `<button class="action-btn edit" style="color:var(--primary)" onclick="loadInvoiceToPOS('${i.id}', true)" title="Edit">${EDIT_SVG}</button>` : ''}
+        ${!isRefunded ? `<button class="action-btn" style="color:#0ea5e9" onclick="loadInvoiceToPOS('${i.id}')" title="Open in POS">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
-        </button>
+        </button>` : ''}
         <button class="action-btn del" onclick="deleteInvoice('${i.id}')" title="Delete">${DEL_SVG}</button>
       </td>
-    </tr>`).join('') :
+    </tr>`;
+    }).join('') :
     '<tr><td colspan="10" class="empty-cell">No invoices found</td></tr>';
 }
 
 function viewInvoice(invId) {
-  const inv = store.get('invoices').find(i => i.id === invId);
+  const inv = store.get('invoices').find(i => i.id == invId);
   if (inv) showInvoiceModal(inv);
 }
 
 function deleteInvoice(invId) {
   confirmDelete('Delete invoice ' + invId + '? This cannot be undone.', () => {
-    let invoices = store.get('invoices').filter(i => i.id !== invId);
+    let invoices = store.get('invoices').filter(i => i.id != invId);
     store.set('invoices', invoices);
     toast('Invoice deleted', 'danger');
     renderInvoices();
@@ -2108,7 +2217,7 @@ function deleteInvoice(invId) {
 }
 
 function openRefundModal(invId) {
-  const inv = store.get('invoices').find(i => i.id === invId);
+  const inv = store.get('invoices').find(i => i.id == invId);
   if (!inv) return;
   
   document.getElementById('refundInvoiceNumber').textContent = inv.id;
@@ -2292,7 +2401,14 @@ document.addEventListener('DOMContentLoaded', () => {
 function setSalesDateRange(type) {
   const d = new Date();
   let start, end;
-  if (type === 'thisMonth') {
+  if (type === 'today') {
+    start = new Date();
+    end = new Date();
+  } else if (type === 'thisWeek') {
+    const day = d.getDay() || 7; 
+    start = new Date(d.getFullYear(), d.getMonth(), d.getDate() - day + 1);
+    end = new Date(d.getFullYear(), d.getMonth(), start.getDate() + 6);
+  } else if (type === 'thisMonth') {
     start = new Date(d.getFullYear(), d.getMonth(), 1);
     end = new Date(d.getFullYear(), d.getMonth() + 1, 0);
   } else if (type === 'lastMonth') {
@@ -2337,26 +2453,59 @@ function renderSales() {
 
   list.sort((a, b) => new Date(b.date) - new Date(a.date));
 
+  let totalSale = 0;
+  let totalProfit = 0;
+  let totalRefund = 0;
+  list.forEach(i => {
+    totalSale += parseFloat(i.grand || 0);
+    totalProfit += parseFloat(i.profit || 0);
+    
+    if (i.status === 'refunded') {
+      totalRefund += parseFloat(i.grand || 0);
+    }
+  });
+  
+  let actualSale = totalSale - totalRefund;
+
+  const elTotal = document.getElementById('salesSummaryTotal');
+  const elProfit = document.getElementById('salesSummaryProfit');
+  const elRefund = document.getElementById('salesSummaryRefund');
+  const elActual = document.getElementById('salesSummaryActual');
+  
+  if (elTotal) elTotal.innerText = fmtCur(totalSale);
+  if (elProfit) elProfit.innerText = fmtCur(totalProfit);
+  if (elRefund) elRefund.innerText = fmtCur(totalRefund);
+  if (elActual) elActual.innerText = fmtCur(actualSale);
+
   document.getElementById('salesTbody').innerHTML = list.length ?
-    list.map(i => `<tr>
-      <td><span class="badge badge-primary" style="font-family:var(--mono)">${i.id}</span></td>
-      <td>${i.custName}</td>
-      <td>${i.items.reduce((s, x) => s + x.qty, 0)}</td>
-      <td>${fmtCur(i.subtotal)}</td>
-      <td>${i.discount}%</td>
-      <td>${i.tax}%</td>
-      <td style="font-weight:700;color:var(--primary)">${fmtCur(i.grand)}</td>
-      <td>${fmtCur(i.paid)}</td>
-      <td><span class="badge badge-gray" style="text-transform:capitalize">${i.payment}</span></td>
-      <td>${fmtDateTime(i.date)}</td>
-      <td>
-        <button class="action-btn view" onclick="viewInvoice('${i.id}')" title="View">${VIEW_SVG}</button>
-        <button class="action-btn" style="color:#0ea5e9" onclick="loadInvoiceToPOS('${i.id}')" title="Open in POS">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
-        </button>
-      </td>
-    </tr>`).join('') :
-    '<tr><td colspan="11" class="empty-cell">No sales found</td></tr>';
+    list.map(i => {
+      const isRefunded = i.status === 'refunded';
+      const gtColor = isRefunded ? 'color:#EF4444' : 'color:var(--primary)';
+      const statusBadge = isRefunded 
+        ? '<span class="badge" style="background:#FEE2E2;color:#EF4444;">Refunded</span>'
+        : '<span class="badge" style="background:#D1FAE5;color:#10B981;">Completed</span>';
+
+      return `<tr>
+        <td><span class="badge badge-primary" style="font-family:var(--mono)">${i.id}</span></td>
+        <td>${i.custName}</td>
+        <td>${i.items.reduce((s, x) => s + x.qty, 0)}</td>
+        <td>${fmtCur(i.subtotal)}</td>
+        <td>${i.discount}%</td>
+        <td>${i.tax}%</td>
+        <td style="font-weight:700;${gtColor}">${fmtCur(i.grand)}</td>
+        <td>${fmtCur(i.paid)}</td>
+        <td><span class="badge badge-gray" style="text-transform:capitalize">${i.payment}</span></td>
+        <td>${statusBadge}</td>
+        <td>${fmtDateTime(i.date)}</td>
+        <td>
+          <button class="action-btn view" onclick="viewInvoice('${i.id}')" title="View">${VIEW_SVG}</button>
+          ${!isRefunded ? `<button class="action-btn" style="color:#0ea5e9" onclick="loadInvoiceToPOS('${i.id}')" title="Open in POS">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+          </button>` : ''}
+        </td>
+      </tr>`;
+    }).join('') :
+    '<tr><td colspan="12" class="empty-cell">No sales found</td></tr>';
 }
 
 async function printSalesSummary() {
@@ -2612,6 +2761,7 @@ function renderMedicines() {
           <td>
             <div style="font-weight:500">${m.name}</div>
             ${m.barcode ? `<div style="font-size:11px;color:var(--text-muted);font-family:var(--mono)">${m.barcode}</div>` : ''}
+            ${m.rack ? `<div style="font-size:11px;color:var(--text-muted);font-family:var(--mono)">${m.rack}</div>` : ''}
           </td>
           <td>${m.generic || '-'}</td>
           <td>${cat.name ? `<span class="badge" style="background:${cat.color}22;color:${cat.color}">${cat.name}</span>` : '-'}</td>
@@ -3052,14 +3202,19 @@ let currentLedgerCustomerId = null;
 function openLedger(id, name) {
   currentLedgerCustomerId = id;
   document.getElementById('ledgerCustomerName').textContent = name;
-  document.getElementById('ledgerCustomerBalance').textContent = 'Loading...';
+  document.getElementById('ledgerCustomerBalanceText').innerHTML = 'Loading...';
   document.getElementById('ledgerTbody').innerHTML = '<tr><td colspan="6" class="empty-cell">Loading transactions...</td></tr>';
   document.getElementById('ledgerModal').classList.remove('hidden');
   
   fetch('/customers/' + id + '/ledger')
     .then(res => res.json())
     .then(data => {
-      document.getElementById('ledgerCustomerBalance').textContent = 'PKR ' + parseFloat(data.balance || 0).toFixed(2);
+      let bal = parseFloat(data.balance || 0);
+      let balText = '';
+      if (bal > 0) balText = 'Customer will pay: <strong>PKR ' + bal.toFixed(2) + '</strong>';
+      else if (bal < 0) balText = 'Store will pay: <strong>PKR ' + Math.abs(bal).toFixed(2) + '</strong>';
+      else balText = 'Settled: <strong>PKR 0.00</strong>';
+      document.getElementById('ledgerCustomerBalanceText').innerHTML = balText;
       
       if (data.ledgers && data.ledgers.length > 0) {
         document.getElementById('ledgerTbody').innerHTML = data.ledgers.map(l => {
@@ -3145,6 +3300,61 @@ async function submitReceivePayment(e) {
   } finally {
     btn.disabled = false;
     btn.textContent = 'Save Payment';
+  }
+}
+
+function openAddBalanceModal() {
+  if (!currentLedgerCustomerId) return;
+  document.getElementById('abCustomerId').value = currentLedgerCustomerId;
+  document.getElementById('abAmount').value = '';
+  document.getElementById('abDate').value = new Date().toISOString().split('T')[0];
+  document.getElementById('abNotes').value = '';
+  document.getElementById('addBalanceModal').classList.remove('hidden');
+}
+
+function closeAddBalanceModal() {
+  document.getElementById('addBalanceModal').classList.add('hidden');
+}
+
+async function submitAddBalance(e) {
+  e.preventDefault();
+  const id = document.getElementById('abCustomerId').value;
+  const data = {
+    amount: document.getElementById('abAmount').value,
+    date: document.getElementById('abDate').value,
+    notes: document.getElementById('abNotes').value
+  };
+  
+  const btn = document.getElementById('abSubmitBtn');
+  btn.disabled = true;
+  btn.textContent = 'Saving...';
+  
+  try {
+    const res = await fetch('/customers/' + id + '/ledger/add-balance', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+      },
+      body: JSON.stringify(data)
+    });
+    
+    if (res.ok) {
+      toast('Balance added successfully!', 'success');
+      closeAddBalanceModal();
+      // Reload customer data and ledger
+      await syncData();
+      const c = store.get('customers').find(x => x.id == id);
+      if (c) openLedger(id, c.name);
+    } else {
+      const err = await res.json();
+      toast(err.message || 'Error adding balance', 'error');
+    }
+  } catch (err) {
+    toast('Error adding balance', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Add Balance';
   }
 }
 
@@ -3907,89 +4117,6 @@ async function deletePurchaseOrder(id) {
     });
 }
 
-function openEditInvoiceModal(invId) {
-  const inv = store.get('invoices').find(i => i.id === invId);
-  if (!inv) return;
-  
-  document.getElementById('editInvoiceNumber').textContent = inv.id;
-  document.getElementById('editInvoiceId').value = inv.id;
-  
-  document.getElementById('editInvSubtotal').value = inv.subtotal || 0;
-  document.getElementById('editInvDiscount').value = inv.discount || 0; // percentage
-  document.getElementById('editInvTax').value = inv.tax || 0; // percentage
-  document.getElementById('editInvPaidAmt').value = inv.paid || 0;
-  
-  calculateEditInvoiceTotal();
-  document.getElementById('editInvoiceModal').classList.remove('hidden');
-}
-
-function calculateEditInvoiceTotal() {
-  const subtotal = parseFloat(document.getElementById('editInvSubtotal').value) || 0;
-  const discountPercent = parseFloat(document.getElementById('editInvDiscount').value) || 0;
-  const taxPercent = parseFloat(document.getElementById('editInvTax').value) || 0;
-  const paidAmt = parseFloat(document.getElementById('editInvPaidAmt').value) || 0;
-  
-  const discAmt = subtotal * (discountPercent / 100);
-  const taxableAmt = subtotal - discAmt;
-  const taxAmt = taxableAmt * (taxPercent / 100);
-  const grandTotal = taxableAmt + taxAmt;
-  
-  document.getElementById('editInvGrandTotal').value = grandTotal.toFixed(2);
-  
-  let dueAmt = 0;
-  let returnAmt = 0;
-  if (paidAmt >= grandTotal) {
-    returnAmt = paidAmt - grandTotal;
-  } else {
-    dueAmt = grandTotal - paidAmt;
-  }
-  
-  document.getElementById('editInvDueAmt').textContent = fmtCur(dueAmt);
-  document.getElementById('editInvReturnAmt').textContent = fmtCur(returnAmt);
-}
-
-async function saveEditInvoiceChanges() {
-  const invId = document.getElementById('editInvoiceId').value;
-  const discount = parseFloat(document.getElementById('editInvDiscount').value) || 0;
-  const tax = parseFloat(document.getElementById('editInvTax').value) || 0;
-  const paid = parseFloat(document.getElementById('editInvPaidAmt').value) || 0;
-  
-  const payload = {
-    discount_percent: discount,
-    tax_percent: tax,
-    paid_amount: paid
-  };
-  
-  try {
-    const response = await fetch('/api/sales/' + invId + '/edit', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
-      },
-      body: JSON.stringify(payload)
-    });
-    
-    const data = await response.json();
-    if (response.ok && data.success) {
-      toast(data.message, 'success');
-      document.getElementById('editInvoiceModal').classList.add('hidden');
-      if (document.getElementById('recentSalesTbody')) {
-          setTimeout(() => window.location.reload(), 1000);
-      } else {
-          api('/api/sales').then(res => {
-            store.set('invoices', res);
-            if (typeof renderInvoices === 'function') renderInvoices();
-          });
-      }
-    } else {
-      toast(data.message || 'Edit failed', 'error');
-    }
-  } catch(e) {
-    toast('Error saving invoice changes', 'error');
-  }
-}
-
 // ============================================================
 // STAFF
 // ============================================================
@@ -4454,8 +4581,20 @@ async function openSupplierLedgerModal(id) {
     document.getElementById('supplierLedgerName').textContent = s.name + (s.company ? ' (' + s.company + ')' : '');
     const bal = parseFloat(s.balance || 0);
     const balEl = document.getElementById('supplierLedgerBalance');
-    balEl.textContent = 'PKR ' + bal.toFixed(2);
-    balEl.style.color = bal < 0 ? '#10b981' : (bal > 0 ? '#ef4444' : 'var(--text)');
+    const labelEl = document.getElementById('supplierLedgerBalanceLabel');
+    if (bal > 0) {
+        labelEl.textContent = 'Store Payable to Supplier: ';
+        balEl.textContent = 'PKR ' + bal.toFixed(2);
+        balEl.style.color = '#ef4444';
+    } else if (bal < 0) {
+        labelEl.textContent = 'Supplier Payable to Store: ';
+        balEl.textContent = 'PKR ' + Math.abs(bal).toFixed(2);
+        balEl.style.color = '#10b981';
+    } else {
+        labelEl.textContent = 'Current Balance: ';
+        balEl.textContent = 'PKR 0.00';
+        balEl.style.color = 'var(--text)';
+    }
     
     const tbody = document.getElementById('supplierLedgerTbody');
     tbody.innerHTML = '<tr><td colspan="6" class="text-center">Loading...</td></tr>';
@@ -4557,5 +4696,72 @@ async function submitSupplierPayment(id, data) {
     } catch (err) {
         console.error(err);
         toast('Failed to save payment', 'error');
+    }
+}
+
+async function openSupplierReceiveModal() {
+    if (!currentSupplierLedgerId) return;
+    const s = store.get('suppliers').find(x => x.id == currentSupplierLedgerId);
+    
+    if (typeof Swal !== 'undefined') {
+        const { value: formValues } = await Swal.fire({
+            title: 'Receive from Supplier',
+            html:
+                `<input id="swal-rec-amount" class="swal2-input" type="number" step="0.01" min="1" placeholder="Amount (PKR)">
+                 <input id="swal-rec-date" class="swal2-input" type="date" value="${new Date().toISOString().split('T')[0]}">
+                 <textarea id="swal-rec-notes" class="swal2-textarea" placeholder="Notes (Optional)"></textarea>`,
+            focusConfirm: false,
+            showCancelButton: true,
+            confirmButtonText: 'Save Receipt',
+            preConfirm: () => {
+                const amt = document.getElementById('swal-rec-amount').value;
+                if (!amt || amt <= 0) {
+                    Swal.showValidationMessage('Please enter a valid amount');
+                    return false;
+                }
+                return {
+                    amount: amt,
+                    date: document.getElementById('swal-rec-date').value,
+                    notes: document.getElementById('swal-rec-notes').value
+                };
+            }
+        });
+        
+        if (formValues) {
+            submitSupplierReceive(currentSupplierLedgerId, formValues);
+        }
+    } else {
+        const amt = prompt('Enter received amount (PKR):');
+        if (!amt || isNaN(amt) || amt <= 0) return;
+        submitSupplierReceive(currentSupplierLedgerId, {
+            amount: amt,
+            date: new Date().toISOString().split('T')[0],
+            notes: 'Manual receipt'
+        });
+    }
+}
+
+async function submitSupplierReceive(id, data) {
+    try {
+        const response = await fetch(`/api/suppliers/${id}/receive`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+            },
+            body: JSON.stringify(data)
+        });
+        
+        const res = await response.json();
+        if (response.ok && res.success) {
+            toast('Payment received successfully!', 'success');
+            await syncData(); // re-fetch to update balance
+            openSupplierLedgerModal(id);
+        } else {
+            toast(res.message || 'Failed to receive payment', 'error');
+        }
+    } catch (e) {
+        console.error(e);
+        toast('An error occurred', 'error');
     }
 }

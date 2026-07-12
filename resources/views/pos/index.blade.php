@@ -227,7 +227,7 @@
         <!-- RIGHT: Bill Summary -->
         <div class="pos-right">
           <div class="card pos-summary">
-            <div class="card-header"><h3>Bill Summary</h3></div>
+            <div class="card-header"><h3 id="billSummaryTitle">Bill Summary</h3></div>
             <div class="summary-rows">
               <div class="sum-row"><span>Total Items</span><span id="sumItems">0</span></div>
               <div class="sum-row"><span>Subtotal</span><span id="sumSubtotal">PKR 0.00</span></div>
@@ -240,6 +240,9 @@
                 <input type="number" id="posTax" class="input input-sm" value="0" min="0" max="100" style="width:70px"/>
               </div>
               <div class="sum-row sum-total"><span>Grand Total</span><span id="sumGrandTotal">PKR 0.00</span></div>
+              <div class="sum-row" id="alreadyPaidRow" style="display:none; color: var(--success); font-weight: 600; font-size: 0.9rem;">
+                <span>Previously Paid</span><span id="sumAlreadyPaid">PKR 0.00</span>
+              </div>
               <div class="sum-row">
                 <span>Paid Amount</span>
                 <input type="number" id="posPaid" class="input input-sm" value="0" min="0" style="width:100px"/>
@@ -255,7 +258,8 @@
               <button class="btn btn-outline btn-full held-bills-btn" onclick="showHeldBills()" id="heldBillsBtn2">Held Bills (0)</button>
               <button class="btn btn-outline btn-full" id="holdBillBtn" onclick="holdBill()">Hold Bill</button>
             </div>
-            <button class="btn btn-ghost btn-full" onclick="clearCart()" style="margin-top: 8px;">Clear Cart</button>
+            <button class="btn btn-danger btn-full hidden" id="posRefundBtn" style="margin-top: 8px;">Complete Refund</button>
+              <button class="btn btn-warning btn-full" onclick="clearCart()" id="posClearBtn" style="margin-top: 8px;">Clear Cart</button>
           </div>
         </div>
       </div>

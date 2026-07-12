@@ -29,8 +29,9 @@ class ShiftController extends Controller
         $sales = Sale::with('customer', 'staff')->where('shift_id', $shift->id)->latest()->get();
         $expenses = Expense::where('shift_id', $shift->id)->latest()->get();
         $payments = CustomerPayment::with('customer')->where('shift_id', $shift->id)->latest()->get();
+        $refunds = \App\Models\SaleRefund::with('sale.customer')->where('shift_id', $shift->id)->latest()->get();
 
-        return view('shifts.show', compact('shift', 'summary', 'sales', 'expenses', 'payments'));
+        return view('shifts.show', compact('shift', 'summary', 'sales', 'expenses', 'payments', 'refunds'));
     }
 
     public function open(Request $request)
@@ -115,17 +116,25 @@ class ShiftController extends Controller
 
     private function calculateShiftSummary(Shift $shift)
     {
-        $cashSales = Sale::where('shift_id', $shift->id)
+        $cashSalesOriginal = Sale::where('shift_id', $shift->id)
             ->where('payment_method', 'cash')
             ->selectRaw('SUM(paid_amount - return_amount) as total')
             ->first()->total ?? 0;
 
+        $refundsForThisShiftSales = \App\Models\SaleRefund::whereHas('sale', function($q) use ($shift) {
+            $q->where('shift_id', $shift->id);
+        })->sum('amount');
+
+        $cashSales = $cashSalesOriginal + $refundsForThisShiftSales;
+
         $cardSales = Sale::where('shift_id', $shift->id)
+            ->where('status', '!=', 'refunded')
             ->where('payment_method', 'card')
             ->selectRaw('SUM(paid_amount - return_amount) as total')
             ->first()->total ?? 0;
 
         $onlineSales = Sale::where('shift_id', $shift->id)
+            ->where('status', '!=', 'refunded')
             ->where('payment_method', 'online')
             ->selectRaw('SUM(paid_amount - return_amount) as total')
             ->first()->total ?? 0;
@@ -146,7 +155,22 @@ class ShiftController extends Controller
             ->where('status', 'paid')
             ->sum('amount');
 
-        $expectedCash = $shift->opening_balance + $cashSales + $customerCashPayments - $expensesPaid;
+        $ledgerSales = Sale::where('shift_id', $shift->id)
+            ->where('status', '!=', 'refunded')
+            ->sum('due_amount');
+
+        $ledgerPayments = \App\Models\CustomerLedger::where('shift_id', $shift->id)
+            ->sum('credit');
+
+        $ledgerCharges = \App\Models\CustomerLedger::where('shift_id', $shift->id)
+            ->sum('debit');
+
+        $ledgerNet = $ledgerCharges - $ledgerPayments;
+
+        $refundsPaid = \App\Models\SaleRefund::where('shift_id', $shift->id)
+            ->sum('amount');
+
+        $expectedCash = $shift->opening_balance + $cashSales + $customerCashPayments - $refundsPaid - $expensesPaid;
 
         return [
             'opening_balance' => (float)$shift->opening_balance,
@@ -156,7 +180,12 @@ class ShiftController extends Controller
             'customer_cash_payments' => (float)$customerCashPayments,
             'customer_card_payments' => (float)$customerCardPayments,
             'customer_online_payments' => (float)$customerOnlinePayments,
+            'ledger_sales' => (float)$ledgerSales,
+            'ledger_payments' => (float)$ledgerPayments,
+            'ledger_charges' => (float)$ledgerCharges,
+            'ledger_net' => (float)$ledgerNet,
             'expenses_paid' => (float)$expensesPaid,
+            'refunds_paid' => (float)$refundsPaid,
             'expected_cash' => (float)$expectedCash,
             'total_sales' => (float)($cashSales + $cardSales + $onlineSales),
             'total_customer_payments' => (float)($customerCashPayments + $customerCardPayments + $customerOnlinePayments),

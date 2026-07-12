@@ -5,22 +5,73 @@
 
 <!-- SALES -->
     <div class="page" id="page-sales">
+      
+      <!-- Summary Cards -->
+      <div class="stat-grid" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 20px;">
+        <div class="card" style="padding: 20px; display: flex; align-items: center; gap: 16px;">
+          <div style="background: rgba(99,102,241,0.1); color: var(--primary); padding: 16px; border-radius: 12px; display: flex; align-items: center; justify-content: center;">
+            <i class="fa fa-shopping-cart" style="font-size: 24px;"></i>
+          </div>
+          <div>
+            <h3 id="salesSummaryTotal" style="font-size: 24px; font-weight: 700; margin: 0;">PKR 0.00</h3>
+            <span style="color: var(--text-muted); font-size: 14px;">Total Sale</span>
+          </div>
+        </div>
+
+        <div class="card" style="padding: 20px; display: flex; align-items: center; gap: 16px;">
+          <div style="background: rgba(239,68,68,0.1); color: #EF4444; padding: 16px; border-radius: 12px; display: flex; align-items: center; justify-content: center;">
+            <i class="fa fa-undo" style="font-size: 24px;"></i>
+          </div>
+          <div>
+            <h3 id="salesSummaryRefund" style="font-size: 24px; font-weight: 700; margin: 0;">PKR 0.00</h3>
+            <span style="color: var(--text-muted); font-size: 14px;">Total Refund Amount</span>
+          </div>
+        </div>
+
+        <div class="card" style="padding: 20px; display: flex; align-items: center; gap: 16px;">
+          <div style="background: rgba(16,185,129,0.1); color: #10b981; padding: 16px; border-radius: 12px; display: flex; align-items: center; justify-content: center;">
+            <i class="fa fa-check-circle" style="font-size: 24px;"></i>
+          </div>
+          <div>
+            <h3 id="salesSummaryActual" style="font-size: 24px; font-weight: 700; margin: 0;">PKR 0.00</h3>
+            <span style="color: var(--text-muted); font-size: 14px;">Actual Sale</span>
+          </div>
+        </div>
+
+        <div class="card" style="padding: 20px; display: flex; align-items: center; gap: 16px;">
+          <div style="background: rgba(16,185,129,0.1); color: #10b981; padding: 16px; border-radius: 12px; display: flex; align-items: center; justify-content: center;">
+            <i class="fa fa-chart-line" style="font-size: 24px;"></i>
+          </div>
+          <div>
+            <h3 id="salesSummaryProfit" style="font-size: 24px; font-weight: 700; margin: 0;">PKR 0.00</h3>
+            <span style="color: var(--text-muted); font-size: 14px;">Total Profit</span>
+          </div>
+        </div>
+      </div>
+
       <div class="card">
-        <div class="card-header">
+        <div class="card-header" style="flex-wrap: wrap; gap: 15px;">
           <h3>Sales History</h3>
-          <div class="header-actions" style="display: flex; gap: 5px; flex-wrap: wrap;">
-            <input type="date" class="input input-sm" id="salesStartDate" onchange="renderSales()" title="Start Date" />
-            <input type="date" class="input input-sm" id="salesEndDate" onchange="renderSales()" title="End Date" />
-            <button class="btn btn-sm btn-outline" onclick="setSalesDateRange('thisMonth')">This Month</button>
-            <button class="btn btn-sm btn-outline" onclick="setSalesDateRange('lastMonth')">Last Month</button>
-            <input type="text" class="input input-sm" id="salesSearch" oninput="renderSales()" placeholder="Search customer..."/>
+          <div class="header-actions" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+            <div style="display: flex; gap: 5px; align-items: center; background: var(--bg); padding: 4px; border-radius: var(--radius-md); border: 1px solid var(--border);">
+              <input type="date" class="input input-sm" id="salesStartDate" onchange="renderSales()" title="Start Date" style="border: none; background: transparent; padding: 4px 8px;" />
+              <span style="color: var(--text-muted)">-</span>
+              <input type="date" class="input input-sm" id="salesEndDate" onchange="renderSales()" title="End Date" style="border: none; background: transparent; padding: 4px 8px;" />
+            </div>
+            <div style="display: flex; gap: 5px;">
+              <button class="btn btn-sm btn-outline" onclick="setSalesDateRange('today')">Today</button>
+              <button class="btn btn-sm btn-outline" onclick="setSalesDateRange('thisWeek')">This Week</button>
+              <button class="btn btn-sm btn-outline" onclick="setSalesDateRange('thisMonth')">This Month</button>
+              <button class="btn btn-sm btn-outline" onclick="setSalesDateRange('lastMonth')">Last Month</button>
+            </div>
+            <input type="text" class="input input-sm" id="salesSearch" oninput="renderSales()" placeholder="Search customer..." style="width: 200px;"/>
             <button class="btn btn-sm btn-ghost" onclick="exportSalesCSV()">Export CSV</button>
-            <button class="btn btn-sm btn-primary" onclick="printSalesSummary()">Print Summary</button>
+            <button class="btn btn-sm btn-primary" onclick="printSalesSummary()"><i class="fa fa-print" style="margin-right: 5px;"></i> Print Summary</button>
           </div>
         </div>
         <div class="table-wrap">
           <table class="table">
-            <thead><tr><th>Invoice#</th><th>Customer</th><th>Items</th><th>Subtotal</th><th>Discount</th><th>Tax</th><th>Grand Total</th><th>Paid</th><th>Method</th><th>Date</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Invoice#</th><th>Customer</th><th>Items</th><th>Subtotal</th><th>Discount</th><th>Tax</th><th>Grand Total</th><th>Paid</th><th>Method</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead>
             <tbody id="salesTbody"></tbody>
           </table>
         </div>

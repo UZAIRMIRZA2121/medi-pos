@@ -21,12 +21,13 @@
               <button class="btn btn-sm btn-outline invoice-filter-btn" id="btnFilterPaid" onclick="setInvoiceFilter('paid')">Paid</button>
               <button class="btn btn-sm btn-outline invoice-filter-btn" id="btnFilterUnpaid" onclick="setInvoiceFilter('unpaid')">Unpaid</button>
               <button class="btn btn-sm btn-outline invoice-filter-btn" id="btnFilterPartial" onclick="setInvoiceFilter('partial')">Partial Paid</button>
+              <button class="btn btn-sm btn-outline invoice-filter-btn" id="btnFilterLedger" onclick="setInvoiceFilter('ledger')">Ledger Settled</button>
             </div>
           </div>
         </div>
         <div class="table-wrap">
           <table class="table">
-            <thead><tr><th>Invoice#</th><th>Customer</th><th>Items</th><th>Total</th><th>Paid</th><th>Due</th><th>Return</th><th>Payment</th><th>Date</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Invoice#</th><th>Customer</th><th>Items</th><th>Total</th><th>Paid</th><th>Due</th><th>Return</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead>
             <tbody id="invoicesTbody"></tbody>
           </table>
         </div>

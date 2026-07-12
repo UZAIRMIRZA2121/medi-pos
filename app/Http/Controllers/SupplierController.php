@@ -76,4 +76,30 @@ class SupplierController extends Controller
 
         return response()->json(['success' => true, 'message' => 'Payment added successfully.', 'ledger' => $ledger]);
     }
+
+    public function storeReceivePayment(Request $request, $id) {
+        $request->validate([
+            'amount' => 'required|numeric|min:1',
+            'date' => 'required|date',
+            'notes' => 'nullable|string'
+        ]);
+
+        $lastLedger = \App\Models\SupplierLedger::where('supplier_id', $id)->orderBy('id', 'desc')->first();
+        $balance = $lastLedger ? $lastLedger->balance : 0;
+        
+        $newBalance = $balance + $request->amount;
+
+        $ledger = \App\Models\SupplierLedger::create([
+            'supplier_id' => $id,
+            'date' => $request->date,
+            'type' => 'receipt',
+            'reference_id' => 'REC-' . time(),
+            'debit' => 0,
+            'credit' => $request->amount,
+            'balance' => $newBalance,
+            'notes' => $request->notes
+        ]);
+
+        return response()->json(['success' => true, 'message' => 'Payment received successfully.', 'ledger' => $ledger]);
+    }
 }

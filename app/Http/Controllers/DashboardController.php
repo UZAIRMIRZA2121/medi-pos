@@ -40,10 +40,13 @@ class DashboardController extends Controller
             ->latest()
             ->first();
             
+        $stockValue = Medicine::selectRaw('SUM(stock_quantity * purchase_price) as loose_value, SUM(pack_stock_quantity * pack_purchase_price) as pack_value')->first();
+        $totalStockValue = ($stockValue->loose_value ?? 0) + ($stockValue->pack_value ?? 0);
+
         return view('dashboard.index', compact(
             'totalMedicines', 'totalCategories', 'lowStockCount', 'expiredCount',
             'todaySalesSum', 'totalInvoices', 'recentSales', 'lowStockItems', 'expiringItems',
-            'subscription', 'totalSales', 'totalExpense', 'totalEarning'
+            'subscription', 'totalSales', 'totalExpense', 'totalEarning', 'totalStockValue'
         ));
     }
 }

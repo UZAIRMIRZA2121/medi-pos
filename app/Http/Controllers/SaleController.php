@@ -41,6 +41,8 @@ class SaleController extends Controller
                 'due' => (float)$sale->due_amount,
                 'ret' => (float)$sale->return_amount,
                 'payment' => $sale->payment_method,
+                'status' => $sale->status,
+                'profit' => (float)$sale->profit,
                 'notes' => $sale->notes,
                 'date' => $sale->created_at->toISOString(),
                 'cashier' => $sale->staff ? $sale->staff->name : 'Admin',
@@ -54,18 +56,47 @@ class SaleController extends Controller
         $sale = Sale::where('invoice_number', $id)->firstOrFail();
         $type = $request->input('type');
         
+        $activeShift = \App\Models\Shift::where('status', 'open')->where('staff_id', session('staff_id'))->first();
+
         \DB::beginTransaction();
         try {
-            $itemsToRefund = [];
+            $oldGrandTotal = $sale->grand_total;
+            $oldPaid = $sale->paid_amount;
+            $oldDue = $sale->due_amount;
+            $oldRet = $sale->return_amount;
+            $oldLedgerCharge = $oldGrandTotal - $oldPaid - $oldDue + $oldRet;
+            $wasLedgerInvolved = (abs($oldLedgerCharge) > 0.001);
+
             if ($type === 'full') {
                 foreach ($sale->items as $item) {
-                    $itemsToRefund[] = [
-                        'medicine_id' => $item->medicine_id,
-                        'refund_qty' => $item->quantity,
-                        'unit_price' => $item->unit_price
-                    ];
+                    $med = \App\Models\Medicine::find($item->medicine_id);
+                    if ($med) {
+                        $med->increment('stock_quantity', $item->quantity);
+                    }
                 }
+                
+                $sale->status = 'refunded';
+                
+                // For full refund, if ledger was involved, credit back the entire original grand total
+                $ledgerAdjustment = $wasLedgerInvolved ? $oldGrandTotal : 0;
+                
+                // Save cash refund record if it is a cash payment and not ledger
+                $cashReturned = ($sale->payment_method === 'cash' && !$wasLedgerInvolved) ? ($oldPaid - $oldRet) : 0;
+                if ($cashReturned > 0) {
+                    \App\Models\SaleRefund::create([
+                        'sale_id' => $sale->id,
+                        'shift_id' => $activeShift ? $activeShift->id : null,
+                        'amount' => $cashReturned
+                    ]);
+                    
+                    $sale->return_amount = $sale->paid_amount;
+                }
+                
+                $sale->save();
+                
+                $msg = 'Refund processed successfully. Invoice was fully refunded.';
             } else {
+                $itemsToRefund = [];
                 foreach ($request->input('items', []) as $reqItem) {
                     $originalItem = $sale->items()->where('medicine_id', $reqItem['medicine_id'])->first();
                     if ($originalItem && $reqItem['refund_qty'] > 0) {
@@ -76,84 +107,99 @@ class SaleController extends Controller
                         ];
                     }
                 }
-            }
 
-            if (count($itemsToRefund) === 0) {
-                return response()->json(['success' => false, 'message' => 'No items to refund.']);
-            }
-
-            $newPaidAmt = $request->input('paid_amount');
-            if (!is_null($newPaidAmt) && $newPaidAmt !== '') {
-                $sale->paid_amount = $newPaidAmt;
-            }
-
-            foreach ($itemsToRefund as $refData) {
-                $med = \App\Models\Medicine::find($refData['medicine_id']);
-                if ($med) {
-                    $med->increment('stock_quantity', $refData['refund_qty']);
+                if (count($itemsToRefund) === 0) {
+                    return response()->json(['success' => false, 'message' => 'No items to refund.']);
                 }
 
-                $originalItem = $sale->items()->where('medicine_id', $refData['medicine_id'])->first();
-                if ($originalItem) {
-                    $originalItem->quantity -= $refData['refund_qty'];
-                    $originalItem->subtotal = $originalItem->quantity * $originalItem->unit_price;
-                    $originalItem->save();
+                $newPaidAmt = $request->input('paid_amount');
+                if (!is_null($newPaidAmt) && $newPaidAmt !== '') {
+                    $sale->paid_amount = $newPaidAmt;
+                }
 
-                    if ($originalItem->quantity <= 0) {
-                        $originalItem->delete();
+                foreach ($itemsToRefund as $refData) {
+                    $med = \App\Models\Medicine::find($refData['medicine_id']);
+                    if ($med) {
+                        $med->increment('stock_quantity', $refData['refund_qty']);
+                    }
+
+                    $originalItem = $sale->items()->where('medicine_id', $refData['medicine_id'])->first();
+                    if ($originalItem) {
+                        $originalItem->quantity -= $refData['refund_qty'];
+                        $originalItem->subtotal = $originalItem->quantity * $originalItem->unit_price;
+                        $originalItem->save();
+
+                        if ($originalItem->quantity <= 0) {
+                            $originalItem->delete();
+                        }
                     }
                 }
-            }
 
-            // Recalculate sale totals
-            $newSubtotal = $sale->items()->sum('subtotal');
-            $newTotalQty = $sale->items()->sum('quantity');
+                // Recalculate sale totals
+                $newSubtotal = $sale->items()->sum('subtotal');
+                $newTotalQty = $sale->items()->sum('quantity');
 
-            $discAmt = $newSubtotal * ($sale->discount_percent / 100);
-            $taxAmt = ($newSubtotal - $discAmt) * ($sale->tax_percent / 100);
-            $newGrandTotal = $newSubtotal - $discAmt + $taxAmt;
+                $discAmt = $newSubtotal * ($sale->discount_percent / 100);
+                $taxAmt = ($newSubtotal - $discAmt) * ($sale->tax_percent / 100);
+                $newGrandTotal = $newSubtotal - $discAmt + $taxAmt;
 
-            $oldGrandTotal = $sale->grand_total;
+                $sale->total_items = $newTotalQty;
+                $sale->subtotal = $newSubtotal;
+                $sale->grand_total = $newGrandTotal;
+                
+                $newPaid = $newPaidAmt !== null && $newPaidAmt !== '' ? (float)$newPaidAmt : (float)$oldPaid;
+                $sale->paid_amount = $newPaid;
 
-            $sale->total_items = $newTotalQty;
-            $sale->subtotal = $newSubtotal;
-            $sale->grand_total = $newGrandTotal;
+                if ($wasLedgerInvolved && $sale->customer_id) {
+                    $newDue = 0;
+                    $newRet = 0;
+                } else {
+                    $newDue = max(0, $newGrandTotal - $newPaid);
+                    $newRet = max(0, $newPaid - $newGrandTotal);
+                }
+                
+                $sale->due_amount = $newDue;
+                $sale->return_amount = $newRet;
+                
+                $newLedgerCharge = $newGrandTotal - $newPaid - $newDue + $newRet;
+                $ledgerAdjustment = $oldLedgerCharge - $newLedgerCharge;
 
-            if ($sale->paid_amount >= $newGrandTotal) {
-                $sale->return_amount = $sale->paid_amount - $newGrandTotal;
-                $sale->due_amount = 0;
-            } else {
-                $sale->due_amount = $newGrandTotal - $sale->paid_amount;
-                $sale->return_amount = 0;
-            }
-            
-            if ($newTotalQty <= 0) {
-                $sale->delete();
-                $msg = 'Refund processed successfully. Invoice was fully refunded and deleted.';
-            } else {
+                if ($newTotalQty <= 0) {
+                    $sale->status = 'refunded';
+                    $msg = 'Refund processed successfully. Invoice was fully refunded.';
+                } else {
+                    $msg = 'Refund processed successfully. Invoice updated.';
+                }
                 $sale->save();
-                $msg = 'Refund processed successfully. Invoice updated.';
+                
+                // Save cash refund record if it is a cash payment and not ledger
+                $cashReturned = ($sale->payment_method === 'cash' && !$wasLedgerInvolved) ? ($newRet - $oldRet) : 0;
+                if ($cashReturned > 0) {
+                    \App\Models\SaleRefund::create([
+                        'sale_id' => $sale->id,
+                        'shift_id' => $activeShift ? $activeShift->id : null,
+                        'amount' => $cashReturned
+                    ]);
+                }
             }
 
-            if ($sale->customer_id) {
+            if ($sale->customer_id && abs($ledgerAdjustment) > 0.001) {
                 $customer = \App\Models\Customer::find($sale->customer_id);
                 if ($customer) {
-                    $refundAmt = $oldGrandTotal - $newGrandTotal;
-                    if ($refundAmt > 0) {
-                        $prevBalance = $customer->balance;
-                        $newBalance = $prevBalance - $refundAmt;
-                        
-                        \App\Models\CustomerLedger::create([
-                            'customer_id' => $customer->id,
-                            'date' => date('Y-m-d'),
-                            'type' => 'refund',
-                            'reference_id' => $sale->invoice_number,
-                            'debit' => 0,
-                            'credit' => $refundAmt, // Reversing the charge
-                            'balance' => $newBalance,
-                            'notes' => 'Refund for Invoice ' . $sale->invoice_number
-                        ]);
-                    }
+                    $prevBalance = $customer->balance;
+                    $newBalance = $prevBalance - $ledgerAdjustment;
+                    
+                    \App\Models\CustomerLedger::create([
+                        'customer_id' => $customer->id,
+                        'shift_id' => $activeShift ? $activeShift->id : null,
+                        'date' => date('Y-m-d'),
+                        'type' => 'refund',
+                        'reference_id' => $sale->invoice_number,
+                        'debit' => $ledgerAdjustment < 0 ? abs($ledgerAdjustment) : 0,
+                        'credit' => $ledgerAdjustment > 0 ? $ledgerAdjustment : 0,
+                        'balance' => $newBalance,
+                        'notes' => 'Refund / Adjustment for Invoice ' . $sale->invoice_number
+                    ]);
                 }
             }
                 
@@ -166,6 +212,7 @@ class SaleController extends Controller
     }
     public function editInvoice(Request $request, $id) {
         $sale = Sale::where('invoice_number', $id)->firstOrFail();
+        $activeShift = \App\Models\Shift::where('status', 'open')->where('staff_id', session('staff_id'))->first();
 
         $request->validate([
             'discount_percent' => 'numeric|min:0|max:100',
@@ -209,6 +256,7 @@ class SaleController extends Controller
                     
                     \App\Models\CustomerLedger::create([
                         'customer_id' => $customer->id,
+                        'shift_id' => $activeShift ? $activeShift->id : null,
                         'date' => date('Y-m-d'),
                         'type' => $diffTotal > 0 ? 'sale' : 'refund',
                         'reference_id' => $sale->invoice_number,
@@ -230,6 +278,7 @@ class SaleController extends Controller
                         $newBalance = $prevBalance - $actualPayment;
                         \App\Models\CustomerLedger::create([
                             'customer_id' => $customer->id,
+                            'shift_id' => $activeShift ? $activeShift->id : null,
                             'date' => date('Y-m-d'),
                             'type' => 'payment',
                             'reference_id' => $sale->invoice_number,

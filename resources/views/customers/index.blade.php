@@ -35,9 +35,12 @@
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
         <div>
           <h4 id="ledgerCustomerName" style="margin: 0;">Loading...</h4>
-          <p style="margin: 5px 0 0; color: #64748b;">Current Balance: <strong id="ledgerCustomerBalance">0.00</strong></p>
+          <p style="margin: 5px 0 0; color: #64748b;" id="ledgerCustomerBalanceText">Loading...</p>
         </div>
-        <button class="btn btn-primary btn-sm" onclick="openReceivePaymentModal()">Receive Payment</button>
+        <div style="display: flex; gap: 10px;">
+          <button class="btn btn-outline btn-sm" onclick="openAddBalanceModal()" style="border: 1px solid var(--primary); color: var(--primary); background: transparent;">Add Balance</button>
+          <button class="btn btn-primary btn-sm" onclick="openReceivePaymentModal()">Receive Payment</button>
+        </div>
       </div>
       
       <div class="table-wrap" style="max-height: 400px; overflow-y: auto;">
@@ -96,6 +99,37 @@
     <div class="modal-footer">
       <button type="button" class="btn btn-ghost" onclick="closeReceivePaymentModal()">Cancel</button>
       <button type="submit" form="receivePaymentForm" class="btn btn-primary" id="rpSubmitBtn">Save Payment</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Balance Modal -->
+<div class="modal-overlay hidden" id="addBalanceModal" style="z-index: 1060;">
+  <div class="modal" style="max-width: 400px; width: 100%;">
+    <div class="modal-header">
+      <h3>Add Balance</h3>
+      <button class="modal-close" onclick="closeAddBalanceModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form id="addBalanceForm" onsubmit="submitAddBalance(event)">
+        <input type="hidden" id="abCustomerId">
+        <div class="form-group">
+          <label>Amount (PKR)</label>
+          <input type="number" class="input" id="abAmount" step="0.01" min="1" required>
+        </div>
+        <div class="form-group">
+          <label>Date</label>
+          <input type="date" class="input" id="abDate" required>
+        </div>
+        <div class="form-group form-full">
+          <label>Notes (Optional)</label>
+          <textarea class="input" id="abNotes" rows="2"></textarea>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-ghost" onclick="closeAddBalanceModal()">Cancel</button>
+      <button type="submit" form="addBalanceForm" class="btn btn-primary" id="abSubmitBtn">Add Balance</button>
     </div>
   </div>
 </div>

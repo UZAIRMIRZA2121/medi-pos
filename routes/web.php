@@ -86,6 +86,7 @@ Route::middleware(['auth', 'role:store', 'subscription.active'])->group(function
     Route::resource('customers', App\Http\Controllers\CustomerController::class)->middleware('privilege:customers');
     Route::get('/customers/{customer}/ledger', [App\Http\Controllers\CustomerLedgerController::class, 'index'])->name('customers.ledger')->middleware('privilege:customers');
     Route::post('/customers/{customer}/ledger/payment', [App\Http\Controllers\CustomerLedgerController::class, 'addPayment'])->name('customers.ledger.payment')->middleware('privilege:customers');
+    Route::post('/customers/{customer}/ledger/add-balance', [App\Http\Controllers\CustomerLedgerController::class, 'addBalance'])->name('customers.ledger.add_balance')->middleware('privilege:customers');
     Route::resource('staff', App\Http\Controllers\StaffController::class)->middleware('privilege:staff');
     
     Route::get('/alerts', [App\Http\Controllers\AlertController::class, 'index'])->name('alerts.index')->middleware('privilege:alerts');
@@ -158,6 +159,11 @@ Route::middleware(['auth', 'subscription.active'])->group(function () {
         }
     })->name('manual.sync');
 
+    // Supplier Returns / Claims
+    Route::get('/inventory/returns', [App\Http\Controllers\MedicineReturnController::class, 'index'])->name('returns.index');
+    Route::post('/inventory/returns', [App\Http\Controllers\MedicineReturnController::class, 'store'])->name('returns.store');
+    Route::put('/inventory/returns/{id}/status', [App\Http\Controllers\MedicineReturnController::class, 'updateStatus'])->name('returns.updateStatus');
+
     // API endpoints for AJAX fetch
     Route::middleware('throttle:web_api')->group(function () {
         Route::get('/api/categories', [App\Http\Controllers\CategoryController::class, 'apiIndex']);
@@ -165,6 +171,7 @@ Route::middleware(['auth', 'subscription.active'])->group(function () {
         Route::get('/api/suppliers', [App\Http\Controllers\SupplierController::class, 'apiIndex']);
         Route::get('/api/suppliers/{id}/ledger', [App\Http\Controllers\SupplierController::class, 'getLedger']);
         Route::post('/api/suppliers/{id}/payment', [App\Http\Controllers\SupplierController::class, 'storePayment']);
+        Route::post('/api/suppliers/{id}/receive', [App\Http\Controllers\SupplierController::class, 'storeReceivePayment']);
         Route::get('/api/customers', [App\Http\Controllers\CustomerController::class, 'apiIndex']);
         Route::get('/api/sales', [App\Http\Controllers\SaleController::class, 'apiIndex']);
         Route::post('/api/sales/{id}/refund', [App\Http\Controllers\SaleController::class, 'refund'])->middleware('privilege:pos');

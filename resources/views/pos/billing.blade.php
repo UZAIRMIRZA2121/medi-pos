@@ -132,7 +132,7 @@
               </div>
               <div class="sum-row"><span>Due Amount</span><span id="sumDue">PKR 0.00</span></div>
               <div class="sum-row"><span>Return Amount</span><span id="sumReturn">PKR 0.00</span></div>
-              <div class="sum-row" id="custBalanceRow" style="display:none; color:#0056b3; font-weight:500;"><span>Customer Balance</span><span id="sumCustBalance">PKR 0.00</span></div>
+              <div class="sum-row" id="custBalanceRow" style="display:none; color:#0056b3; font-weight:500;"><span id="custBalanceLabel">Customer Balance</span><span id="sumCustBalance">PKR 0.00</span></div>
               <div class="sum-row" id="adjustLedgerRow" style="display:none; justify-content: flex-end; padding-top: 5px;">
                 <label style="font-size: 11px; display: flex; align-items: center; gap: 5px; cursor: pointer; color: var(--text-muted)">
                   <input type="checkbox" id="adjustLedgerCb" style="cursor: pointer;" onchange="renderCartSummary()">
@@ -280,10 +280,23 @@
                     document.getElementById('summaryOpeningCash').textContent = 'PKR ' + s.opening_balance.toFixed(2);
                     document.getElementById('summaryCashSales').textContent = 'PKR ' + s.cash_sales.toFixed(2);
                     document.getElementById('summaryCustomerPayments').textContent = 'PKR ' + s.customer_cash_payments.toFixed(2);
+                    document.getElementById('summaryRefundsPaid').textContent = 'PKR ' + (s.refunds_paid || 0).toFixed(2);
                     document.getElementById('summaryCashExpenses').textContent = 'PKR ' + s.expenses_paid.toFixed(2);
                     document.getElementById('summaryExpectedCash').textContent = 'PKR ' + s.expected_cash.toFixed(2);
                     document.getElementById('summaryCardSales').textContent = 'PKR ' + s.card_sales.toFixed(2);
                     document.getElementById('summaryOnlineSales').textContent = 'PKR ' + s.online_sales.toFixed(2);
+                    document.getElementById('summaryCustomerCardPayments').textContent = 'PKR ' + (s.customer_card_payments || 0).toFixed(2);
+                    document.getElementById('summaryCustomerOnlinePayments').textContent = 'PKR ' + (s.customer_online_payments || 0).toFixed(2);
+                    document.getElementById('summaryLedgerSales').textContent = 'PKR ' + (s.ledger_sales || 0).toFixed(2);
+                    document.getElementById('summaryLedgerPayments').textContent = 'PKR ' + (s.ledger_payments || 0).toFixed(2);
+                    document.getElementById('summaryLedgerCharges').textContent = 'PKR ' + (s.ledger_charges || 0).toFixed(2);
+                    
+                    const netVal = s.ledger_net || 0;
+                    const netEl = document.getElementById('summaryLedgerNet');
+                    if (netEl) {
+                        netEl.textContent = (netVal > 0 ? '+' : (netVal < 0 ? '-' : '')) + ' PKR ' + Math.abs(netVal).toFixed(2);
+                        netEl.style.color = netVal > 0 ? '#ef4444' : (netVal < 0 ? '#10b981' : 'inherit');
+                    }
                     
                     document.getElementById('shiftSummaryModal').classList.remove('hidden');
                 } else {
