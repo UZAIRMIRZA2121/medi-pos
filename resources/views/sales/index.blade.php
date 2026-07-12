@@ -7,7 +7,7 @@
     <div class="page" id="page-sales">
       
       <!-- Summary Cards -->
-      <div class="stat-grid" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 20px;">
+      <div class="stat-grid" style="grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); margin-bottom: 20px;">
         <div class="card" style="padding: 20px; display: flex; align-items: center; gap: 16px;">
           <div style="background: rgba(99,102,241,0.1); color: var(--primary); padding: 16px; border-radius: 12px; display: flex; align-items: center; justify-content: center;">
             <i class="fa fa-shopping-cart" style="font-size: 24px;"></i>

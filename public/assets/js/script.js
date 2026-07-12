@@ -2458,10 +2458,11 @@ function renderSales() {
   let totalRefund = 0;
   list.forEach(i => {
     totalSale += parseFloat(i.grand || 0);
-    totalProfit += parseFloat(i.profit || 0);
     
     if (i.status === 'refunded') {
       totalRefund += parseFloat(i.grand || 0);
+    } else {
+      totalProfit += parseFloat(i.profit || 0);
     }
   });
   
@@ -2490,7 +2491,7 @@ function renderSales() {
         <td>${i.custName}</td>
         <td>${i.items.reduce((s, x) => s + x.qty, 0)}</td>
         <td>${fmtCur(i.subtotal)}</td>
-        <td>${i.discount}%</td>
+        <td>${i.discount}%  </td>
         <td>${i.tax}%</td>
         <td style="font-weight:700;${gtColor}">${fmtCur(i.grand)}</td>
         <td>${fmtCur(i.paid)}</td>

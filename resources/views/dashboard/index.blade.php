@@ -129,16 +129,7 @@
             <div class="stat-label">Expired</div>
           </div>
         </div>
-        <div class="stat-card">
-          <div class="stat-icon" style="background:#d1fae5;color:#10b981">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-          </div>
-          <div>
-            <div class="stat-value">PKR {{ number_format($todaySalesSum ?? 0, 2) }}</div>
-            <div class="stat-label">Today Sales</div>
-          </div>
-        </div>
-        <div class="stat-card">
+         <div class="stat-card">
           <div class="stat-icon" style="background:#fce7f3;color:#ec4899">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
           </div>
@@ -157,12 +148,21 @@
           </div>
         </div>
         <div class="stat-card">
-          <div class="stat-icon" style="background:#fee2e2;color:#dc2626">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+          <div class="stat-icon" style="background:#fee2e2;color:#ef4444">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h18v18H3zM9 14l3 3 5-5"/></svg>
           </div>
           <div>
-            <div class="stat-value">PKR {{ number_format($totalExpense ?? 0, 2) }}</div>
-            <div class="stat-label">Total Expense</div>
+            <div class="stat-value">PKR {{ number_format($totalRefund ?? 0, 2) }}</div>
+            <div class="stat-label">Total Refund</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background:#d1fae5;color:#10b981">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          </div>
+          <div>
+            <div class="stat-value">PKR {{ number_format($actualSale ?? 0, 2) }}</div>
+            <div class="stat-label">Actual Sale</div>
           </div>
         </div>
         <div class="stat-card">
@@ -174,7 +174,7 @@
             <div class="stat-label">Total Earning</div>
           </div>
         </div>
-        <div class="stat-card">
+             <div class="stat-card">
           <div class="stat-icon" style="background:#fef08a;color:#ca8a04">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
           </div>
@@ -192,7 +192,7 @@
           </div>
           <div class="table-wrap">
             <table class="table" id="recentSalesTable">
-              <thead><tr><th>Invoice#</th><th>Customer</th><th>Amount</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Invoice#</th><th>Customer</th><th>Amount</th><th>Date</th><th>Status</th></tr></thead>
               <tbody id="recentSalesTbody">
                 @if(isset($recentSales) && count($recentSales) > 0)
                     @foreach($recentSales as $sale)
@@ -202,26 +202,22 @@
                       <td style="font-weight:600;color:var(--primary)">PKR {{ number_format($sale->grand_total, 2) }}</td>
                       <td>{{ $sale->created_at->format('d/m/Y') }}</td>
                       <td>
-                          @if($sale->due_amount > 0 && $sale->paid_amount == 0)
+                          @if($sale->status === 'refunded')
+                              <span class="badge" style="background:#FEE2E2;color:#EF4444;">Refunded</span>
+                          @elseif(strtolower($sale->payment_method) === 'ledger')
+                              <span class="badge" style="background:#e0f2fe;color:#0369a1;">Ledger</span>
+                          @elseif($sale->due_amount > 0 && $sale->paid_amount == 0)
                               <span class="badge badge-danger">Unpaid</span>
                           @elseif($sale->due_amount > 0 && $sale->paid_amount > 0)
                               <span class="badge badge-warning">Partial</span>
                           @else
-                              <span class="badge badge-success">Paid</span>
+                              <span class="badge" style="background:#D1FAE5;color:#10B981;">Paid</span>
                           @endif
-                      </td>
-                      <td>
-                          <button class="action-btn edit" style="color:var(--primary)" onclick="openEditInvoiceModal('{{ $sale->invoice_number }}')" title="Edit">
-                              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                          </button>
-                          <button class="action-btn" style="color:#0ea5e9; margin-left:5px;" onclick="loadInvoiceToPOS('{{ $sale->invoice_number }}')" title="Open in POS">
-                              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
-                          </button>
                       </td>
                     </tr>
                     @endforeach
                 @else
-                    <tr><td colspan="6" class="empty-cell">No sales yet</td></tr>
+                    <tr><td colspan="5" class="empty-cell">No sales yet</td></tr>
                 @endif
               </tbody>
             </table>
