@@ -6,7 +6,7 @@
 <!-- DASHBOARD -->
     <div class="page" id="page-dashboard">
     
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(450px, 1fr)); gap: 20px; margin-bottom: 20px;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; margin-bottom: 20px;">
           @if(isset($subscription) && $subscription)
           <div class="card h-100" style="border-left: 4px solid #4f46e5; background: linear-gradient(90deg, #f8faff 0%, #ffffff 100%);">
               <div class="card-body" style="padding: 1rem 1.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 15px;">
@@ -92,7 +92,7 @@
           </div>
       </div>
 
-      <div class="stat-grid" id="dashStats">
+      <div class="stat-grid" id="dashStats" style="grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));">
         <div class="stat-card">
           <div class="stat-icon" style="background:#e6f0ff;color:#0066cc">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>
