@@ -57,7 +57,7 @@ class SyncDatabase extends Command
             }
         }
 
-        $tables = ['categories', 'suppliers', 'customers', 'medicines', 'sales', 'sale_items', 'expenses', 'purchase_orders', 'purchase_order_items', 'staff', 'business_settings', 'print_settings'];
+        $tables = ['categories', 'suppliers', 'customers', 'medicines', 'sales', 'sale_items', 'expenses', 'purchase_orders', 'purchase_order_items', 'staff', 'business_settings', 'print_settings', 'customer_ledgers', 'supplier_ledgers'];
 
         foreach ($owners as $owner) {
             $userId = $owner->id;
@@ -79,6 +79,12 @@ class SyncDatabase extends Command
                 ->get();
                 
             if ($records->isNotEmpty()) {
+                if ($table === 'sales') {
+                    $records->transform(function ($item) {
+                        unset($item->customer_name);
+                        return $item;
+                    });
+                }
                 $payload[$table] = $records;
             }
         }

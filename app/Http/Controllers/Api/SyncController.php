@@ -88,7 +88,7 @@ class SyncController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Unauthorized: Sync Access Revoked by Super Admin.'], 403);
         }
         
-        $tables = ['categories', 'suppliers', 'customers', 'medicines', 'sales', 'expenses', 'purchase_orders', 'staff', 'business_settings', 'print_settings'];
+        $tables = ['categories', 'suppliers', 'customers', 'medicines', 'sales', 'expenses', 'purchase_orders', 'staff', 'business_settings', 'print_settings', 'customer_ledgers', 'supplier_ledgers'];
         $changes = [];
 
         foreach ($tables as $table) {
