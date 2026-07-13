@@ -27,7 +27,7 @@ class SyncController extends Controller
             foreach ($payload as $table => $records) {
                 foreach ($records as $record) {
                     // Security: Enforce correct tenant ID
-                    if (in_array($table, ['categories', 'medicines', 'suppliers', 'customers', 'sales', 'purchase_orders', 'staff', 'business_settings', 'print_settings'])) {
+                    if (in_array($table, ['categories', 'medicines', 'suppliers', 'customers', 'shifts', 'sales', 'purchase_orders', 'staff', 'business_settings', 'print_settings'])) {
                         $record['user_id'] = $userId;
                     } elseif ($table === 'expenses') {
                         $record['store_id'] = $userId;
@@ -88,7 +88,7 @@ class SyncController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Unauthorized: Sync Access Revoked by Super Admin.'], 403);
         }
         
-        $tables = ['categories', 'suppliers', 'customers', 'medicines', 'sales', 'expenses', 'purchase_orders', 'staff', 'business_settings', 'print_settings', 'customer_ledgers', 'supplier_ledgers'];
+        $tables = ['categories', 'suppliers', 'customers', 'medicines', 'shifts', 'sales', 'expenses', 'purchase_orders', 'staff', 'business_settings', 'print_settings', 'customer_ledgers', 'supplier_ledgers'];
         $changes = [];
 
         foreach ($tables as $table) {
