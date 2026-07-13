@@ -40,6 +40,7 @@
         <div style="display: flex; gap: 10px;">
           <button class="btn btn-outline btn-sm" onclick="openAddBalanceModal()" style="border: 1px solid var(--primary); color: var(--primary); background: transparent;">Add Balance</button>
           <button class="btn btn-primary btn-sm" onclick="openReceivePaymentModal()">Receive Payment</button>
+          <button class="btn btn-outline btn-sm" onclick="openRefundCashModal()" style="border: 1px solid #ef4444; color: #ef4444; background: transparent;">Refund Cash</button>
         </div>
       </div>
       
@@ -130,6 +131,38 @@
     <div class="modal-footer">
       <button type="button" class="btn btn-ghost" onclick="closeAddBalanceModal()">Cancel</button>
       <button type="submit" form="addBalanceForm" class="btn btn-primary" id="abSubmitBtn">Add Balance</button>
+    </div>
+  </div>
+</div>
+
+<!-- Refund Cash Modal -->
+<div class="modal-overlay hidden" id="refundCashModal" style="z-index: 1060;">
+  <div class="modal" style="max-width: 400px; width: 100%;">
+    <div class="modal-header">
+      <h3 style="color: #ef4444;">Refund Cash</h3>
+      <button class="modal-close" onclick="closeRefundCashModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 15px;">This will deduct cash from your drawer and increase the customer's balance (reduce their advance).</p>
+      <form id="refundCashForm" onsubmit="submitRefundCash(event)">
+        <input type="hidden" id="rcCustomerId">
+        <div class="form-group">
+          <label>Amount (PKR)</label>
+          <input type="number" class="input" id="rcAmount" step="0.01" min="1" required>
+        </div>
+        <div class="form-group">
+          <label>Date</label>
+          <input type="date" class="input" id="rcDate" required>
+        </div>
+        <div class="form-group form-full">
+          <label>Notes (Optional)</label>
+          <textarea class="input" id="rcNotes" rows="2" placeholder="e.g. Return of advance"></textarea>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-ghost" onclick="closeRefundCashModal()">Cancel</button>
+      <button type="submit" form="refundCashForm" class="btn" style="background: #ef4444; color: white;" id="rcSubmitBtn">Refund Cash</button>
     </div>
   </div>
 </div>

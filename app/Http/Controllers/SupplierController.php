@@ -62,9 +62,11 @@ class SupplierController extends Controller
         $balance = $lastLedger ? $lastLedger->balance : 0;
         
         $newBalance = $balance - $request->amount;
+        $activeShift = \App\Models\Shift::where('status', 'open')->where('staff_id', session('staff_id'))->first();
 
         $ledger = \App\Models\SupplierLedger::create([
             'supplier_id' => $id,
+            'shift_id' => $activeShift ? $activeShift->id : null,
             'date' => $request->date,
             'type' => 'payment',
             'reference_id' => 'PAY-' . time(),
@@ -88,9 +90,11 @@ class SupplierController extends Controller
         $balance = $lastLedger ? $lastLedger->balance : 0;
         
         $newBalance = $balance + $request->amount;
+        $activeShift = \App\Models\Shift::where('status', 'open')->where('staff_id', session('staff_id'))->first();
 
         $ledger = \App\Models\SupplierLedger::create([
             'supplier_id' => $id,
+            'shift_id' => $activeShift ? $activeShift->id : null,
             'date' => $request->date,
             'type' => 'receipt',
             'reference_id' => 'REC-' . time(),

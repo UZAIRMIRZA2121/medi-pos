@@ -3380,6 +3380,61 @@ async function submitAddBalance(e) {
   }
 }
 
+function openRefundCashModal() {
+  if (!currentLedgerCustomerId) return;
+  document.getElementById('rcCustomerId').value = currentLedgerCustomerId;
+  document.getElementById('rcAmount').value = '';
+  document.getElementById('rcDate').value = new Date().toISOString().split('T')[0];
+  document.getElementById('rcNotes').value = '';
+  document.getElementById('refundCashModal').classList.remove('hidden');
+}
+
+function closeRefundCashModal() {
+  document.getElementById('refundCashModal').classList.add('hidden');
+}
+
+async function submitRefundCash(e) {
+  e.preventDefault();
+  const id = document.getElementById('rcCustomerId').value;
+  const data = {
+    amount: document.getElementById('rcAmount').value,
+    date: document.getElementById('rcDate').value,
+    notes: document.getElementById('rcNotes').value
+  };
+  
+  const btn = document.getElementById('rcSubmitBtn');
+  btn.disabled = true;
+  btn.textContent = 'Processing...';
+  
+  try {
+    const res = await fetch('/customers/' + id + '/ledger/refund', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+      },
+      body: JSON.stringify(data)
+    });
+    
+    if (res.ok) {
+      toast('Refund processed successfully!', 'success');
+      closeRefundCashModal();
+      // Reload customer data and ledger
+      await syncData();
+      const c = store.get('customers').find(x => x.id == id);
+      if (c) openLedger(id, c.name);
+    } else {
+      const err = await res.json();
+      toast(err.message || 'Error processing refund', 'error');
+    }
+  } catch (err) {
+    toast('Error processing refund', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Refund Cash';
+  }
+}
+
 function closeCustModal() { document.getElementById('custModal').classList.add('hidden'); }
 
 async function saveCustomer() {
@@ -4785,5 +4840,66 @@ async function submitSupplierReceive(id, data) {
     } catch (e) {
         console.error(e);
         toast('An error occurred', 'error');
+    }
+}
+
+// Wallet Transfer Modal Logic
+async function openWalletTransferModal() {
+    try {
+        const res = await fetch('/api/wallets');
+        if (!res.ok) throw new Error('Failed to load wallets');
+        const data = await res.json();
+        const select = document.getElementById('walletTransferWalletId');
+        select.innerHTML = '<option value="">-- Choose Wallet --</option>';
+        data.wallets.forEach(w => {
+            select.innerHTML += `<option value="${w.id}">${w.name} (Balance: PKR ${parseFloat(w.balance).toFixed(2)})</option>`;
+        });
+        
+        document.getElementById('walletTransferAmount').value = '';
+        document.getElementById('walletTransferNotes').value = '';
+        document.getElementById('walletTransferType').value = 'in'; // default Cash Out
+        
+        document.getElementById('walletTransferModal').classList.remove('hidden');
+    } catch (e) {
+        toast(e.message, 'error');
+    }
+}
+
+function closeWalletTransferModal() {
+    document.getElementById('walletTransferModal').classList.add('hidden');
+}
+
+async function submitWalletTransfer() {
+    const btn = document.getElementById('walletTransferBtn');
+    btn.disabled = true;
+    btn.textContent = 'Processing...';
+
+    const payload = {
+        type: document.getElementById('walletTransferType').value,
+        wallet_id: document.getElementById('walletTransferWalletId').value,
+        amount: document.getElementById('walletTransferAmount').value,
+        description: document.getElementById('walletTransferNotes').value
+    };
+
+    try {
+        const res = await fetch('/api/wallets/transfer', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+            },
+            body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'Transfer failed');
+
+        toast(data.message, 'success');
+        closeWalletTransferModal();
+    } catch (e) {
+        toast(e.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Transfer Cash';
     }
 }

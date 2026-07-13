@@ -15,4 +15,9 @@ class SupplierLedger extends Model
     {
         return $this->belongsTo(Supplier::class);
     }
+
+    public function shift()
+    {
+        return $this->belongsTo(Shift::class);
+    }
 }

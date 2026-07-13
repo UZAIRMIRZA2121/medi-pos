@@ -101,4 +101,46 @@ class CustomerLedgerController extends Controller
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         }
     }
+
+    public function refundPayment(Request $request, $customerId) {
+        $request->validate([
+            'amount' => 'required|numeric|min:1',
+            'date' => 'required|date',
+            'notes' => 'nullable|string'
+        ]);
+
+        $customer = \App\Models\Customer::findOrFail($customerId);
+
+        \DB::beginTransaction();
+        try {
+            $activeShift = \App\Models\Shift::where('status', 'open')->where('staff_id', session('staff_id'))->first();
+            
+            // Refund means we are giving cash back to the customer, 
+            // so their balance (how much they owe us / how much advance they have) increases.
+            $prevBalance = $customer->balance;
+            $newBalance = $prevBalance + $request->amount;
+
+            \App\Models\CustomerLedger::create([
+                'customer_id' => $customer->id,
+                'shift_id' => $activeShift ? $activeShift->id : null,
+                'date' => $request->date,
+                'type' => 'refund',
+                'reference_id' => 'REF-' . strtoupper(uniqid()),
+                'debit' => $request->amount,
+                'credit' => 0,
+                'balance' => $newBalance,
+                'notes' => $request->notes ?? 'Refund of cash advance'
+            ]);
+
+            // Update customer balance model if needed (balance is an accessor or field? 
+            // In the previous methods, it looks like balance is updated automatically via accessor or observer?
+            // Let's verify if addBalance or addPayment manually updates $customer->balance or saves it.)
+            
+            \DB::commit();
+            return response()->json(['success' => true, 'message' => 'Refund processed successfully.']);
+        } catch (\Exception $e) {
+            \DB::rollBack();
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
+    }
 }

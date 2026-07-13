@@ -87,6 +87,7 @@ Route::middleware(['auth', 'role:store', 'subscription.active'])->group(function
     Route::get('/customers/{customer}/ledger', [App\Http\Controllers\CustomerLedgerController::class, 'index'])->name('customers.ledger')->middleware('privilege:customers');
     Route::post('/customers/{customer}/ledger/payment', [App\Http\Controllers\CustomerLedgerController::class, 'addPayment'])->name('customers.ledger.payment')->middleware('privilege:customers');
     Route::post('/customers/{customer}/ledger/add-balance', [App\Http\Controllers\CustomerLedgerController::class, 'addBalance'])->name('customers.ledger.add_balance')->middleware('privilege:customers');
+    Route::post('/customers/{customer}/ledger/refund', [App\Http\Controllers\CustomerLedgerController::class, 'refundPayment'])->name('customers.ledger.refund')->middleware('privilege:customers');
     Route::resource('staff', App\Http\Controllers\StaffController::class)->middleware('privilege:staff');
     
     Route::get('/alerts', [App\Http\Controllers\AlertController::class, 'index'])->name('alerts.index')->middleware('privilege:alerts');
@@ -175,6 +176,11 @@ Route::middleware(['auth', 'subscription.active'])->group(function () {
         Route::post('/api/suppliers/{id}/receive', [App\Http\Controllers\SupplierController::class, 'storeReceivePayment']);
         Route::get('/api/customers', [App\Http\Controllers\CustomerController::class, 'apiIndex']);
         Route::get('/api/sales', [App\Http\Controllers\SaleController::class, 'apiIndex']);
+        
+        // Wallets
+        Route::get('/api/wallets', [App\Http\Controllers\WalletController::class, 'index']);
+        Route::post('/api/wallets/transfer', [App\Http\Controllers\WalletController::class, 'transfer']);
+
         Route::post('/api/sales/{id}/refund', [App\Http\Controllers\SaleController::class, 'refund'])->middleware('privilege:pos');
         Route::post('/api/sales/{id}/edit', [App\Http\Controllers\SaleController::class, 'editInvoice'])->middleware('privilege:pos');
         Route::get('/api/expenses', [App\Http\Controllers\ExpenseController::class, 'apiIndex']);

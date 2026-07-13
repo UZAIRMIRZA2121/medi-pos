@@ -149,9 +149,10 @@
               <button class="btn btn-outline btn-full" id="holdBillBtn" onclick="holdBill()">Hold Bill</button>
             </div>
             <button class="btn btn-ghost btn-full" onclick="clearCart()" style="margin-top: 8px;">Clear Cart</button>
-            <div style="margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px;">
+            <div style="margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 6px;">
               <button class="btn btn-outline btn-full" onclick="viewActiveShiftSummary()" style="border-color: #10b981; color: #10b981; font-weight:600; font-size:11px; padding: 6px 2px;" type="button">Summary</button>
               <button class="btn btn-outline btn-full" onclick="openPosExpenseModal()" style="border-color: #f59e0b; color: #f59e0b; font-weight:600; font-size:11px; padding: 6px 2px;" type="button">Expense</button>
+              <button class="btn btn-outline btn-full" onclick="openWalletTransferModal()" style="border-color: #3b82f6; color: #3b82f6; font-weight:600; font-size:11px; padding: 6px 2px;" type="button">Wallets</button>
               <button class="btn btn-outline btn-full" onclick="openCloseShiftModal()" style="border-color: #ef4444; color: #ef4444; font-weight:600; font-size:11px; padding: 6px 2px;" type="button">Close Shift</button>
             </div>
             <label style="display:flex; align-items:center; justify-content:center; gap:8px; margin-top:12px; font-size:13px; cursor:pointer; color:var(--text-muted)">
@@ -280,23 +281,28 @@
                     document.getElementById('summaryOpeningCash').textContent = 'PKR ' + s.opening_balance.toFixed(2);
                     document.getElementById('summaryCashSales').textContent = 'PKR ' + s.cash_sales.toFixed(2);
                     document.getElementById('summaryCustomerPayments').textContent = 'PKR ' + s.customer_cash_payments.toFixed(2);
-                    document.getElementById('summaryRefundsPaid').textContent = 'PKR ' + (s.refunds_paid || 0).toFixed(2);
+                    if(document.getElementById('summarySupplierReceipts'))                    document.getElementById('summarySupplierReceipts').textContent = 'PKR ' + s.supplier_payments_received.toFixed(2);
+                    
+                    if (document.getElementById('summaryWalletIn')) {
+                        document.getElementById('summaryWalletIn').textContent = 'PKR ' + (s.cash_received_from_wallets || 0).toFixed(2);
+                    }
+                    if (document.getElementById('summaryWalletOut')) {
+                        document.getElementById('summaryWalletOut').textContent = 'PKR ' + (s.cash_sent_to_wallets || 0).toFixed(2);
+                    }
+
+                    document.getElementById('summaryRefundsPaid').textContent = 'PKR ' + s.refunds_paid.toFixed(2);
+                    if(document.getElementById('summaryCustomerRefundsPaid')) document.getElementById('summaryCustomerRefundsPaid').textContent = 'PKR ' + (s.customer_refunds_paid || 0).toFixed(2);
+                    if(document.getElementById('summarySupplierPayments')) document.getElementById('summarySupplierPayments').textContent = 'PKR ' + (s.supplier_payments_paid || 0).toFixed(2);
                     document.getElementById('summaryCashExpenses').textContent = 'PKR ' + s.expenses_paid.toFixed(2);
                     document.getElementById('summaryExpectedCash').textContent = 'PKR ' + s.expected_cash.toFixed(2);
-                    document.getElementById('summaryCardSales').textContent = 'PKR ' + s.card_sales.toFixed(2);
-                    document.getElementById('summaryOnlineSales').textContent = 'PKR ' + s.online_sales.toFixed(2);
-                    document.getElementById('summaryCustomerCardPayments').textContent = 'PKR ' + (s.customer_card_payments || 0).toFixed(2);
-                    document.getElementById('summaryCustomerOnlinePayments').textContent = 'PKR ' + (s.customer_online_payments || 0).toFixed(2);
-                    document.getElementById('summaryLedgerSales').textContent = 'PKR ' + (s.ledger_sales || 0).toFixed(2);
-                    document.getElementById('summaryLedgerPayments').textContent = 'PKR ' + (s.ledger_payments || 0).toFixed(2);
-                    document.getElementById('summaryLedgerCharges').textContent = 'PKR ' + (s.ledger_charges || 0).toFixed(2);
+                    if(document.getElementById('summaryCardSales')) document.getElementById('summaryCardSales').textContent = 'PKR ' + s.card_sales.toFixed(2);
+                    if(document.getElementById('summaryOnlineSales')) document.getElementById('summaryOnlineSales').textContent = 'PKR ' + s.online_sales.toFixed(2);
+                    if(document.getElementById('summaryCustomerOnlinePayments')) document.getElementById('summaryCustomerOnlinePayments').textContent = 'PKR ' + (s.customer_online_payments || 0).toFixed(2);
+                    if(document.getElementById('summaryCustomerCardPayments')) document.getElementById('summaryCustomerCardPayments').textContent = 'PKR ' + (s.customer_card_payments || 0).toFixed(2);
+                    if(document.getElementById('summaryLedgerSales')) document.getElementById('summaryLedgerSales').textContent = 'PKR ' + (s.ledger_sales || 0).toFixed(2);
                     
-                    const netVal = s.ledger_net || 0;
-                    const netEl = document.getElementById('summaryLedgerNet');
-                    if (netEl) {
-                        netEl.textContent = (netVal > 0 ? '+' : (netVal < 0 ? '-' : '')) + ' PKR ' + Math.abs(netVal).toFixed(2);
-                        netEl.style.color = netVal > 0 ? '#ef4444' : (netVal < 0 ? '#10b981' : 'inherit');
-                    }
+                    const totalSale = s.cash_sales + s.card_sales + s.online_sales + (s.ledger_sales || 0);
+                    if(document.getElementById('summaryTotalSale')) document.getElementById('summaryTotalSale').textContent = 'PKR ' + totalSale.toFixed(2);
                     
                     document.getElementById('shiftSummaryModal').classList.remove('hidden');
                 } else {

@@ -549,8 +549,32 @@
             <td style="text-align: right; font-weight: 700; color: #10b981;" id="summaryCustomerPayments">PKR 0.00</td>
         </tr>
         <tr style="height: 35px;">
-            <td style="color: #ef4444; font-weight: 500;">(-) Refunds Paid (Cash):</td>
+            <td style="color: #10b981; font-weight: 500;">(+) Supplier Receipts (Cash):</td>
+            <td style="text-align: right; font-weight: 700; color: #10b981;" id="summarySupplierReceipts">PKR 0.00</td>
+        </tr>
+        <tr style="height: 35px;">
+            <td style="color: #10b981; font-weight: 500;">(+) Cash Received from Wallets:</td>
+            <td style="text-align: right; font-weight: 700; color: #10b981;" id="summaryWalletIn">PKR 0.00</td>
+        </tr>
+        <tr style="height: 35px;">
+            <td style="color: #ef4444; font-weight: 500;">(-) Sales Refunds Paid (Cash):</td>
             <td style="text-align: right; font-weight: 700; color: #ef4444;" id="summaryRefundsPaid">PKR 0.00</td>
+        </tr>
+        <tr style="height: 35px;">
+            <td style="color: #ef4444; font-weight: 500;">(-) Expenses Paid (Cash):</td>
+            <td style="text-align: right; font-weight: 700; color: #ef4444;" id="summaryExpensesPaid">PKR 0.00</td>
+        </tr>
+        <tr style="height: 35px;">
+            <td style="color: #ef4444; font-weight: 500;">(-) Cash Sent to Wallets (Withdrawals):</td>
+            <td style="text-align: right; font-weight: 700; color: #ef4444;" id="summaryWalletOut">PKR 0.00</td>
+        </tr>
+        <tr style="height: 35px;">
+            <td style="color: #ef4444; font-weight: 500;">(-) Customer Refunds Paid (Cash):</td>
+            <td style="text-align: right; font-weight: 700; color: #ef4444;" id="summaryCustomerRefundsPaid">PKR 0.00</td>
+        </tr>
+        <tr style="height: 35px;">
+            <td style="color: #ef4444; font-weight: 500;">(-) Supplier Payments (Cash):</td>
+            <td style="text-align: right; font-weight: 700; color: #ef4444;" id="summarySupplierPayments">PKR 0.00</td>
         </tr>
         <tr style="height: 35px; border-bottom: 1px solid var(--border-color);">
             <td style="color: #ef4444; font-weight: 500;">(-) Expenses Paid (Cash):</td>
@@ -561,43 +585,23 @@
             <td style="text-align: right; color: var(--text-color);" id="summaryExpectedCash">PKR 0.00</td>
         </tr>
         <tr style="height: 35px; border-top: 1px solid var(--border-color);">
-            <td colspan="2" style="padding-top: 15px; font-weight: 700; font-size: 0.85rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px;">Digital & Credit Transactions</td>
+            <td style="color: #10b981; font-weight: 500;">(+) Online Sales:</td>
+            <td style="text-align: right; font-weight: 600; color: #10b981;" id="summaryOnlineSales">PKR 0.00</td>
         </tr>
-        <tr style="height: 32px;">
-            <td style="color: var(--text-muted);">Card Sales:</td>
-            <td style="text-align: right; font-weight: 600;" id="summaryCardSales">PKR 0.00</td>
-        </tr>
-        <tr style="height: 32px;">
-            <td style="color: var(--text-muted);">Online Sales:</td>
-            <td style="text-align: right; font-weight: 600;" id="summaryOnlineSales">PKR 0.00</td>
-        </tr>
-        <tr style="height: 32px;">
-            <td style="color: var(--text-muted);">Customer Ledger Payments (Card):</td>
-            <td style="text-align: right; font-weight: 600; color: #10b981;" id="summaryCustomerCardPayments">PKR 0.00</td>
-        </tr>
-        <tr style="height: 32px;">
-            <td style="color: var(--text-muted);">Customer Ledger Payments (Online):</td>
+        <tr style="height: 35px;">
+            <td style="color: #10b981; font-weight: 500;">(+) Customer Ledger Payments (Online):</td>
             <td style="text-align: right; font-weight: 600; color: #10b981;" id="summaryCustomerOnlinePayments">PKR 0.00</td>
         </tr>
-        <tr style="height: 32px;">
-            <td style="color: var(--text-muted);">Sales Charged to Ledger (Credit):</td>
-            <td style="text-align: right; font-weight: 600; color: #ef4444;" id="summaryLedgerSales">PKR 0.00</td>
+        <tr style="height: 35px;">
+            <td style="color: #10b981; font-weight: 500;">(+) Customer Ledger Sales (Credit):</td>
+            <td style="text-align: right; font-weight: 600; color: #10b981;" id="summaryLedgerSales">PKR 0.00</td>
         </tr>
-        <tr style="height: 35px; border-top: 1px solid var(--border-color);">
-            <td colspan="2" style="padding-top: 15px; font-weight: 700; font-size: 0.85rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px;">Customer Ledger Summary</td>
+
+        <tr style="height: 45px; font-weight: 800; font-size: 1.05rem; border-top: 2px solid var(--border-color);">
+            <td style="color: var(--primary);">(=) Total Sale (Cash + Card + Online + Ledger):</td>
+            <td style="text-align: right; color: var(--primary);" id="summaryTotalSale">PKR 0.00</td>
         </tr>
-        <tr style="height: 32px;">
-            <td style="color: var(--text-muted);">Total Ledger Payments Received:</td>
-            <td style="text-align: right; font-weight: 600; color: #10b981;" id="summaryLedgerPayments">PKR 0.00</td>
-        </tr>
-        <tr style="height: 32px;">
-            <td style="color: var(--text-muted);">Total Credit Sales/Charges:</td>
-            <td style="text-align: right; font-weight: 600; color: #ef4444;" id="summaryLedgerCharges">PKR 0.00</td>
-        </tr>
-        <tr style="height: 32px;">
-            <td style="color: var(--text-muted);">Net Ledger Balance Change:</td>
-            <td style="text-align: right; font-weight: 700;" id="summaryLedgerNet">PKR 0.00</td>
-        </tr>
+
       </table>
     </div>
     <div class="modal-footer">
@@ -755,6 +759,44 @@
           </tbody>
         </table>
       </div>
+    </div>
+  </div>
+</div>
+<!-- Wallet Transfer Modal -->
+<div class="modal-overlay hidden" id="walletTransferModal" style="z-index: 1250;">
+  <div class="modal" style="width: 400px; max-width: 95vw;">
+    <div class="modal-header" style="border-bottom: 1px solid var(--primary);">
+      <h3>Cash Transfer (Wallets)</h3>
+      <button class="modal-close" onclick="closeWalletTransferModal()">&times;</button>
+    </div>
+    <div class="modal-body" style="padding: 15px;">
+      <form id="walletTransferForm" onsubmit="event.preventDefault(); submitWalletTransfer();">
+        <div class="form-group" style="margin-bottom: 10px;">
+          <label style="font-weight: 500; font-size: 0.9rem;">Action</label>
+          <select id="walletTransferType" class="input w-full" style="padding: 8px;">
+            <option value="in">Send Cash to Wallet (Withdrawal)</option>
+            <option value="out">Receive Cash from Wallet (Deposit)</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom: 10px;">
+          <label style="font-weight: 500; font-size: 0.9rem;">Select Wallet</label>
+          <select id="walletTransferWalletId" class="input w-full" style="padding: 8px;" required>
+            <option value="">-- Choose Wallet --</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom: 10px;">
+          <label style="font-weight: 500; font-size: 0.9rem;">Amount (PKR)</label>
+          <input type="number" id="walletTransferAmount" class="input w-full" placeholder="e.g. 5000" min="0.01" step="0.01" style="padding: 8px;" required>
+        </div>
+        <div class="form-group" style="margin-bottom: 15px;">
+          <label style="font-weight: 500; font-size: 0.9rem;">Notes (Optional)</label>
+          <input type="text" id="walletTransferNotes" class="input w-full" placeholder="Reason for transfer" style="padding: 8px;">
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button type="button" class="btn btn-ghost" onclick="closeWalletTransferModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="walletTransferBtn">Transfer Cash</button>
+        </div>
+      </form>
     </div>
   </div>
 </div>

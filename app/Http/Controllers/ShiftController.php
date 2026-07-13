@@ -157,7 +157,10 @@ class ShiftController extends Controller
 
         $ledgerSales = Sale::where('shift_id', $shift->id)
             ->where('status', '!=', 'refunded')
-            ->sum('due_amount');
+            ->get()
+            ->sum(function($sale) {
+                return max(0, $sale->grand_total - $sale->paid_amount);
+            });
 
         $ledgerPayments = \App\Models\CustomerLedger::where('shift_id', $shift->id)
             ->sum('credit');
@@ -170,7 +173,27 @@ class ShiftController extends Controller
         $refundsPaid = \App\Models\SaleRefund::where('shift_id', $shift->id)
             ->sum('amount');
 
-        $expectedCash = $shift->opening_balance + $cashSales + $customerCashPayments - $refundsPaid - $expensesPaid;
+        $supplierPaymentsPaid = \App\Models\SupplierLedger::where('shift_id', $shift->id)
+            ->where('type', 'payment')
+            ->sum('debit');
+
+        $supplierPaymentsReceived = \App\Models\SupplierLedger::where('shift_id', $shift->id)
+            ->where('type', 'receipt')
+            ->sum('credit');
+
+        $customerRefundsPaid = \App\Models\CustomerLedger::where('shift_id', $shift->id)
+            ->where('type', 'refund')
+            ->sum('debit');
+
+        $cashReceivedFromWallets = \App\Models\WalletTransaction::where('shift_id', $shift->id)
+            ->where('type', 'out') // 'out' of wallet = 'in' to drawer
+            ->sum('amount');
+
+        $cashSentToWallets = \App\Models\WalletTransaction::where('shift_id', $shift->id)
+            ->where('type', 'in') // 'in' to wallet = 'out' of drawer
+            ->sum('amount');
+
+        $expectedCash = $shift->opening_balance + $cashSales + $customerCashPayments + $supplierPaymentsReceived + $cashReceivedFromWallets - $refundsPaid - $customerRefundsPaid - $expensesPaid - $supplierPaymentsPaid - $cashSentToWallets;
 
         return [
             'opening_balance' => (float)$shift->opening_balance,
@@ -186,6 +209,11 @@ class ShiftController extends Controller
             'ledger_net' => (float)$ledgerNet,
             'expenses_paid' => (float)$expensesPaid,
             'refunds_paid' => (float)$refundsPaid,
+            'customer_refunds_paid' => (float)$customerRefundsPaid,
+            'supplier_payments_paid' => (float)$supplierPaymentsPaid,
+            'supplier_payments_received' => (float)$supplierPaymentsReceived,
+            'cash_received_from_wallets' => (float)$cashReceivedFromWallets,
+            'cash_sent_to_wallets' => (float)$cashSentToWallets,
             'expected_cash' => (float)$expectedCash,
             'total_sales' => (float)($cashSales + $cardSales + $onlineSales),
             'total_customer_payments' => (float)($customerCashPayments + $customerCardPayments + $customerOnlinePayments),

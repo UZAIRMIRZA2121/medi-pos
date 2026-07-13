@@ -57,7 +57,7 @@ class PurchaseOrderController extends Controller
             }
             $order->update(['status' => 'received']);
 
-            $activeShiftId = session('staff_id') ? \App\Models\Shift::where('status', 'open')->where('staff_id', session('staff_id'))->value('id') : null;
+            $activeShiftId = \App\Models\Shift::where('status', 'open')->where('staff_id', session('staff_id'))->value('id');
 
             $details = [];
             foreach ($order->items as $item) {
@@ -67,14 +67,14 @@ class PurchaseOrderController extends Controller
             }
             $descStr = 'Items: ' . implode(', ', $details);
 
-            \App\Models\Expense::create([
-                'store_id' => auth()->id(),
-                'shift_id' => $activeShiftId,
-                'name' => 'Purchase Order ' . $order->order_number . ' (' . ($order->supplier->name ?? 'Supplier') . ')',
-                'amount' => $order->total_amount,
-                'desc' => $descStr,
-                'status' => 'pending'
-            ]);
+            // \App\Models\Expense::create([
+            //     'store_id' => auth()->id(),
+            //     'shift_id' => $activeShiftId,
+            //     'name' => 'Purchase Order ' . $order->order_number . ' (' . ($order->supplier->name ?? 'Supplier') . ')',
+            //     'amount' => $order->total_amount,
+            //     'desc' => $descStr,
+            //     'status' => 'pending'
+            // ]);
 
             if ($order->supplier_id) {
                 $lastLedger = \App\Models\SupplierLedger::where('supplier_id', $order->supplier_id)
@@ -83,18 +83,34 @@ class PurchaseOrderController extends Controller
 
                 $paidAmount = $request->input('paid_amount', 0);
                 $creditAmount = $order->total_amount; // amount owed to supplier for purchase
-                $newBalance = $prevBalance + $creditAmount - $paidAmount;
+                $newBalance = $prevBalance + $creditAmount;
 
                 \App\Models\SupplierLedger::create([
                     'supplier_id' => $order->supplier_id,
+                    'shift_id' => $activeShiftId,
                     'date' => date('Y-m-d'),
                     'type' => 'purchase',
                     'reference_id' => $order->order_number,
                     'credit' => $creditAmount,
-                    'debit' => $paidAmount,
+                    'debit' => 0,
                     'balance' => $newBalance,
-                    'notes' => 'Purchase Order Received. Paid: ' . $paidAmount
+                    'notes' => 'Purchase Order Received'
                 ]);
+
+                if ($paidAmount > 0) {
+                    $newBalance = $newBalance - $paidAmount;
+                    \App\Models\SupplierLedger::create([
+                        'supplier_id' => $order->supplier_id,
+                        'shift_id' => $activeShiftId,
+                        'date' => date('Y-m-d'),
+                        'type' => 'payment',
+                        'reference_id' => $order->order_number,
+                        'credit' => 0,
+                        'debit' => $paidAmount,
+                        'balance' => $newBalance,
+                        'notes' => 'Paid for Purchase Order ' . $order->order_number
+                    ]);
+                }
             }
 
             \Illuminate\Support\Facades\DB::commit();
