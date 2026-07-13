@@ -57,7 +57,7 @@ class SyncDatabase extends Command
             }
         }
 
-        $tables = ['categories', 'suppliers', 'customers', 'medicines', 'shifts', 'sales', 'sale_items', 'expenses', 'purchase_orders', 'purchase_order_items', 'staff', 'business_settings', 'print_settings', 'customer_ledgers', 'supplier_ledgers'];
+        $tables = ['categories', 'suppliers', 'customers', 'medicines', 'shifts', 'sales', 'sale_items', 'expenses', 'purchase_orders', 'purchase_order_items', 'staff', 'business_settings', 'print_settings', 'customer_ledgers', 'supplier_ledgers', 'customer_payments', 'medicine_returns', 'sale_refunds'];
 
         foreach ($owners as $owner) {
             $userId = $owner->id;

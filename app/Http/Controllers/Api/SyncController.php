@@ -27,18 +27,27 @@ class SyncController extends Controller
             foreach ($payload as $table => $records) {
                 foreach ($records as $record) {
                     // Security: Enforce correct tenant ID
-                    if (in_array($table, ['categories', 'medicines', 'suppliers', 'customers', 'shifts', 'sales', 'purchase_orders', 'staff', 'business_settings', 'print_settings'])) {
+                    if (in_array($table, ['categories', 'medicines', 'suppliers', 'customers', 'shifts', 'sales', 'purchase_orders', 'staff', 'business_settings', 'print_settings', 'medicine_returns'])) {
                         $record['user_id'] = $userId;
                     } elseif ($table === 'expenses') {
                         $record['store_id'] = $userId;
                     }
 
-                    $exists = DB::table($table)->where('id', $record['id'])->exists();
-                    
-                    if ($exists) {
-                        DB::table($table)->where('id', $record['id'])->update($record);
+                    if (in_array($table, ['business_settings', 'print_settings'])) {
+                        $exists = DB::table($table)->where('user_id', $userId)->exists();
+                        unset($record['id']); // Avoid ID conflicts for 1-to-1 tables
+                        if ($exists) {
+                            DB::table($table)->where('user_id', $userId)->update($record);
+                        } else {
+                            DB::table($table)->insert($record);
+                        }
                     } else {
-                        DB::table($table)->insert($record);
+                        $exists = DB::table($table)->where('id', $record['id'])->exists();
+                        if ($exists) {
+                            DB::table($table)->where('id', $record['id'])->update($record);
+                        } else {
+                            DB::table($table)->insert($record);
+                        }
                     }
                 }
             }
@@ -88,7 +97,7 @@ class SyncController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Unauthorized: Sync Access Revoked by Super Admin.'], 403);
         }
         
-        $tables = ['categories', 'suppliers', 'customers', 'medicines', 'shifts', 'sales', 'expenses', 'purchase_orders', 'staff', 'business_settings', 'print_settings', 'customer_ledgers', 'supplier_ledgers'];
+        $tables = ['categories', 'suppliers', 'customers', 'medicines', 'shifts', 'sales', 'expenses', 'purchase_orders', 'staff', 'business_settings', 'print_settings', 'medicine_returns'];
         $changes = [];
 
         foreach ($tables as $table) {
@@ -135,6 +144,58 @@ class SyncController extends Controller
             ->get();
         if ($poItems->isNotEmpty()) {
             $changes['purchase_order_items'] = $poItems;
+        }
+
+        $custLedgers = DB::table('customer_ledgers')
+            ->join('customers', 'customer_ledgers.customer_id', '=', 'customers.id')
+            ->where('customers.user_id', $userId)
+            ->where(function($q) use ($lastSync) {
+                $q->whereNull('customer_ledgers.last_synced_at')
+                  ->orWhere('customer_ledgers.updated_at', '>', $lastSync);
+            })
+            ->select('customer_ledgers.*')
+            ->get();
+        if ($custLedgers->isNotEmpty()) {
+            $changes['customer_ledgers'] = $custLedgers;
+        }
+
+        $suppLedgers = DB::table('supplier_ledgers')
+            ->join('suppliers', 'supplier_ledgers.supplier_id', '=', 'suppliers.id')
+            ->where('suppliers.user_id', $userId)
+            ->where(function($q) use ($lastSync) {
+                $q->whereNull('supplier_ledgers.last_synced_at')
+                  ->orWhere('supplier_ledgers.updated_at', '>', $lastSync);
+            })
+            ->select('supplier_ledgers.*')
+            ->get();
+        if ($suppLedgers->isNotEmpty()) {
+            $changes['supplier_ledgers'] = $suppLedgers;
+        }
+
+        $custPayments = DB::table('customer_payments')
+            ->join('customers', 'customer_payments.customer_id', '=', 'customers.id')
+            ->where('customers.user_id', $userId)
+            ->where(function($q) use ($lastSync) {
+                $q->whereNull('customer_payments.last_synced_at')
+                  ->orWhere('customer_payments.updated_at', '>', $lastSync);
+            })
+            ->select('customer_payments.*')
+            ->get();
+        if ($custPayments->isNotEmpty()) {
+            $changes['customer_payments'] = $custPayments;
+        }
+
+        $saleRefunds = DB::table('sale_refunds')
+            ->join('sales', 'sale_refunds.sale_id', '=', 'sales.id')
+            ->where('sales.user_id', $userId)
+            ->where(function($q) use ($lastSync) {
+                $q->whereNull('sale_refunds.last_synced_at')
+                  ->orWhere('sale_refunds.updated_at', '>', $lastSync);
+            })
+            ->select('sale_refunds.*')
+            ->get();
+        if ($saleRefunds->isNotEmpty()) {
+            $changes['sale_refunds'] = $saleRefunds;
         }
 
         return response()->json([
