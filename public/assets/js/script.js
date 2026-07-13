@@ -2971,6 +2971,27 @@ document.addEventListener('DOMContentLoaded', () => {
   if (ms) ms.addEventListener('input', renderMedicines);
   const mf = document.getElementById('medCatFilter');
   if (mf) mf.addEventListener('change', renderMedicines);
+
+  // Auto-calculate Purchase Price from Sale Price using Purchase Discount
+  const mps = document.getElementById('medPackSale');
+  const mpp = document.getElementById('medPackPurchase');
+  const mppLabel = document.getElementById('medPackPurchaseLabel');
+  
+  if (mps && mpp) {
+      const disc = window.businessSettings ? parseFloat(window.businessSettings.purchase_discount) || 0 : 0;
+      
+      if (mppLabel && disc > 0) {
+          mppLabel.textContent = `Purchase Price Per Pack (-${disc}%)`;
+      }
+
+      mps.addEventListener('input', () => {
+          const salePrice = parseFloat(mps.value) || 0;
+          if (salePrice > 0 && disc > 0) {
+              const pp = salePrice - (salePrice * (disc / 100));
+              mpp.value = pp.toFixed(2);
+          }
+      });
+  }
 });
 
 // ============================================================

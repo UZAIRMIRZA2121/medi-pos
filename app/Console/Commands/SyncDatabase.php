@@ -118,14 +118,22 @@ class SyncDatabase extends Command
         // 2. PULL CLOUD CHANGES TO LOCAL
         // ==========================================
         $this->info("Pulling cloud changes...");
-        // Get the latest last_synced_at across all tables to ask the cloud for anything newer
         $latestSync = '1970-01-01 00:00:00';
         foreach ($tables as $table) {
-            $max = DB::table($table)->max('last_synced_at');
+            if (in_array($table, ['categories', 'medicines', 'suppliers', 'customers', 'shifts', 'sales', 'purchase_orders', 'staff', 'business_settings', 'print_settings', 'medicine_returns'])) {
+                $max = DB::table($table)->where('user_id', $userId)->max('last_synced_at');
+            } elseif ($table === 'expenses') {
+                $max = DB::table($table)->where('store_id', $userId)->max('last_synced_at');
+            } else {
+                continue; // Skip tables without direct user_id to prevent bleeding timestamps from other users
+            }
+
             if ($max && $max > $latestSync) {
                 $latestSync = $max;
             }
         }
+
+        $this->info("Requesting changes from cloud since: {$latestSync} (User ID: {$userId})");
 
         try {
             $response = Http::get($apiUrl . '/sync/pull', [
@@ -140,25 +148,43 @@ class SyncDatabase extends Command
                 if (!empty($changes)) {
                     DB::beginTransaction();
                     try {
-                        foreach ($changes as $table => $records) {
+                        DB::statement('SET FOREIGN_KEY_CHECKS=0;');
+                        
+                        foreach ($tables as $table) {
+                            if (!isset($changes[$table])) {
+                                continue;
+                            }
+                            $records = $changes[$table];
+                            
                             foreach ($records as $record) {
                                 // Important: We cast it to array because it comes back as array from JSON
                                 $recordArr = (array) $record;
                                 $recordArr['last_synced_at'] = now(); // mark as synced
 
-                                $exists = DB::table($table)->where('id', $recordArr['id'])->exists();
-                                
-                                if ($exists) {
-                                    DB::table($table)->where('id', $recordArr['id'])->update($recordArr);
+                                if (in_array($table, ['business_settings', 'print_settings'])) {
+                                    $exists = DB::table($table)->where('user_id', $recordArr['user_id'])->exists();
+                                    unset($recordArr['id']); // Avoid ID conflicts for 1-to-1 tables
+                                    if ($exists) {
+                                        DB::table($table)->where('user_id', $recordArr['user_id'])->update($recordArr);
+                                    } else {
+                                        DB::table($table)->insert($recordArr);
+                                    }
                                 } else {
-                                    DB::table($table)->insert($recordArr);
+                                    $exists = DB::table($table)->where('id', $recordArr['id'])->exists();
+                                    if ($exists) {
+                                        DB::table($table)->where('id', $recordArr['id'])->update($recordArr);
+                                    } else {
+                                        DB::table($table)->insert($recordArr);
+                                    }
                                 }
                             }
                         }
+                        DB::statement('SET FOREIGN_KEY_CHECKS=1;');
                         DB::commit();
                         $this->info("Pull applied successfully.");
                     } catch (\Exception $e) {
                         DB::rollBack();
+                        DB::statement('SET FOREIGN_KEY_CHECKS=1;');
                         $this->error("Error applying pulled data: " . $e->getMessage());
                     }
                 } else {

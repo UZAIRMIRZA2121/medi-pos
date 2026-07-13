@@ -49,6 +49,10 @@
         qr_code: @json($businessSetting->payment_qr_code ?? null),
         dosage_card_lang: @json($printSetting->dosage_card_lang ?? 'urdu')
     };
+
+    window.businessSettings = {
+        purchase_discount: @json($businessSetting->purchase_discount ?? 0)
+    };
 </script>
 
 <!-- WhatsApp Floating Button -->

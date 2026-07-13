@@ -10,6 +10,7 @@ class BusinessSetting extends Model
         'user_id',
         'tax',
         'discount',
+        'purchase_discount',
         'auto_print',
         'payment_qr_code',
         'fbr_enabled',

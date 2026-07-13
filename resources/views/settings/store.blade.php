@@ -27,8 +27,8 @@
 
             <form action="{{ route('settings.store.store') }}" method="POST" enctype="multipart/form-data">
               @csrf
-              <div style="display: flex; gap: 15px; margin-bottom: 20px;">
-                <div class="form-group" style="flex: 1;">
+              <div style="display: flex; gap: 15px; margin-bottom: 20px; flex-wrap: wrap;">
+                <div class="form-group" style="flex: 1; min-width: 200px;">
                   <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Tax (%)</label>
                   <input type="number" name="tax" class="input w-full" value="{{ old('tax', $settings->tax) }}" min="0" max="100" step="0.01" required>
                   @error('tax')
@@ -36,10 +36,18 @@
                   @enderror
                 </div>
 
-                <div class="form-group" style="flex: 1;">
-                  <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Default Discount (%)</label>
+                <div class="form-group" style="flex: 1; min-width: 200px;">
+                  <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Default Sale Discount (%)</label>
                   <input type="number" name="discount" class="input w-full" value="{{ old('discount', $settings->discount) }}" min="0" max="100" step="0.01" required>
                   @error('discount')
+                    <span style="color: red; font-size: 12px;">{{ $message }}</span>
+                  @enderror
+                </div>
+
+                <div class="form-group" style="flex: 1; min-width: 200px;">
+                  <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Purchase Discount (%)</label>
+                  <input type="number" name="purchase_discount" class="input w-full" value="{{ old('purchase_discount', $settings->purchase_discount ?? 0) }}" min="0" max="100" step="0.01" required>
+                  @error('purchase_discount')
                     <span style="color: red; font-size: 12px;">{{ $message }}</span>
                   @enderror
                 </div>

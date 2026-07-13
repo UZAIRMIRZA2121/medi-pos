@@ -27,6 +27,7 @@ class StoreSettingController extends Controller
         $request->validate([
             'tax' => 'required|numeric|min:0|max:100',
             'discount' => 'required|numeric|min:0|max:100',
+            'purchase_discount' => 'nullable|numeric|min:0|max:100',
             'payment_qr_code' => 'nullable|image|mimes:jpeg,png,jpg,svg|max:2048',
             'fbr_pos_id' => 'nullable|string|max:255',
             'fbr_token' => 'nullable|string|max:255',
@@ -35,6 +36,7 @@ class StoreSettingController extends Controller
         $data = [
             'tax' => $request->tax, 
             'discount' => $request->discount,
+            'purchase_discount' => $request->purchase_discount ?? 0,
             'auto_print' => $request->has('auto_print'),
             'fbr_enabled' => $request->has('fbr_enabled'),
             'fbr_pos_id' => $request->fbr_pos_id,

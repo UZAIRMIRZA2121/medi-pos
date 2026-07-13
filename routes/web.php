@@ -119,7 +119,7 @@ Route::middleware(['auth', 'subscription.active'])->group(function () {
     // Manual Sync for Local POS
     Route::post('/manual-sync', function () {
         $userId = \Illuminate\Support\Facades\Auth::id() ?? (\App\Models\User::first()->id ?? 1);
-        $apiUrl = env('CLOUD_API_URL', 'https://medipos.msons-shop.com/api');
+        $apiUrl = env('CLOUD_API_URL', 'https://medipos.pk.mutech-studio.com/api');
 
         \Illuminate\Support\Facades\Log::info("====================================");
         \Illuminate\Support\Facades\Log::info("Manual Sync Triggered for User ID: {$userId}");
@@ -142,12 +142,13 @@ Route::middleware(['auth', 'subscription.active'])->group(function () {
                 \Illuminate\Support\Facades\Log::info("Artisan command finished with exit code: {$exitCode}");
 
                 if ($exitCode === 0) {
-                    \Illuminate\Support\Facades\Log::info("Manual Sync Completed Successfully!");
-                    return back()->with('success', 'Sync Completed Successfully!');
+                    $output = \Illuminate\Support\Facades\Artisan::output();
+                    \Illuminate\Support\Facades\Log::info("Manual Sync Completed Successfully! Output: {$output}");
+                    return back()->with('success', "Sync Completed Successfully!")->with('sync_output', $output);
                 } else {
                     $output = \Illuminate\Support\Facades\Artisan::output();
                     \Illuminate\Support\Facades\Log::error("sync:run failed. Output: {$output}");
-                    return back()->with('error', 'Sync Failed. Please check logs for details.');
+                    return back()->with('error', "Sync Failed. Please check console for details.")->with('sync_output', $output);
                 }
             } else {
                  \Illuminate\Support\Facades\Log::warning("Access Denied by Live Server or Invalid Response.");
