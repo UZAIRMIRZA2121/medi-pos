@@ -79,12 +79,6 @@ class SyncDatabase extends Command
                 ->get();
                 
             if ($records->isNotEmpty()) {
-                if ($table === 'sales') {
-                    $records->transform(function ($item) {
-                        unset($item->customer_name);
-                        return $item;
-                    });
-                }
                 $payload[$table] = $records;
             }
         }
