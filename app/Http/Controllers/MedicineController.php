@@ -79,9 +79,16 @@ class MedicineController extends Controller
         $alternatives = $request->input('alternatives', []);
         unset($data['alternatives']);
         
-        // Allow changing stock manually from edit medicine form
-        // unset($data['stock_quantity']);
-        // unset($data['pack_stock_quantity']);
+        // Only update stock if pack_stock_quantity actually changed from the form
+        if (isset($data['pack_stock_quantity']) && $data['pack_stock_quantity'] == $medicine->pack_stock_quantity) {
+            unset($data['stock_quantity']);
+            unset($data['pack_stock_quantity']);
+        } else if (isset($data['pack_stock_quantity'])) {
+            // Adjust total stock_quantity based on the difference in packs to preserve loose items
+            $diffPacks = $data['pack_stock_quantity'] - $medicine->pack_stock_quantity;
+            $itemsPerPack = isset($data['items_per_pack']) ? $data['items_per_pack'] : $medicine->items_per_pack;
+            $data['stock_quantity'] = $medicine->stock_quantity + ($diffPacks * $itemsPerPack);
+        }
 
         $medicine->update($data);
         $medicine->alternatives()->sync($alternatives);

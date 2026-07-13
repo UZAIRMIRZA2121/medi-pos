@@ -1,0 +1,78 @@
+Medi-POS: Mukammal User Manual aur Guide (Roman Urdu Documentation)
+Yeh dastavez aap ko Medi-POS software ko istemal karne aur us ke tamam features (khaas tor par Cash Flow aur Ledgers) ko samajhne mein madad de ga.
+
+1. Point of Sale (POS) System ka Istemal
+   POS screen woh jagah hai jahan se aap dukaan ki rozmarrah ki sales manage karte hain.
+
+Bill Banana: Aap barcode scan kar ke ya dawa ka naam search kar ke usay cart mein daal sakte hain.
+Payment Methods: Jab aap 'Checkout' par click karte hain to aap ke paas 4 options aate hain:
+Cash: Customer ne naqd raqam di.
+Card: Credit/Debit Card ke zariye.
+Online: JazzCash, Easypaisa ya Bank Transfer.
+Ledger (Udhar): Agar customer udhar kar raha ho to aap yeh option select kar ke customer ka naam choose karte hain.
+Hold Bill: Agar ek customer counter par khara hai aur usay mazeed cheezen leni hain to aap us ka bill Hold kar sakte hain taa ke doosre customers ko serve kiya ja sake. Baad mein 'Held Bills' button se aap purana bill wapas la sakte hain.
+
+2. Shift Management aur Cash Flow
+   Software ka sab se aham hissa Cash Flow hai jo aap ke Cash Drawer ka ek ek rupiya track karta hai.
+
+Open Shift
+Jab bhi koi cashier dukaan par aata hai to woh ek nayi shift open karta hai. Usay batana hota hai ke is waqt drawer mein kitne paise mojood hain (Opening Balance).
+
+Active Shift Cash Flow
+POS screen par 'Summary' button dabane se aap ko live cash flow nazar aata hai. Har line ka matlab yeh hai:
+
+(+) Opening Cash Balance: Woh raqam jo shift shuru karte waqt drawer mein thi.
+(+) Cash Sales: Woh raqam jo aaj cash sales se hasil hui. (Is mein online ya udhar sales shamil nahin hotin.)
+(+) Customer Cash Payments: Woh raqam jo purane customers ne apna udhar cash mein ada kiya.
+(+) Supplier Receipts (Cash): Agar kisi supplier ne aap ko cash wapas kiya ho.
+(+) Cash Received from Wallets: Agar aap ne apne personal ya bank wallet se paise nikal kar drawer mein daale hon.
+(-) Sales Refunds Paid (Cash): Agar kisi customer ne dawa wapas ki aur aap ne usay cash refund diya.
+(-) Expenses Paid (Cash): Dukaan ke rozmarrah ke kharchay (jaise chai, bijli ka bill) jo drawer se ada kiye gaye.
+(-) Supplier Payments (Cash): Maal khareedne par supplier ko drawer se di gayi cash payment.
+(-) Cash Sent to Wallets (Withdrawals): Owner ne apne zaati istemal ya profit ke liye drawer se jo paise nikale.
+
+IMPORTANT
+
+(=) Expected Cash in Drawer: Upar batayi gayi tamam (+) raqam ko jama kar ke aur tamam (-) raqam ko minus karne ke baad jo raqam bache usay Expected Cash kehte hain. Shift close karte waqt drawer mein mojood asal cash is raqam se bilkul match karna chahiye.
+
+Close Shift
+Jab cashier ki duty khatam ho to woh shift close karta hai. Agar Expected Cash aur drawer mein mojood asal cash mein farq ho to woh Difference system mein record ho jata hai.
+
+3. Customers aur Suppliers ke Ledgers
+   Ledger ka Usool
+   Software mein ledgers ka hisaab bohat wazeh hai:
+
+Jab customer udhar leta hai to us ka balance barhta hai.
+Jab aap supplier se maal udhar khareedte hain to supplier ka balance barhta hai.
+
+Edge Case: Baghair Shift Payment Wasool Karna
+Agar dukaan band ho (koi shift open na ho) aur aap kisi customer se udhar ke paise le lein to aap Customer Ledger mein ja kar 'Add Payment' kar sakte hain.
+
+Yeh paise kahan jayenge?
+Chunke shift band hai, system is raqam ko drawer ke cash mein shamil nahin kare ga. System yeh assume kare ga ke yeh paise aap ne jeb mein rakh liye hain ya seedha bank mein deposit kar diye hain.
+Agar aap woh paise drawer mein daalte hain to agli subah jab shift open karein to Opening Balance mein us raqam ko khud shamil kar ke likhein taa ke drawer ka hisaab theek rahe.
+
+4. Personal Paise Nikalna (Wallets & Cash Transfers)
+   Agar Owner drawer mein se zaati istemal ke liye 5,000 rupay nikalta hai to usay kabhi bhi 'Expense' (business ke kharchay) mein nahin daalna chahiye, warna profit kam nazar aaye ga.
+
+Tareeqa:
+POS screen par 'Wallets' ke neelay button par click karein.
+Action: 'Send Cash to Wallet (Withdrawal)' select karein.
+Wallet: 'Owner Personal Wallet' select karein.
+Amount enter kar ke transfer kar dein.
+
+Faida:
+Is se drawer ka cash foran kam ho jaye ga (Expected Cash theek rahe ga), lekin yeh paise business ke expenses mein shamil nahin honge, jis se profit report 100% theek rahe gi.
+
+5. Purchase Orders aur Inventory
+   Jab maal khatam ho raha ho to aap suppliers ko Purchase Order (PO) bana kar bhej sakte hain.
+
+Order Banana:
+'Purchase Orders' menu mein ja kar naya order banayein. Is se inventory foran update nahin hoti.
+
+Mark as Received:
+Jab maal dukaan par aa jaye to 'Mark Received' par click karein. Yahan aap se poocha jaye ga ke kitne paise abhi de rahe hain (Amount Paid Now)?
+Agar aap cash payment karte hain to yeh raqam foran aap ki current active shift ke drawer se minus ho jaye gi aur Shift Summary mein 'Supplier Payments (Cash)' ke saamne nazar aaye gi.
+
+Khulasa
+Medi-POS mukammal tor par International Accounting Standards ko madde nazar rakh kar design kiya gaya hai. Yeh drawer ke cash aur ledgers ko bilkul alag aur mehfooz rakhta hai taa ke owner aur cashier ke darmiyan hisaab kitaab mein kabhi koi ghalat fehmi paida na ho.
