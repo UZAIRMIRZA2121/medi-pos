@@ -149,11 +149,11 @@
               <button class="btn btn-outline btn-full" id="holdBillBtn" onclick="holdBill()">Hold Bill</button>
             </div>
             <button class="btn btn-ghost btn-full" onclick="clearCart()" style="margin-top: 8px;">Clear Cart</button>
-            <div style="margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 6px;">
-              <button class="btn btn-outline btn-full" onclick="viewActiveShiftSummary()" style="border-color: #10b981; color: #10b981; font-weight:600; font-size:11px; padding: 6px 2px;" type="button">Summary</button>
-              <button class="btn btn-outline btn-full" onclick="openPosExpenseModal()" style="border-color: #f59e0b; color: #f59e0b; font-weight:600; font-size:11px; padding: 6px 2px;" type="button">Expense</button>
-              <button class="btn btn-outline btn-full" onclick="openWalletTransferModal()" style="border-color: #3b82f6; color: #3b82f6; font-weight:600; font-size:11px; padding: 6px 2px;" type="button">Wallets</button>
-              <button class="btn btn-outline btn-full" onclick="openCloseShiftModal()" style="border-color: #ef4444; color: #ef4444; font-weight:600; font-size:11px; padding: 6px 2px;" type="button">Close Shift</button>
+            <div style="margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 4px;">
+              <button class="btn btn-outline btn-full" onclick="viewActiveShiftSummary()" style="border-color: #10b981; color: #10b981; font-weight:600; font-size:10px; padding: 6px 2px; white-space: normal; line-height: 1.1;" type="button">Summary</button>
+              <button class="btn btn-outline btn-full" onclick="openPosExpenseModal()" style="border-color: #f59e0b; color: #f59e0b; font-weight:600; font-size:10px; padding: 6px 2px; white-space: normal; line-height: 1.1;" type="button">Expense</button>
+              <button class="btn btn-outline btn-full" onclick="openWalletTransferModal()" style="border-color: #3b82f6; color: #3b82f6; font-weight:600; font-size:10px; padding: 6px 2px; white-space: normal; line-height: 1.1;" type="button">Wallets</button>
+              <button class="btn btn-outline btn-full" onclick="openCloseShiftModal()" style="border-color: #ef4444; color: #ef4444; font-weight:600; font-size:10px; padding: 6px 2px; white-space: normal; line-height: 1.1;" type="button">Close Shift</button>
             </div>
             <label style="display:flex; align-items:center; justify-content:center; gap:8px; margin-top:12px; font-size:13px; cursor:pointer; color:var(--text-muted)">
               <div class="custom-toggle">

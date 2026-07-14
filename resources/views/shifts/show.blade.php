@@ -92,12 +92,32 @@
                       <td style="text-align: right; font-weight: 600; color: #10b981;">PKR {{ number_format($summary['customer_cash_payments'], 2) }}</td>
                   </tr>
                   <tr style="height: 32px;">
-                      <td style="color: #ef4444; font-weight: 500;">(-) Refunds Paid (Cash):</td>
+                      <td style="color: #10b981; font-weight: 500;">(+) Supplier Receipts (Cash):</td>
+                      <td style="text-align: right; font-weight: 600; color: #10b981;">PKR {{ number_format($summary['supplier_payments_received'] ?? 0, 2) }}</td>
+                  </tr>
+                  <tr style="height: 32px;">
+                      <td style="color: #10b981; font-weight: 500;">(+) Cash Received from Wallets:</td>
+                      <td style="text-align: right; font-weight: 600; color: #10b981;">PKR {{ number_format($summary['cash_received_from_wallets'] ?? 0, 2) }}</td>
+                  </tr>
+                  <tr style="height: 32px;">
+                      <td style="color: #ef4444; font-weight: 500;">(-) Sales Refunds Paid (Cash):</td>
                       <td style="text-align: right; font-weight: 600; color: #ef4444;">PKR {{ number_format($summary['refunds_paid'] ?? 0, 2) }}</td>
                   </tr>
-                  <tr style="height: 32px; border-bottom: 1px solid var(--border-color);">
+                  <tr style="height: 32px;">
                       <td style="color: #ef4444; font-weight: 500;">(-) Expenses Paid (Cash):</td>
                       <td style="text-align: right; font-weight: 600; color: #ef4444;">PKR {{ number_format($summary['expenses_paid'], 2) }}</td>
+                  </tr>
+                  <tr style="height: 32px;">
+                      <td style="color: #ef4444; font-weight: 500;">(-) Cash Sent to Wallets (Withdrawals):</td>
+                      <td style="text-align: right; font-weight: 600; color: #ef4444;">PKR {{ number_format($summary['cash_sent_to_wallets'] ?? 0, 2) }}</td>
+                  </tr>
+                  <tr style="height: 32px;">
+                      <td style="color: #ef4444; font-weight: 500;">(-) Customer Refunds Paid (Cash):</td>
+                      <td style="text-align: right; font-weight: 600; color: #ef4444;">PKR {{ number_format($summary['customer_refunds_paid'] ?? 0, 2) }}</td>
+                  </tr>
+                  <tr style="height: 32px; border-bottom: 1px solid var(--border-color);">
+                      <td style="color: #ef4444; font-weight: 500;">(-) Supplier Payments (Cash):</td>
+                      <td style="text-align: right; font-weight: 600; color: #ef4444;">PKR {{ number_format($summary['supplier_payments_paid'] ?? 0, 2) }}</td>
                   </tr>
                   <tr style="height: 40px; font-weight: 700; font-size: 0.95rem;">
                       <td style="color: var(--text-color);">(=) Expected Cash in Hand:</td>
@@ -142,14 +162,24 @@
                       <td style="color: var(--text-muted); font-weight: 500;">Customer Card Payments:</td>
                       <td style="text-align: right; font-weight: 600;">PKR {{ number_format($summary['customer_card_payments'], 2) }}</td>
                   </tr>
-                  <tr style="height: 32px; border-bottom: 1px solid var(--border-color);">
+                  <tr style="height: 32px;">
                       <td style="color: var(--text-muted); font-weight: 500;">Customer Online Payments:</td>
                       <td style="text-align: right; font-weight: 600;">PKR {{ number_format($summary['customer_online_payments'], 2) }}</td>
                   </tr>
+                  <tr style="height: 32px; border-bottom: 1px solid var(--border-color);">
+                      <td style="color: var(--text-muted); font-weight: 500;">Customer Ledger Sales (Credit):</td>
+                      <td style="text-align: right; font-weight: 600;">PKR {{ number_format($summary['ledger_sales'] ?? 0, 2) }}</td>
+                  </tr>
                   <tr style="height: 40px; font-weight: 700; font-size: 0.95rem;">
-                      <td style="color: var(--text-color);">Total Digital Payments:</td>
+                      <td style="color: var(--text-color);">Total Digital/Credit Payments:</td>
                       <td style="text-align: right; color: #8b5cf6;">
-                          PKR {{ number_format($summary['card_sales'] + $summary['online_sales'] + $summary['customer_card_payments'] + $summary['customer_online_payments'], 2) }}
+                          PKR {{ number_format($summary['card_sales'] + $summary['online_sales'] + $summary['customer_card_payments'] + $summary['customer_online_payments'] + ($summary['ledger_sales'] ?? 0), 2) }}
+                      </td>
+                  </tr>
+                  <tr style="height: 45px; font-weight: 800; font-size: 1.05rem; border-top: 2px solid var(--border-color);">
+                      <td style="color: #3b82f6;">(=) Total Sale (Cash + Card + Online + Ledger):</td>
+                      <td style="text-align: right; color: #3b82f6;">
+                          PKR {{ number_format($summary['cash_sales'] + $summary['card_sales'] + $summary['online_sales'] + ($summary['ledger_sales'] ?? 0), 2) }}
                       </td>
                   </tr>
               </table>
