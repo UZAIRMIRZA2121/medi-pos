@@ -444,23 +444,23 @@
             </tr>
             <tr style="border-bottom: 1px solid var(--border);">
               <td style="padding: 12px 10px;"><strong>Arrow Keys</strong></td>
-              <td style="padding: 12px 10px; color: var(--text-muted);">Navigate up, down, left, and right through the Medicine grid.</td>
+              <td style="padding: 12px 10px; color: var(--text-muted);">Navigate up and down through the Search Dropdown or Cart Items.</td>
             </tr>
             <tr style="border-bottom: 1px solid var(--border);">
-              <td style="padding: 12px 10px;"><strong>Enter</strong> <small>(on Medicine)</small></td>
-              <td style="padding: 12px 10px; color: var(--text-muted);">Add the currently highlighted medicine to the cart. Press multiple times to increase quantity.</td>
+              <td style="padding: 12px 10px;"><strong>Enter</strong> <small>(in Search)</small></td>
+              <td style="padding: 12px 10px; color: var(--text-muted);">Add the currently highlighted medicine from the dropdown to the cart.</td>
             </tr>
             <tr style="border-bottom: 1px solid var(--border);">
-              <td style="padding: 12px 10px;"><strong>Backspace</strong> <small>(on Medicine)</small></td>
-              <td style="padding: 12px 10px; color: var(--text-muted);">Decrease the cart quantity of the highlighted medicine by 1.</td>
+              <td style="padding: 12px 10px;"><strong>Enter</strong> <small>(in Cart)</small></td>
+              <td style="padding: 12px 10px; color: var(--text-muted);">Select the quantity field of the highlighted item to quickly edit it.</td>
             </tr>
             <tr style="border-bottom: 1px solid var(--border);">
-              <td style="padding: 12px 10px;"><strong>Delete</strong> <small>(on Medicine)</small></td>
-              <td style="padding: 12px 10px; color: var(--text-muted);">Instantly remove the highlighted medicine from the cart completely.</td>
+              <td style="padding: 12px 10px;"><strong>Delete / Backspace</strong> <small>(in Cart)</small></td>
+              <td style="padding: 12px 10px; color: var(--text-muted);">Instantly remove the highlighted medicine from the cart.</td>
             </tr>
             <tr style="border-bottom: 1px solid var(--border);">
               <td style="padding: 12px 10px;"><strong>Esc</strong></td>
-              <td style="padding: 12px 10px; color: var(--text-muted);">Clear the search bar and reset the medicine grid.</td>
+              <td style="padding: 12px 10px; color: var(--text-muted);">Clear the search bar and close the dropdown menu.</td>
             </tr>
             <tr style="border-bottom: 1px solid var(--border);">
               <td style="padding: 12px 10px;"><strong>Ctrl</strong></td>

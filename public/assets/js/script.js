@@ -336,8 +336,10 @@ function renderPOS() {
 
   // Populate category select (dropdown)
   const catSel = document.getElementById('posCatFilter');
-  catSel.innerHTML = '<option value="">All Categories</option>' +
-    cats.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+  if (catSel) {
+    catSel.innerHTML = '<option value="">All Categories</option>' +
+      cats.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+  }
 
   const loadDataStr = sessionStorage.getItem('loadInvoiceData');
   if (loadDataStr) {
@@ -973,9 +975,20 @@ document.addEventListener('DOMContentLoaded', () => {
         e.preventDefault();
         const id = document.activeElement.getAttribute('data-id');
         if (id) {
+          const delIndex = index; // using the index variable already defined above
           removeFromCart(parseInt(id, 10));
-          // Focus search after delete
-          if (searchEl) searchEl.focus();
+          
+          // Re-evaluate rows after deletion
+          setTimeout(() => {
+            const newRows = Array.from(document.querySelectorAll('.cart-row'));
+            if (newRows.length === 0) {
+              if (searchEl) searchEl.focus();
+            } else if (delIndex > 0) {
+              newRows[delIndex - 1].focus();
+            } else {
+              newRows[0].focus();
+            }
+          }, 10);
         }
       }
       return;
