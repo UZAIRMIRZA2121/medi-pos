@@ -15,6 +15,38 @@
       }
       .pos-search-input {
         padding-right: 84px !important;
+        height: 54px;
+        font-size: 16px;
+        padding-left: 45px;
+        border-radius: var(--radius);
+      }
+      .pos-search-box .search-icon {
+        width: 20px;
+        height: 20px;
+        left: 15px;
+      }
+      .pos-search-voice {
+        width: 32px;
+        height: 32px;
+        top: 11px;
+      }
+      .pos-search-voice svg {
+        width: 20px;
+        height: 20px;
+      }
+      .pos-search-clear {
+        width: 24px;
+        height: 24px;
+        font-size: 16px;
+        right: 12px;
+        top: 15px;
+      }
+      .dropdown-item-hover:hover {
+        background: var(--primary-light) !important;
+      }
+      .cart-row:focus {
+        background: var(--primary-light) !important;
+        outline: none;
       }
     </style>
     <div class="page" id="page-pos">
@@ -38,18 +70,16 @@
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
                   </button>
                   <button type="button" class="pos-search-clear hidden" id="posSearchClear" onclick="clearPosSearch()">×</button>
+                  <div id="posSearchDropdown" class="hidden" style="position: absolute; top: 100%; left: 0; right: 0; max-height: 300px; overflow-y: auto; background: var(--surface); z-index: 1000; border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-md); margin-top: 4px;"></div>
                 </div>
-                <select id="posCatFilter" class="input input-sm" style="width:160px;flex-shrink:0">
-                  <option value="">All Categories</option>
-                </select>
+             
               </div>
-              <div class="pos-cat-tabs" id="posCatTabs"></div>
             </div>
 
             <!-- Notes + Customer row -->
             <div class="card" style="margin-bottom: 0;">
-              <div class="pos-bottom-row" style="flex-wrap: wrap; height: 100%; align-content: flex-start;">
-                <div class="form-group" style="flex:1; min-width: 45%;">
+              <div class="pos-bottom-row" style="display: flex; gap: 15px; align-items: flex-start;">
+                <div class="form-group" style="flex: 1; margin-bottom: 0;">
                   <label>Customer</label>
                   <div style="display: flex; gap: 4px;">
                     <select id="posCustomer" class="input" style="flex: 1;" onchange="renderCartSummary()">
@@ -58,7 +88,7 @@
                     <button type="button" id="posQuickCustomerBtn" class="btn btn-sm btn-outline" style="padding: 0 10px;" onclick="openQuickCustomerModal()" title="Quick Add Customer">+</button>
                   </div>
                 </div>
-                <div class="form-group" style="flex:1; min-width: 45%;">
+                <div class="form-group" style="flex: 1; margin-bottom: 0;">
                   <label>Payment Method</label>
                   <select id="posPayment" class="input">
                     <option value="cash">Cash</option>
@@ -66,7 +96,7 @@
                     <option value="online">Online Payment</option>
                   </select>
                 </div>
-                <div class="form-group" style="flex:1 1 100%; margin-top: 8px;">
+                <div class="form-group" style="flex: 1; margin-bottom: 0;">
                   <label>Invoice Notes</label>
                   <input type="text" id="posNotes" class="input" placeholder="Optional notes..."/>
                 </div>
@@ -74,22 +104,7 @@
             </div>
           </div>
 
-          <div class="pos-main-grid">
-            <!-- Medicine Grid -->
-            <div class="card" style="display: flex; flex-direction: column; height: 100%;">
-              <div class="pos-med-header">
-                <span id="posMedCount" class="pos-med-count">All medicines</span>
-                <div class="pos-view-toggle">
-                  <button class="view-btn active" id="viewGrid" onclick="setPosView('grid')" title="Grid view">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
-                  </button>
-                  <button class="view-btn" id="viewList" onclick="setPosView('list')" title="List view">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-                  </button>
-                </div>
-              </div>
-              <div id="posMedGrid" class="pos-med-grid" style="flex: 1; overflow-y: auto; max-height: 400px;"></div>
-            </div>
+          <div class="pos-main-grid" style="grid-template-columns: 1fr !important;">
 
             <!-- Cart -->
             <div class="card" style="display: flex; flex-direction: column; height: 100%;">

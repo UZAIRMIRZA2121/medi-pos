@@ -326,11 +326,13 @@ function renderPOS() {
   // Populate category tabs
   const cats = store.get('categories');
   const tabs = document.getElementById('posCatTabs');
-  tabs.innerHTML = `<button class="cat-tab active" data-cat="" onclick="filterPosCat(this,'')">All</button>` +
-    cats.map(c => {
-      const dot = c.color_tag ? `<span style="display:inline-block; width:10px; height:10px; border-radius:50%; background-color:${c.color_tag}; margin-right:6px;"></span>` : '';
-      return `<button class="cat-tab" data-cat="${c.id}" onclick="filterPosCat(this,${c.id})" style="--cat-color:${c.color_tag || '#ccc'}; display:flex; align-items:center;">${dot}${c.name}</button>`;
-    }).join('');
+  if (tabs) {
+    tabs.innerHTML = `<button class="cat-tab active" data-cat="" onclick="filterPosCat(this,'')">All</button>` +
+      cats.map(c => {
+        const dot = c.color_tag ? `<span style="display:inline-block; width:10px; height:10px; border-radius:50%; background-color:${c.color_tag}; margin-right:6px;"></span>` : '';
+        return `<button class="cat-tab" data-cat="${c.id}" onclick="filterPosCat(this,${c.id})" style="--cat-color:${c.color_tag || '#ccc'}; display:flex; align-items:center;">${dot}${c.name}</button>`;
+      }).join('');
+  }
 
   // Populate category select (dropdown)
   const catSel = document.getElementById('posCatFilter');
@@ -499,20 +501,20 @@ function startVoiceSearch() {
   recognition.start();
 }
 
+let currentSearchFocusIndex = -1;
 function renderMedGrid() {
-  let focusedMedId = null;
-  if (document.activeElement && (document.activeElement.classList.contains('med-card') || document.activeElement.classList.contains('med-row'))) {
-    const onclickAttr = document.activeElement.getAttribute('onclick');
-    if (onclickAttr) {
-      const match = onclickAttr.match(/addToCart\((\d+)\)/);
-      if (match) {
-        focusedMedId = match[1];
-      }
-    }
-  }
+  currentSearchFocusIndex = -1;
+  const dropdown = document.getElementById('posSearchDropdown');
+  if (!dropdown) return;
 
-  let meds = store.get('medicines');
   const q = posFilter.q.toLowerCase();
+  if (!q && !posFilter.catId) {
+    dropdown.classList.add('hidden');
+    dropdown.innerHTML = '';
+    return;
+  }
+  
+  let meds = store.get('medicines');
   if (q) meds = meds.filter(m =>
     m.name.toLowerCase().includes(q) ||
     (m.generic || '').toLowerCase().includes(q) ||
@@ -521,32 +523,46 @@ function renderMedGrid() {
   );
   if (posFilter.catId) meds = meds.filter(m => m.catId == posFilter.catId);
 
-  const countEl = document.getElementById('posMedCount');
-  countEl.textContent = q || posFilter.catId ? `${meds.length} result${meds.length !== 1 ? 's' : ''}` : `${meds.length} medicines`;
-
-  const grid = document.getElementById('posMedGrid');
-  grid.classList.toggle('list-view', posFilter.view === 'list');
+  dropdown.classList.remove('hidden');
 
   if (!meds.length) {
-    grid.innerHTML = `<div class="pos-no-results">
-      <div class="pos-no-results-icon">🔍</div>
-      <div style="font-weight:600;margin-bottom:4px">No medicines found</div>
-      <div style="font-size:12px">Try a different search or category</div>
-    </div>`;
+    dropdown.innerHTML = `<div style="padding: 16px; text-align: center; color: var(--text-muted);">No medicines found</div>`;
     return;
   }
 
-  if (posFilter.view === 'list') {
-    grid.innerHTML = meds.map(m => buildMedRow(m)).join('');
-  } else {
-    grid.innerHTML = meds.map(m => buildMedCard(m)).join('');
-  }
+  // Show up to 50 results to prevent massive DOM
+  dropdown.innerHTML = meds.slice(0, 50).map(m => {
+      const exp = isExpired(m.expiry);
+      const low = isLowStock(m);
+      const oos = m.stock <= 0 || exp;
+      
+      let onClickHtml = '';
+      if (!oos) {
+        onClickHtml = `onclick="selectSearchItem(${m.id})"`;
+      }
 
-  if (focusedMedId) {
-    const newEl = document.querySelector(`.med-card[onclick="addToCart(${focusedMedId})"], .med-row[onclick="addToCart(${focusedMedId})"]`);
-    if (newEl) newEl.focus();
-  }
+      return `<div style="padding: 10px 14px; border-bottom: 1px solid var(--border-light); cursor: pointer; display: flex; justify-content: space-between; align-items: center; transition: background 0.15s;" 
+           class="pos-dropdown-item ${oos ? 'opacity-50' : 'dropdown-item-hover'}"
+           data-name="${m.name.replace(/"/g, '&quot;')}"
+           ${onClickHtml}>
+        <div>
+          <div style="font-weight: 600; font-size: 14px; color: var(--text);">${m.name}</div>
+          ${m.generic ? `<div style="font-size: 11px; color: var(--text-muted);">${m.generic}</div>` : ''}
+        </div>
+        <div style="text-align: right;">
+          <div style="font-weight: 700; color: var(--primary);">${fmtCur(m.sale)}</div>
+          <div style="font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 4px; display: inline-block; background: ${oos ? '#fee2e2' : (low ? '#fef3c7' : '#d1fae5')}; color: ${oos ? '#991b1b' : (low ? '#92400e' : '#065f46')};">${oos ? 'Out of Stock' : (m.stock + ' in stock')}</div>
+        </div>
+      </div>`;
+  }).join('');
 }
+
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('.pos-search-box')) {
+    const dropdown = document.getElementById('posSearchDropdown');
+    if (dropdown) dropdown.classList.add('hidden');
+  }
+});
 
 function buildMedCard(m) {
   const exp = isExpired(m.expiry);
@@ -609,7 +625,62 @@ document.addEventListener('DOMContentLoaded', () => {
       clearTimeout(posSearchTimeout);
       posSearchTimeout = setTimeout(renderMedGrid, 150);
     });
+
+    posSearchEl.addEventListener('keydown', function(e) {
+      const dropdown = document.getElementById('posSearchDropdown');
+      if (!dropdown || dropdown.classList.contains('hidden')) return;
+      const items = dropdown.querySelectorAll('.pos-dropdown-item:not(.opacity-50)');
+      if (!items.length) return;
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        currentSearchFocusIndex++;
+        if (currentSearchFocusIndex >= items.length) currentSearchFocusIndex = -1;
+        updateSearchFocus(items);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        currentSearchFocusIndex--;
+        if (currentSearchFocusIndex < -1) currentSearchFocusIndex = items.length - 1;
+        updateSearchFocus(items);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (currentSearchFocusIndex >= 0 && currentSearchFocusIndex < items.length) {
+          items[currentSearchFocusIndex].click();
+        } else if (items.length > 0) {
+          // If none focused but user hits enter, add the first item
+          items[0].click();
+        }
+      }
+    });
+
+    function updateSearchFocus(items) {
+      items.forEach(item => {
+        item.style.background = '';
+      });
+      if (currentSearchFocusIndex >= 0 && currentSearchFocusIndex < items.length) {
+        items[currentSearchFocusIndex].style.background = 'var(--primary-light)';
+        items[currentSearchFocusIndex].scrollIntoView({ block: 'nearest' });
+      }
+    }
   }
+
+  window.selectSearchItem = function(medId) {
+    const searchEl = document.getElementById('posSearch');
+    if (searchEl) searchEl.value = '';
+    posFilter.q = '';
+    
+    addToCart(medId);
+    
+    const dropdown = document.getElementById('posSearchDropdown');
+    if (dropdown) {
+      dropdown.classList.add('hidden');
+      dropdown.innerHTML = '';
+    }
+    
+    // Hide clear button
+    const clearBtn = document.getElementById('posSearchClear');
+    if (clearBtn) clearBtn.classList.add('hidden');
+  };
 
   const catSel = document.getElementById('posCatFilter');
   if (catSel) {
@@ -866,70 +937,48 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    // Arrow Down or Right from search or body -> focus first med card
+    // Arrow Down or Right from search or body -> focus first cart row
     if ((e.key === 'ArrowDown' || e.key === 'ArrowRight') && (isSearchFocused || document.activeElement === document.body)) {
+      const dropdown = document.getElementById('posSearchDropdown');
+      if (dropdown && !dropdown.classList.contains('hidden') && e.key === 'ArrowDown') {
+        // Dropdown is visible and ArrowDown was pressed, do nothing (posSearchEl listener handles it)
+        return;
+      }
       e.preventDefault();
-      const firstCard = document.querySelector('.med-card, .med-row');
-      if (firstCard) firstCard.focus();
+      const firstRow = document.querySelector('.cart-row');
+      if (firstRow) firstRow.focus();
     }
 
-    // Grid Navigation
-    if (document.activeElement.classList.contains('med-card') || document.activeElement.classList.contains('med-row')) {
-      const cards = Array.from(document.querySelectorAll('.med-card, .med-row'));
-      const index = cards.indexOf(document.activeElement);
+    // Cart Navigation
+    if (document.activeElement.classList.contains('cart-row')) {
+      const rows = Array.from(document.querySelectorAll('.cart-row'));
+      const index = rows.indexOf(document.activeElement);
       
-      if (e.key === 'ArrowRight') {
+      if (e.key === 'ArrowDown') {
         e.preventDefault();
-        if (index < cards.length - 1) cards[index + 1].focus();
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        if (index > 0) cards[index - 1].focus();
-      } else if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        const isList = document.getElementById('posMedGrid').classList.contains('list-view');
-        if (isList) {
-           if (index < cards.length - 1) cards[index + 1].focus();
-        } else {
-           const containerWidth = document.getElementById('posMedGrid').clientWidth;
-           const cardWidth = document.activeElement.clientWidth + 10;
-           const cols = Math.floor(containerWidth / cardWidth) || 1;
-           if (index + cols < cards.length) cards[index + cols].focus();
-        }
+        if (index < rows.length - 1) rows[index + 1].focus();
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        const isList = document.getElementById('posMedGrid').classList.contains('list-view');
-        if (isList) {
-           if (index > 0) cards[index - 1].focus();
-           else if (searchEl) searchEl.focus();
-        } else {
-           const containerWidth = document.getElementById('posMedGrid').clientWidth;
-           const cardWidth = document.activeElement.clientWidth + 10;
-           const cols = Math.floor(containerWidth / cardWidth) || 1;
-           if (index - cols >= 0) cards[index - cols].focus();
-           else if (searchEl) searchEl.focus();
-        }
+        if (index > 0) rows[index - 1].focus();
+        else if (searchEl) searchEl.focus();
       } else if (e.key === 'Enter') {
         e.preventDefault();
-        document.activeElement.click(); // Triggers addToCart
-      } else if (e.key === 'Backspace') {
-        e.preventDefault();
-        const onclickAttr = document.activeElement.getAttribute('onclick');
-        if (onclickAttr) {
-          const match = onclickAttr.match(/addToCart\((\d+)\)/);
-          if (match) {
-            changeQty(parseInt(match[1], 10), -1);
-          }
+        // Focus the qty input inside this row
+        const qtyInput = document.activeElement.querySelector('.qty-display');
+        if (qtyInput) {
+          qtyInput.focus();
+          qtyInput.select();
         }
-      } else if (e.key === 'Delete') {
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();
-        const onclickAttr = document.activeElement.getAttribute('onclick');
-        if (onclickAttr) {
-          const match = onclickAttr.match(/addToCart\((\d+)\)/);
-          if (match) {
-            removeFromCart(parseInt(match[1], 10));
-          }
+        const id = document.activeElement.getAttribute('data-id');
+        if (id) {
+          removeFromCart(parseInt(id, 10));
+          // Focus search after delete
+          if (searchEl) searchEl.focus();
         }
       }
+      return;
     }
   });
 });
@@ -971,6 +1020,14 @@ function addToCart(medId) {
   renderCart();
   renderMedGrid();
   toast(`${med.name} added`, 'success');
+
+  setTimeout(() => {
+    const qtyInput = document.getElementById(`cart-qty-${medId}`);
+    if (qtyInput) {
+      qtyInput.focus();
+      qtyInput.select();
+    }
+  }, 50);
 }
 
 function showSimilarMedicinesModal(med, reason = 'out of stock') {
@@ -1359,7 +1416,7 @@ function renderCart() {
     return;
   }
   tbody.innerHTML = cart.map(item =>
-    `<tr>
+    `<tr class="cart-row" tabindex="0" data-id="${item.medId}">
       <td>
         <div style="font-weight:500">${item.name}</div>
         ${item.dosage ? `<div style="font-size:11px;color:var(--text-muted);font-style:italic">Dosage: ${item.dosage}</div>` : ''}
@@ -1369,7 +1426,7 @@ function renderCart() {
       <td>
         <div class="qty-control">
           <button class="qty-btn" onclick="changeQty(${item.medId}, -1)">−</button>
-          <input type="number" class="qty-display" style="border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 0; text-align: center; border-radius: 4px; height: 24px; width: 50px;" min="1" value="${item.qty}" onchange="setQty(${item.medId}, this.value)">
+          <input type="number" id="cart-qty-${item.medId}" class="qty-display" style="border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 0; text-align: center; border-radius: 4px; height: 24px; width: 50px;" min="1" value="${item.qty}" onchange="setQty(${item.medId}, this.value)" onkeydown="handleQtyKeydown(event, this, ${item.medId})">
           <button class="qty-btn" onclick="changeQty(${item.medId}, 1)">+</button>
         </div>
       </td>
@@ -1379,6 +1436,25 @@ function renderCart() {
   ).join('');
   renderCartSummary();
 }
+
+window.handleQtyKeydown = function(e, inputEl, medId) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    setQty(medId, inputEl.value);
+    document.getElementById('posSearch').focus();
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    inputEl.value = parseInt(inputEl.value || 0) + 1;
+    inputEl.select();
+  } else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    const val = parseInt(inputEl.value || 0);
+    if (val > 1) {
+      inputEl.value = val - 1;
+    }
+    inputEl.select();
+  }
+};
 
 function renderCartSummary() {
   const subtotal = cart.reduce((s, c) => s + c.sub, 0);
@@ -3148,7 +3224,61 @@ async function saveSupplier() {
       }
       closeSuppModal();
       await syncData();
+      
+      if (!editId) {
+          const suppliers = store.get('suppliers') || [];
+          const newSupp = suppliers.find(s => s.name === name && s.phone === phone);
+          if (newSupp && document.getElementById('medModal') && !document.getElementById('medModal').classList.contains('hidden')) {
+              document.getElementById('medSupplier').innerHTML = '<option value="">Select supplier</option>' + suppliers.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+              document.getElementById('medSupplier').value = newSupp.id;
+          }
+      }
   } catch(e) { toast('Error saving supplier', 'danger'); }
+}
+
+function openSuppModalQuick() {
+  document.getElementById('suppModalTitle').textContent = 'Add Supplier';
+  document.getElementById('suppId').value = '';
+  ['suppName','suppCompany','suppPhone','suppEmail','suppAddress','suppNotes'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('suppModal').classList.remove('hidden');
+  document.getElementById('suppModal').style.zIndex = '1060';
+}
+
+function openCatModalQuick() {
+  document.getElementById('catModalQuickTitle').textContent = 'Add Category';
+  document.getElementById('catQuickName').value = '';
+  document.getElementById('catQuickDesc').value = '';
+  document.getElementById('catQuickColor').value = '#00b4d8';
+  document.getElementById('catModalQuick').classList.remove('hidden');
+}
+
+function closeCatModalQuick() {
+  document.getElementById('catModalQuick').classList.add('hidden');
+}
+
+async function saveCategoryQuick() {
+  const name = document.getElementById('catQuickName').value.trim();
+  if (!name) { toast('Category name is required!', 'warning'); return; }
+  
+  const data = {
+    name,
+    description: document.getElementById('catQuickDesc').value.trim(),
+    color_tag: document.getElementById('catQuickColor').value
+  };
+  
+  try {
+      await api('/categories', 'POST', data);
+      toast('Category added!', 'success');
+      closeCatModalQuick();
+      await syncData();
+      
+      const cats = store.get('categories') || [];
+      const newCat = cats.find(c => c.name === name);
+      if (newCat && document.getElementById('medModal') && !document.getElementById('medModal').classList.contains('hidden')) {
+          document.getElementById('medCat').innerHTML = '<option value="">Select category</option>' + cats.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+          document.getElementById('medCat').value = newCat.id;
+      }
+  } catch(e) { toast('Error saving category', 'danger'); }
 }
 
 function deleteSupplier(id) {

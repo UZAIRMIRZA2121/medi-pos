@@ -10,7 +10,13 @@
       <div class="form-grid">
         <div class="form-group"><label>Medicine Name *</label><input type="text" id="medName" class="input" placeholder="Brand name"/></div>
         <div class="form-group"><label>Generic Name</label><input type="text" id="medGeneric" class="input" placeholder="Generic/Chemical name"/></div>
-        <div class="form-group"><label>Category *</label><select id="medCat" class="input"><option value="">Select category</option></select></div>
+        <div class="form-group">
+          <label>Category *</label>
+          <div style="display: flex; gap: 5px;">
+            <select id="medCat" class="input" style="flex: 1;"><option value="">Select category</option></select>
+            <button type="button" class="btn btn-primary" onclick="openCatModalQuick()" style="padding: 0 10px; font-weight: bold; border-radius: 4px; font-size: 1.2rem;">+</button>
+          </div>
+        </div>
         <div class="form-group"><label>Company / Brand</label><input type="text" id="medCompany" class="input" placeholder="Manufacturer"/></div>
         <div class="form-group"><label>Batch Number</label><input type="text" id="medBatch" class="input"/></div>
         <div class="form-group"><label>Barcode</label><input type="text" id="medBarcode" class="input"/></div>
@@ -22,7 +28,13 @@
         <div class="form-group"><label>Pack Stock Qty</label><input type="number" id="medPackStock" class="input" min="0"/></div>
         <div class="form-group"><label>Low Stock Level (Packs)</label><input type="number" id="medLowStock" class="input" min="0" value="10"/></div>
         <div class="form-group"><label>Items(Tabs,Caps,ml,...) Per Pack</label><input type="number" id="medItemsPerPack" class="input" min="1" value="1"/></div>
-        <div class="form-group"><label>Supplier</label><select id="medSupplier" class="input"><option value="">Select supplier</option></select></div>
+        <div class="form-group">
+          <label>Supplier</label>
+          <div style="display: flex; gap: 5px;">
+            <select id="medSupplier" class="input" style="flex: 1;"><option value="">Select supplier</option></select>
+            <button type="button" class="btn btn-primary" onclick="openSuppModalQuick()" style="padding: 0 10px; font-weight: bold; border-radius: 4px; font-size: 1.2rem;">+</button>
+          </div>
+        </div>
         <div class="form-group"><label>Manufacturing Date</label><input type="date" id="medMfg" class="input"/></div>
         <div class="form-group"><label>Expiry Date *</label><input type="date" id="medExpiry" class="input"/></div>
         <div class="form-group"><label>Rack / Shelf</label><input type="text" id="medRack" class="input" placeholder="e.g. A-1"/></div>
@@ -39,6 +51,27 @@
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeMedModal()">Cancel</button>
       <button class="btn btn-primary" onclick="saveMedicine()">Save Medicine</button>
+    </div>
+  </div>
+</div>
+
+<!-- Category Modal Quick -->
+<div class="modal-overlay hidden" id="catModalQuick" style="z-index: 1050;">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="catModalQuickTitle">Add Category</h3>
+      <button class="modal-close" onclick="closeCatModalQuick()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><label>Category Name *</label><input type="text" id="catQuickName" class="input" placeholder="e.g. Antibiotics"/></div>
+        <div class="form-group form-full"><label>Description</label><textarea id="catQuickDesc" class="input" rows="2"></textarea></div>
+        <div class="form-group"><label>Color Tag</label><input type="color" id="catQuickColor" class="input" value="#00b4d8" style="width:60px;height:40px;padding:4px;cursor:pointer"/></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-ghost" onclick="closeCatModalQuick()">Cancel</button>
+      <button type="button" class="btn btn-primary" onclick="saveCategoryQuick()">Save Category</button>
     </div>
   </div>
 </div>
