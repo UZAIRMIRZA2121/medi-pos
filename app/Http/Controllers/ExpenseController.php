@@ -98,6 +98,30 @@ class ExpenseController extends Controller
 
         return redirect()->route('expenses.index')->with('success', 'Expense deleted successfully.');
     }
+
+    public function updateStatus(Request $request, Expense $expense)
+    {
+        if ($expense->store_id !== Auth::id()) {
+            abort(403);
+        }
+
+        $request->validate(['status' => 'required|in:paid,pending']);
+        $expense->status = $request->status;
+        
+        if ($expense->status === 'paid') {
+            $expense->paid_at = now();
+        } else {
+            $expense->paid_at = null;
+        }
+        
+        $expense->save();
+
+        return response()->json([
+            'success' => true, 
+            'message' => 'Status updated',
+            'paid_at' => $expense->paid_at ? $expense->paid_at->format('Y-m-d H:i') : '-'
+        ]);
+    }
     public function apiIndex()
     {
         $expenses = Expense::where('store_id', Auth::id())->latest()->get();

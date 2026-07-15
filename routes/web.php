@@ -72,6 +72,7 @@ Route::middleware(['auth', 'role:store,cashier', 'subscription.active'])->group(
     Route::get('/shifts/{id}', [App\Http\Controllers\ShiftController::class, 'show'])->name('shifts.show')->middleware('privilege:pos');
 
     Route::resource('expenses', App\Http\Controllers\ExpenseController::class)->except(['create', 'show', 'edit'])->middleware('privilege:expenses');
+    Route::patch('/expenses/{expense}/status', [App\Http\Controllers\ExpenseController::class, 'updateStatus'])->name('expenses.updateStatus')->middleware('privilege:expenses');
     Route::get('/sales', [App\Http\Controllers\SaleController::class, 'index'])->name('sales.index')->middleware('privilege:sales_history');
     Route::get('/invoices', [App\Http\Controllers\SaleController::class, 'invoices'])->name('invoices.index')->middleware('privilege:invoices');
 

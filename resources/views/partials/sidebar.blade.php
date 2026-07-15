@@ -31,6 +31,11 @@
       <span class="brand-name" style="font-weight: 700; letter-spacing: -0.5px;">Medi<span style="color: #60A5FA;">POS</span></span>
       <span class="brand-sub">POS System</span>
     </div>
+    <button class="sidebar-collapse-btn" id="desktopSidebarCollapseBtn" aria-label="Toggle Sidebar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+        <path d="M15 18l-6-6 6-6"/>
+      </svg>
+    </button>
     <button class="sidebar-close" id="sidebarClose"></button>
   </div>
 
@@ -202,23 +207,54 @@
     @endif
   </nav>
 
-  <div class="sidebar-footer" style="display:flex; align-items:center; justify-content:space-between;">
-    <div class="user-info">
-      <div class="user-avatar">{{ substr(Auth::user()->name ?? 'A', 0, 1) }}</div>
-      <div class="user-meta">
+  <div class="sidebar-footer" style="display:flex; align-items:center; justify-content:center; position: relative;">
+    <div class="user-info" id="userDropdownTrigger" style="cursor: pointer; padding: 4px; border-radius: var(--radius-sm); transition: background var(--transition); display: flex; align-items: center; width: 100%;" onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background='transparent'">
+      <div class="user-avatar" title="Click for options">{{ substr(Auth::user()->name ?? 'A', 0, 1) }}</div>
+      <div class="user-meta" style="flex: 1;">
         <span class="user-name">{{ Auth::user()->name ?? 'Admin' }}</span>
         <span class="user-role">{{ ucfirst(Auth::user()->type ?? 'Admin') }}</span>
       </div>
+      <svg class="dropdown-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--sidebar-text); margin-left: auto;">
+          <polyline points="6 9 12 15 18 9"></polyline>
+      </svg>
     </div>
-    <form method="POST" action="{{ route('logout') }}" style="margin:0;">
-      @csrf
-      <button type="submit" class="btn btn-ghost" style="padding:8px; color:var(--danger);" title="Logout">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-          <polyline points="16 17 21 12 16 7"></polyline>
-          <line x1="21" y1="12" x2="9" y2="12"></line>
-        </svg>
-      </button>
-    </form>
+    
+    <div id="userDropdownMenu" style="display: none; position: absolute; bottom: calc(100% + 8px); left: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px; box-shadow: var(--shadow-lg); width: 200px; z-index: 1000;">
+      <form method="POST" action="{{ route('logout') }}" style="margin:0;">
+        @csrf
+        <button type="submit" style="width: 100%; text-align: left; background: none; border: none; padding: 8px 12px; color: var(--danger); font-size: 14px; font-weight: 500; cursor: pointer; display: flex; align-items: center; gap: 8px; border-radius: 4px; transition: background 0.2s;" onmouseover="this.style.background='var(--danger-light)'" onmouseout="this.style.background='transparent'">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+            <polyline points="16 17 21 12 16 7"></polyline>
+            <line x1="21" y1="12" x2="9" y2="12"></line>
+          </svg>
+          Logout
+        </button>
+      </form>
+    </div>
   </div>
 </aside>
+
+<style>
+  body.sidebar-collapsed .dropdown-arrow { display: none; }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const userTrigger = document.getElementById('userDropdownTrigger');
+  const userMenu = document.getElementById('userDropdownMenu');
+  
+  if (userTrigger && userMenu) {
+    userTrigger.addEventListener('click', function(e) {
+      e.stopPropagation();
+      userMenu.style.display = userMenu.style.display === 'none' ? 'block' : 'none';
+    });
+    
+    document.addEventListener('click', function(e) {
+      if (!userTrigger.contains(e.target) && !userMenu.contains(e.target)) {
+        userMenu.style.display = 'none';
+      }
+    });
+  }
+});
+</script>

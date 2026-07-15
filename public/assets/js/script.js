@@ -141,18 +141,19 @@ async function syncData() {
         if (document.getElementById('page-pos')) renderPOS();
         if (document.getElementById('page-staff')) renderStaff();
 
-        const [cats, meds, supps, custs, sales, staffData] = await Promise.all([
+        const [cats, meds, supps, custs, sales, staffData, exps] = await Promise.all([
             api('/api/categories'),
             api('/api/medicines'),
             api('/api/suppliers'),
             api('/api/customers'),
             api('/api/sales'),
-            api('/api/staff').catch(() => [])
+            api('/api/staff').catch(() => []),
+            api('/api/expenses').catch(() => [])
         ]);
         
         // Map DB columns to frontend expected fields if necessary
-        // The frontend expects: catId instead of category_id, supplierId instead of supplier_id
         const mappedMeds = meds.map(m => ({...m, catId: m.category_id, supplierId: m.supplier_id, stock: m.stock_quantity, lowStock: m.low_stock_level, sale: m.sale_price, purchase: m.purchase_price, expiry: m.expiry_date, mfg: m.mfg_date, generic: m.generic_name, packPurchase: m.pack_purchase_price, packSale: m.pack_sale_price, packStock: m.pack_stock_quantity, itemsPerPack: m.items_per_pack }));
+        const mappedExps = exps ? exps.map(e => ({...e, date: e.created_at})) : [];
         
         store.set('categories', cats);
         store.set('medicines', mappedMeds);
@@ -160,6 +161,7 @@ async function syncData() {
         store.set('customers', custs);
         store.set('invoices', sales);
         store.set('staff', staffData);
+        store.set('expenses', mappedExps);
         
         if (document.getElementById('page-categories')) renderCategories();
         if (document.getElementById('page-medicines')) renderMedicines();
@@ -1943,9 +1945,9 @@ function buildInvoiceHTML(inv) {
          </table>
       </div>
       ` : ''}
-      <div style="margin-top: 12px; padding-top: 8px; border-top: 1px dotted #999; font-size: 11px; color: #444;">
-        Developed with &hearts; by <strong>MUtech-Studio</strong><br>
-       <span style="font-size: 14px; color: #000;">0308-6452242</span>
+      <div style="margin-top: 12px; padding-top: 10px; border-top: 1px dashed #000; font-size: 11px; color: #000; text-align: center;">
+        Developed with <span style="font-size: 12px;">&hearts;</span> by <strong style="font-size: 12px;">MUtech-Studio</strong><br>
+       <strong style="font-size: 13px;">0308-6452242</strong>
        ${(inv.payment && inv.payment.toLowerCase().includes('online')) && window.printSettings?.qr_code ? `
        <div style="margin-top: 15px; text-align: center;">
            <div style="font-weight: bold; font-size: 14px; margin-bottom: 5px; color: #000;">Scan to pay</div>
@@ -1969,10 +1971,25 @@ function buildInvoiceHTML(inv) {
 
 function printInvoice() {
   const content = document.getElementById('invoicePrintArea').outerHTML;
-  const win = window.open('', '_blank', 'width=340,height=700');
-  win.document.write(`<!DOCTYPE html><html><head><title>Receipt — ${document.getElementById('invoicePrintArea')?.querySelector?.('.r-inv-num')?.textContent || 'Invoice'}</title><style>${THERMAL_CSS}</style></head><body>${content}</body></html>`);
-  win.document.close();
-  setTimeout(() => win.print(), 800);
+  const title = document.getElementById('invoicePrintArea')?.querySelector?.('.r-inv-num')?.textContent || 'Invoice';
+  
+  let printFrame = document.getElementById('printFrame');
+  if (!printFrame) {
+    printFrame = document.createElement('iframe');
+    printFrame.id = 'printFrame';
+    printFrame.style.display = 'none';
+    document.body.appendChild(printFrame);
+  }
+
+  const doc = printFrame.contentWindow.document;
+  doc.open();
+  doc.write(`<!DOCTYPE html><html><head><title>Receipt — ${title}</title><style>${THERMAL_CSS}</style></head><body>${content}</body></html>`);
+  doc.close();
+
+  setTimeout(() => {
+    printFrame.contentWindow.focus();
+    printFrame.contentWindow.print();
+  }, 800);
 }
 
 function printDosageCard() {
@@ -2487,34 +2504,87 @@ document.addEventListener('DOMContentLoaded', () => {
 // ============================================================
 // SALES PAGE
 // ============================================================
+
+window.toggleExpenseStatus = function(id, checkbox) {
+    const status = checkbox.checked ? 'paid' : 'pending';
+    const textSpan = document.getElementById('status-text-' + id);
+    
+    fetch(`/expenses/${id}/status`, {
+        method: 'PATCH',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+        },
+        body: JSON.stringify({ status: status })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if(data.success) {
+            if(textSpan) {
+                textSpan.textContent = status.charAt(0).toUpperCase() + status.slice(1);
+                textSpan.style.color = status === 'paid' ? '#28a745' : '#ffc107';
+            }
+            const editBtn = document.querySelector(`button[data-id="${id}"]`);
+            if(editBtn) editBtn.setAttribute('data-status', status);
+            const paidAt = document.getElementById('paid-at-' + id);
+            if(paidAt) paidAt.textContent = data.paid_at;
+            
+            // Update local store to prevent UI flicker
+            let exps = store.get('expenses') || [];
+            let expIndex = exps.findIndex(e => e.id == id);
+            if (expIndex > -1) {
+                exps[expIndex].status = status;
+                store.set('expenses', exps);
+            }
+            
+            // Re-render sales table if on the sales page
+            if (document.getElementById('page-sales') && typeof renderSales === 'function') {
+                renderSales();
+            } else if (typeof syncData === 'function') {
+                syncData();
+            }
+        } else {
+            checkbox.checked = !checkbox.checked;
+            toast('Failed to update status', 'error');
+        }
+    })
+    .catch(err => {
+        checkbox.checked = !checkbox.checked;
+        console.error(err);
+        toast('An error occurred', 'error');
+    });
+};
+
 function setSalesDateRange(type) {
   const d = new Date();
   let start, end;
   if (type === 'today') {
-    start = new Date();
-    end = new Date();
+    start = new Date(); start.setHours(0,0,0,0);
+    end = new Date(); end.setHours(23,59,59,999);
   } else if (type === 'thisWeek') {
     const day = d.getDay() || 7; 
-    start = new Date(d.getFullYear(), d.getMonth(), d.getDate() - day + 1);
-    end = new Date(d.getFullYear(), d.getMonth(), start.getDate() + 6);
+    start = new Date(d.getFullYear(), d.getMonth(), d.getDate() - day + 1); start.setHours(0,0,0,0);
+    end = new Date(d.getFullYear(), d.getMonth(), start.getDate() + 6); end.setHours(23,59,59,999);
   } else if (type === 'thisMonth') {
-    start = new Date(d.getFullYear(), d.getMonth(), 1);
-    end = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+    start = new Date(d.getFullYear(), d.getMonth(), 1); start.setHours(0,0,0,0);
+    end = new Date(d.getFullYear(), d.getMonth() + 1, 0); end.setHours(23,59,59,999);
   } else if (type === 'lastMonth') {
-    start = new Date(d.getFullYear(), d.getMonth() - 1, 1);
-    end = new Date(d.getFullYear(), d.getMonth(), 0);
+    start = new Date(d.getFullYear(), d.getMonth() - 1, 1); start.setHours(0,0,0,0);
+    end = new Date(d.getFullYear(), d.getMonth(), 0); end.setHours(23,59,59,999);
   }
   
-  const formatYMD = (date) => {
+  const formatYMDHM = (date) => {
     const y = date.getFullYear();
     const m = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
+    const h = String(date.getHours()).padStart(2, '0');
+    const min = String(date.getMinutes()).padStart(2, '0');
+    return `${y}-${m}-${day}T${h}:${min}`;
   };
   
   if (document.getElementById('salesStartDate')) {
-    document.getElementById('salesStartDate').value = formatYMD(start);
-    document.getElementById('salesEndDate').value = formatYMD(end);
+    document.getElementById('salesStartDate').value = formatYMDHM(start);
+    document.getElementById('salesEndDate').value = formatYMDHM(end);
     renderSales();
   }
 }
@@ -2525,9 +2595,7 @@ function renderSales() {
   const endStr = document.getElementById('salesEndDate')?.value;
   
   const startD = startStr ? new Date(startStr) : null;
-  if (startD) startD.setHours(0, 0, 0, 0);
   const endD = endStr ? new Date(endStr) : null;
-  if (endD) endD.setHours(23, 59, 59, 999);
 
   let list = store.get('invoices');
   if (q) list = list.filter(i => i.custName.toLowerCase().includes(q) || i.id.toLowerCase().includes(q));
@@ -2557,45 +2625,102 @@ function renderSales() {
   
   let actualSale = totalSale - totalRefund;
 
+  let expenses = store.get('expenses') || [];
+  if (q) expenses = expenses.filter(e => e.name.toLowerCase().includes(q) || (e.desc && e.desc.toLowerCase().includes(q)));
+
+  let totalExpense = 0;
+  let filteredExpenses = [];
+  expenses.forEach(e => {
+    const eDate = new Date(e.date);
+    let matchDate = true;
+    if (startD && eDate < startD) matchDate = false;
+    if (endD && eDate > endD) matchDate = false;
+    if (matchDate) {
+      if (e.status === 'paid') {
+        totalExpense += parseFloat(e.amount || 0);
+      }
+      filteredExpenses.push(e);
+    }
+  });
+
+  let netProfit = totalProfit - totalExpense;
+
   const elTotal = document.getElementById('salesSummaryTotal');
   const elProfit = document.getElementById('salesSummaryProfit');
   const elRefund = document.getElementById('salesSummaryRefund');
   const elActual = document.getElementById('salesSummaryActual');
+  const elExpense = document.getElementById('salesSummaryExpense');
+  const elNetProfit = document.getElementById('salesSummaryNetProfit');
   
   if (elTotal) elTotal.innerText = fmtCur(totalSale);
   if (elProfit) elProfit.innerText = fmtCur(totalProfit);
   if (elRefund) elRefund.innerText = fmtCur(totalRefund);
   if (elActual) elActual.innerText = fmtCur(actualSale);
+  if (elExpense) elExpense.innerText = fmtCur(totalExpense);
+  if (elNetProfit) elNetProfit.innerText = fmtCur(netProfit);
 
-  document.getElementById('salesTbody').innerHTML = list.length ?
-    list.map(i => {
-      const isRefunded = i.status === 'refunded';
-      const gtColor = isRefunded ? 'color:#EF4444' : 'color:var(--primary)';
-      const statusBadge = isRefunded 
-        ? '<span class="badge" style="background:#FEE2E2;color:#EF4444;">Refunded</span>'
-        : '<span class="badge" style="background:#D1FAE5;color:#10B981;">Completed</span>';
+  let combinedList = [];
+  list.forEach(i => combinedList.push({ ...i, type: 'sale' }));
+  filteredExpenses.forEach(e => combinedList.push({ ...e, type: 'expense' }));
+  combinedList.sort((a, b) => new Date(b.date) - new Date(a.date));
 
-      return `<tr>
-        <td><span class="badge badge-primary" style="font-family:var(--mono)">${i.id}</span></td>
-        <td>${i.custName}</td>
-        <td>${i.items.reduce((s, x) => s + x.qty, 0)}</td>
-        <td>${fmtCur(i.subtotal)}</td>
-        <td>${i.discount}%  </td>
-        <td>${i.tax}%</td>
-        <td style="font-weight:700;${gtColor}">${fmtCur(i.grand)}</td>
-        <td>${fmtCur(i.paid)}</td>
-        <td><span class="badge badge-gray" style="text-transform:capitalize">${i.payment}</span></td>
-        <td>${statusBadge}</td>
-        <td>${fmtDateTime(i.date)}</td>
-        <td>
-          <button class="action-btn view" onclick="viewInvoice('${i.id}')" title="View">${VIEW_SVG}</button>
-          ${!isRefunded ? `<button class="action-btn" style="color:#0ea5e9" onclick="loadInvoiceToPOS('${i.id}')" title="Open in POS">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
-          </button>` : ''}
-        </td>
-      </tr>`;
+  document.getElementById('salesTbody').innerHTML = combinedList.length ?
+    combinedList.map(item => {
+      if (item.type === 'expense') {
+        const badgeColor = item.status === 'paid' ? '#10B981' : '#D97706';
+        const badgeBg = item.status === 'paid' ? '#D1FAE5' : '#FEF3C7';
+        return `<tr>
+          <td><span class="badge badge-warning" style="font-family:var(--mono)">EXP-${item.id}</span></td>
+          <td>${item.name}</td>
+          <td>-</td>
+          <td>-</td>
+          <td>-</td>
+          <td>-</td>
+          <td style="font-weight:700;color:#f59e0b">${fmtCur(item.amount)}</td>
+          <td>${fmtCur(item.status === 'paid' ? item.amount : 0)}</td>
+          <td><span class="badge badge-gray" style="text-transform:capitalize">Cash</span></td>
+          <td>
+            <label class="switch" style="margin-bottom:0; width:36px; height:20px; display:inline-block; position:relative;">
+              <input type="checkbox" onchange="toggleExpenseStatus(${item.id}, this)" ${item.status === 'paid' ? 'checked' : ''} style="opacity:0; width:0; height:0;">
+              <span class="slider round"></span>
+            </label>
+            <span id="status-text-${item.id}" style="margin-left: 8px; font-size: 12px; font-weight: 500; color: ${item.status === 'paid' ? '#28a745' : '#ffc107'}; vertical-align: super;">
+                ${item.status === 'paid' ? 'Paid' : 'Pending'}
+            </span>
+          </td>
+          <td>${fmtDateTime(item.date)}</td>
+          <td>-</td>
+        </tr>`;
+      } else {
+        const i = item;
+        const isRefunded = i.status === 'refunded';
+        const gtColor = isRefunded ? 'color:#EF4444' : 'color:var(--primary)';
+        const statusBadge = isRefunded 
+          ? '<span class="badge" style="background:#FEE2E2;color:#EF4444;">Refunded</span>'
+          : '<span class="badge" style="background:#D1FAE5;color:#10B981;">Completed</span>';
+
+        return `<tr>
+          <td><span class="badge badge-primary" style="font-family:var(--mono)">${i.id}</span></td>
+          <td>${i.custName}</td>
+          <td>${i.items.reduce((s, x) => s + x.qty, 0)}</td>
+          <td>${fmtCur(i.subtotal)}</td>
+          <td>${i.discount}%  </td>
+          <td>${i.tax}%</td>
+          <td style="font-weight:700;${gtColor}">${fmtCur(i.grand)}</td>
+          <td>${fmtCur(i.paid)}</td>
+          <td><span class="badge badge-gray" style="text-transform:capitalize">${i.payment}</span></td>
+          <td>${statusBadge}</td>
+          <td>${fmtDateTime(i.date)}</td>
+          <td>
+            <button class="action-btn view" onclick="viewInvoice('${i.id}')" title="View">${VIEW_SVG}</button>
+            ${!isRefunded ? `<button class="action-btn" style="color:#0ea5e9" onclick="loadInvoiceToPOS('${i.id}')" title="Open in POS">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+            </button>` : ''}
+          </td>
+        </tr>`;
+      }
     }).join('') :
-    '<tr><td colspan="12" class="empty-cell">No sales found</td></tr>';
+    '<tr><td colspan="12" class="empty-cell">No records found</td></tr>';
 }
 
 async function printSalesSummary() {

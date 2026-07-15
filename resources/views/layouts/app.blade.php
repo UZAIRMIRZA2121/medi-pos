@@ -10,8 +10,18 @@
 <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
 <link rel="stylesheet" href="{{ asset('assets/css/style.css') }}?v={{ filemtime(public_path('assets/css/style.css')) }}">
 <link href="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/css/tom-select.css" rel="stylesheet">
+<script>
+    if (localStorage.getItem('sidebar-collapsed') === 'true') {
+        document.documentElement.classList.add('sidebar-collapsed-html'); // To style body if needed early
+    }
+</script>
 </head>
 <body class="{{ request()->routeIs('pos.index') ? 'pos-fullscreen' : '' }}">
+<script>
+    if (localStorage.getItem('sidebar-collapsed') === 'true') {
+        document.body.classList.add('sidebar-collapsed');
+    }
+</script>
 
     @include('partials.sidebar')
     
@@ -53,6 +63,20 @@
     window.businessSettings = {
         purchase_discount: @json($businessSetting->purchase_discount ?? 0)
     };
+
+    document.addEventListener('DOMContentLoaded', function() {
+        const desktopCollapseBtn = document.getElementById('desktopSidebarCollapseBtn');
+        if (desktopCollapseBtn) {
+            desktopCollapseBtn.addEventListener('click', function() {
+                document.body.classList.toggle('sidebar-collapsed');
+                if (document.body.classList.contains('sidebar-collapsed')) {
+                    localStorage.setItem('sidebar-collapsed', 'true');
+                } else {
+                    localStorage.setItem('sidebar-collapsed', 'false');
+                }
+            });
+        }
+    });
 </script>
 
 <!-- WhatsApp Floating Button -->

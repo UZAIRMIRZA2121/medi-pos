@@ -54,11 +54,15 @@
                     <td><span style="font-weight: 500; color: var(--text-primary);">{{ $expense->creator_name }}</span></td>
                     <td>{{ $expense->desc }}</td>
                     <td>
-                        <span class="badge {{ $expense->status === 'paid' ? 'badge-success' : 'badge-warning' }}" style="padding: 4px 8px; border-radius: 4px; background: {{ $expense->status === 'paid' ? '#28a745' : '#ffc107' }}; color: {{ $expense->status === 'paid' ? '#fff' : '#000' }}; font-size: 12px; display:inline-block;">
+                        <label class="switch">
+                          <input type="checkbox" onchange="toggleExpenseStatus({{ $expense->id }}, this)" {{ $expense->status === 'paid' ? 'checked' : '' }}>
+                          <span class="slider round"></span>
+                        </label>
+                        <span id="status-text-{{ $expense->id }}" style="margin-left: 8px; font-size: 12px; font-weight: 500; color: {{ $expense->status === 'paid' ? '#28a745' : '#ffc107' }}; vertical-align: super;">
                             {{ ucfirst($expense->status) }}
                         </span>
                     </td>
-                    <td>{{ $expense->paid_at ? $expense->paid_at->format('Y-m-d H:i') : '-' }}</td>
+                    <td id="paid-at-{{ $expense->id }}">{{ $expense->paid_at ? $expense->paid_at->format('Y-m-d H:i') : '-' }}</td>
                     <td>
                         <button class="btn btn-sm btn-secondary" 
                             data-id="{{ $expense->id }}" 
@@ -172,5 +176,91 @@ function editExpense(btn) {
     document.getElementById('editExpenseForm').action = "/expenses/" + btn.getAttribute('data-id');
     document.getElementById('editExpenseModal').style.display = 'flex';
 }
+
+function toggleExpenseStatus(id, checkbox) {
+    const status = checkbox.checked ? 'paid' : 'pending';
+    const textSpan = document.getElementById('status-text-' + id);
+    
+    fetch(`/expenses/${id}/status`, {
+        method: 'PATCH',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+        },
+        body: JSON.stringify({ status: status })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if(data.success) {
+            textSpan.textContent = status.charAt(0).toUpperCase() + status.slice(1);
+            textSpan.style.color = status === 'paid' ? '#28a745' : '#ffc107';
+            
+            const editBtn = document.querySelector(`button[data-id="${id}"]`);
+            if(editBtn) editBtn.setAttribute('data-status', status);
+            
+            document.getElementById('paid-at-' + id).textContent = data.paid_at;
+        } else {
+            checkbox.checked = !checkbox.checked;
+            alert('Failed to update status');
+        }
+    })
+    .catch(err => {
+        checkbox.checked = !checkbox.checked;
+        console.error(err);
+    });
+}
 </script>
+<style>
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 36px;
+  height: 20px;
+  margin-bottom: 0;
+}
+.switch input { 
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #ffc107;
+  -webkit-transition: .4s;
+  transition: .4s;
+}
+.slider:before {
+  position: absolute;
+  content: "";
+  height: 16px;
+  width: 16px;
+  left: 2px;
+  bottom: 2px;
+  background-color: white;
+  -webkit-transition: .4s;
+  transition: .4s;
+}
+input:checked + .slider {
+  background-color: #28a745;
+}
+input:focus + .slider {
+  box-shadow: 0 0 1px #28a745;
+}
+input:checked + .slider:before {
+  -webkit-transform: translateX(16px);
+  -ms-transform: translateX(16px);
+  transform: translateX(16px);
+}
+.slider.round {
+  border-radius: 20px;
+}
+.slider.round:before {
+  border-radius: 50%;
+}
+</style>
 @endsection

@@ -47,6 +47,26 @@
             <span style="color: var(--text-muted); font-size: 14px;">Total Profit</span>
           </div>
         </div>
+
+        <div class="card" style="padding: 20px; display: flex; align-items: center; gap: 16px;">
+          <div style="background: rgba(245,158,11,0.1); color: #f59e0b; padding: 16px; border-radius: 12px; display: flex; align-items: center; justify-content: center;">
+            <i class="fa fa-money-bill-wave" style="font-size: 24px;"></i>
+          </div>
+          <div>
+            <h3 id="salesSummaryExpense" style="font-size: 24px; font-weight: 700; margin: 0;">PKR 0.00</h3>
+            <span style="color: var(--text-muted); font-size: 14px;">Total Expense</span>
+          </div>
+        </div>
+
+        <div class="card" style="padding: 20px; display: flex; align-items: center; gap: 16px;">
+          <div style="background: rgba(59,130,246,0.1); color: #3b82f6; padding: 16px; border-radius: 12px; display: flex; align-items: center; justify-content: center;">
+            <i class="fa fa-wallet" style="font-size: 24px;"></i>
+          </div>
+          <div>
+            <h3 id="salesSummaryNetProfit" style="font-size: 24px; font-weight: 700; margin: 0;">PKR 0.00</h3>
+            <span style="color: var(--text-muted); font-size: 14px;">Profit After Expense</span>
+          </div>
+        </div>
       </div>
 
       <div class="card">
@@ -54,9 +74,9 @@
           <h3>Sales History</h3>
           <div class="header-actions" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
             <div style="display: flex; gap: 5px; align-items: center; background: var(--bg); padding: 4px; border-radius: var(--radius-md); border: 1px solid var(--border);">
-              <input type="date" class="input input-sm" id="salesStartDate" onchange="renderSales()" title="Start Date" style="border: none; background: transparent; padding: 4px 8px;" />
+              <input type="datetime-local" class="input input-sm" id="salesStartDate" onchange="renderSales()" title="Start Date & Time" style="border: none; background: transparent; padding: 4px 8px;" />
               <span style="color: var(--text-muted)">-</span>
-              <input type="date" class="input input-sm" id="salesEndDate" onchange="renderSales()" title="End Date" style="border: none; background: transparent; padding: 4px 8px;" />
+              <input type="datetime-local" class="input input-sm" id="salesEndDate" onchange="renderSales()" title="End Date & Time" style="border: none; background: transparent; padding: 4px 8px;" />
             </div>
             <div style="display: flex; gap: 5px;">
               <button class="btn btn-sm btn-outline" onclick="setSalesDateRange('today')">Today</button>
