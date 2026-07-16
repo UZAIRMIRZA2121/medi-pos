@@ -12,25 +12,25 @@ class DashboardController extends Controller
 {
     public function index()
     {
-        $totalMedicines = Medicine::count();
-        $totalCategories = Category::count();
+        $totalMedicines = Medicine::where('user_id', auth()->id())->count();
+        $totalCategories = Category::where('user_id', auth()->id())->count();
         
-        $lowStockCount = Medicine::whereColumn('stock_quantity', '<=', 'low_stock_level')->count();
-        $expiredCount = Medicine::whereDate('expiry_date', '<', Carbon::today())->count();
+        $lowStockCount = Medicine::where('user_id', auth()->id())->whereColumn('stock_quantity', '<=', 'low_stock_level')->count();
+        $expiredCount = Medicine::where('user_id', auth()->id())->whereDate('expiry_date', '<', Carbon::today())->count();
         
-        $todaySalesSum = Sale::whereDate('created_at', Carbon::today())->sum('grand_total');
-        $totalInvoices = Sale::count();
+        $todaySalesSum = Sale::where('user_id', auth()->id())->whereDate('created_at', Carbon::today())->sum('grand_total');
+        $totalInvoices = Sale::where('user_id', auth()->id())->count();
         
-        $totalSales = Sale::sum('grand_total');
-        $totalRefund = Sale::where('status' , 'refunded')->sum('return_amount');
+        $totalSales = Sale::where('user_id', auth()->id())->sum('grand_total');
+        $totalRefund = Sale::where('user_id', auth()->id())->where('status' , 'refunded')->sum('return_amount');
         $actualSale = $totalSales - $totalRefund;
-        $totalEarning = Sale::where('status', '!=', 'refunded')->sum('profit');
+        $totalEarning = Sale::where('user_id', auth()->id())->where('status', '!=', 'refunded')->sum('profit');
         
-        $recentSales = Sale::with('customer')->orderBy('created_at', 'desc')->take(8)->get();
+        $recentSales = Sale::with('customer')->where('user_id', auth()->id())->orderBy('created_at', 'desc')->take(8)->get();
         
-        $lowStockItems = Medicine::whereColumn('stock_quantity', '<=', 'low_stock_level')->take(5)->get();
+        $lowStockItems = Medicine::where('user_id', auth()->id())->whereColumn('stock_quantity', '<=', 'low_stock_level')->take(5)->get();
         
-        $expiringItems = Medicine::whereDate('expiry_date', '>=', Carbon::today())
+        $expiringItems = Medicine::where('user_id', auth()->id())->whereDate('expiry_date', '>=', Carbon::today())
             ->whereDate('expiry_date', '<=', Carbon::today()->addDays(30))
             ->take(5)
             ->get();
@@ -41,13 +41,18 @@ class DashboardController extends Controller
             ->latest()
             ->first();
             
-        $stockValue = Medicine::selectRaw('SUM(stock_quantity * purchase_price) as loose_value, SUM(pack_stock_quantity * pack_purchase_price) as pack_value')->first();
-        $totalStockValue = ($stockValue->loose_value ?? 0) + ($stockValue->pack_value ?? 0);
+        $stockValue = Medicine::selectRaw('
+            SUM(stock_quantity * purchase_price) as total_purchase_value,
+            SUM(stock_quantity * sale_price) as total_sale_value
+        ')->where('user_id', auth()->id())->first();
+        
+        $totalStockValuePurchase = $stockValue->total_purchase_value ?? 0;
+        $totalStockValueSale = $stockValue->total_sale_value ?? 0;
             
         return view('dashboard.index', compact(
             'totalMedicines', 'totalCategories', 'lowStockCount', 'expiredCount',
             'totalInvoices', 'recentSales', 'lowStockItems', 'expiringItems',
-            'subscription', 'totalSales', 'totalRefund', 'actualSale', 'totalEarning', 'totalStockValue'
+            'subscription', 'totalSales', 'totalRefund', 'actualSale', 'totalEarning', 'totalStockValuePurchase', 'totalStockValueSale'
         ));
     }
 }
