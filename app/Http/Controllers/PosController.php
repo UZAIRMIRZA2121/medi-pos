@@ -34,6 +34,7 @@ class PosController extends Controller
             'items' => 'required|array|min:1',
             'items.*.medicine_id' => 'required|exists:medicines,id',
             'items.*.quantity' => 'required|integer|min:1',
+            'items.*.unit_price' => 'required|numeric|min:0',
             'items.*.dosage' => 'nullable|string',
             'adjust_ledger' => 'nullable|boolean',
             'invoice_id' => 'nullable|string',
@@ -84,7 +85,8 @@ class PosController extends Controller
                 $medicine->stock_quantity -= $item['quantity'];
                 $medicine->save();
                 
-                $item_subtotal = $item['quantity'] * $medicine->sale_price;
+                $custom_price = $item['unit_price'];
+                $item_subtotal = $item['quantity'] * $custom_price;
                 $subtotal += $item_subtotal;
                 $total_items += $item['quantity'];
                 $total_purchase += $item['quantity'] * $medicine->purchase_price;
@@ -92,7 +94,7 @@ class PosController extends Controller
                 $items_details[] = [
                     'medicine_id' => $medicine->id,
                     'name' => $medicine->name, // For the frontend format
-                    'price' => $medicine->sale_price,
+                    'price' => $custom_price,
                     'purchase_price' => $medicine->purchase_price,
                     'qty' => $item['quantity'],
                     'sub' => $item_subtotal,

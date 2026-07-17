@@ -1119,6 +1119,21 @@ function setQty(medId, qtyValue) {
   renderMedGrid();
 }
 
+function setPrice(medId, priceValue) {
+  const item = cart.find(c => c.medId == medId);
+  if (!item) return;
+  const newPrice = parseFloat(priceValue);
+  if (isNaN(newPrice) || newPrice < 0) {
+    toast('Invalid amount', 'warning');
+    renderCart();
+    return;
+  }
+  item.price = newPrice;
+  item.sub = item.qty > 0 ? (newPrice * item.qty) : 0;
+  renderCart();
+  renderMedGrid();
+}
+
 function removeFromCart(medId) {
   cart = cart.filter(c => c.medId != medId);
   renderCart();
@@ -1437,7 +1452,12 @@ function renderCart() {
         ${item.dosage ? `<div style="font-size:11px;color:var(--text-muted);font-style:italic">Dosage: ${item.dosage}</div>` : ''}
         <button class="btn btn-sm btn-ghost" style="padding:0;font-size:11px;height:auto;margin-top:2px;color:var(--primary)" onclick="openDosageModal(${item.medId})">${item.dosage ? 'Edit Dosage' : '+ Add Dosage'}</button>
       </td>
-      <td>${fmtCur(item.price)}</td>
+      <td>
+        <div style="display:flex; align-items:center; gap:4px;">
+          <span style="font-size:13px;">PKR</span>
+          <input type="number" step="1" min="0" value="${Number(item.price).toFixed(2)}" style="border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 0 4px; text-align: left; border-radius: 4px; height: 26px; width: 75px; font-weight: 500; outline: none; transition: border-color 0.2s;" onchange="setPrice(${item.medId}, this.value)" onfocus="this.select()" onkeydown="if(event.key==='Enter') this.blur();">
+        </div>
+      </td>
       <td>
         <div class="qty-control">
           <button class="qty-btn" onclick="changeQty(${item.medId}, -1)">−</button>
@@ -1840,8 +1860,8 @@ function buildInvoiceHTML(inv) {
         <div class="r-item-name">${it.name}</div>
       </td>
       <td style="text-align:center">${it.qty}</td>
-      <td style="text-align:right">${parseFloat(it.price).toFixed(0)}</td>
-      <td style="text-align:right">${parseFloat(it.sub).toFixed(0)}</td>
+      <td style="text-align:right">${parseFloat(it.price).toFixed(2)}</td>
+      <td style="text-align:right">${parseFloat(it.sub).toFixed(2)}</td>
     </tr>
     ${it.dosage ? `<tr><td colspan="4"><div style="font-size:10px;font-style:italic;color:#555;padding-bottom:3px;border-bottom:1px solid transparent;">Dosage: ${it.dosage}</div></td></tr>` : ''}`).join('');
 
