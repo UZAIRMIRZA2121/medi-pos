@@ -3015,7 +3015,6 @@ function renderMedicines() {
           <td>${m.rx === 'yes' ? '<span class="badge badge-info">Rx</span>' : '<span class="badge badge-gray">OTC</span>'}</td>
           <td>
             <button class="action-btn" style="color:var(--info)" onclick="openQrModal(${m.id})" title="Print Barcode">${QR_SVG}</button>
-            <button class="action-btn" title="Purchase Order">${ORDER_SVG}</button>
             <button class="action-btn edit" onclick="openMedModal(${m.id})" title="Edit">${EDIT_SVG}</button>
             <button class="action-btn del" onclick="deleteMedicine(${m.id})" title="Delete">${DEL_SVG}</button>
           </td>
@@ -3108,6 +3107,7 @@ function openMedModal(id) {
     document.getElementById('medPackPurchase').value = m.packPurchase || '';
     document.getElementById('medPackSale').value = m.packSale || '';
     document.getElementById('medPackStock').value = Math.floor(m.stock / (m.itemsPerPack || 1));
+    document.getElementById('medLooseStock').value = m.stock % (m.itemsPerPack || 1);
     document.getElementById('medPackStock').readOnly = false;
     document.getElementById('medPackStock').style.backgroundColor = '';
     document.getElementById('medPackStock').title = '';
@@ -3120,7 +3120,7 @@ function openMedModal(id) {
   } else {
     document.getElementById('medModalTitle').textContent = 'Add Medicine';
     document.getElementById('medId').value = '';
-    ['medName','medGeneric','medCompany','medBatch','medBarcode','medPurchase','medSale','medStock','medExpiry','medMfg','medRack','medDesc','medPackPurchase','medPackSale','medPackStock'].forEach(id => document.getElementById(id).value = '');
+    ['medName','medGeneric','medCompany','medBatch','medBarcode','medPurchase','medSale','medStock','medExpiry','medMfg','medRack','medDesc','medPackPurchase','medPackSale','medPackStock','medLooseStock'].forEach(id => document.getElementById(id).value = '');
     document.getElementById('medPackStock').readOnly = false;
     document.getElementById('medPackStock').style.backgroundColor = '';
     document.getElementById('medPackStock').title = '';
@@ -3167,7 +3167,7 @@ async function saveMedicine() {
     items_per_pack: itemsPerPack,
     purchase_price: (parseFloat(document.getElementById('medPackPurchase').value) || 0) / itemsPerPack,
     sale_price: sale,
-    stock_quantity: (parseInt(document.getElementById('medPackStock').value) || 0) * itemsPerPack,
+    stock_quantity: ((parseInt(document.getElementById('medPackStock').value) || 0) * itemsPerPack) + (parseInt(document.getElementById('medLooseStock').value) || 0),
     low_stock_level: (parseInt(document.getElementById('medLowStock').value) || 10) * itemsPerPack,
     expiry_date: document.getElementById('medExpiry').value || null,
     mfg_date: document.getElementById('medMfg').value || null,
