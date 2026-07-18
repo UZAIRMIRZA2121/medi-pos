@@ -152,7 +152,7 @@ async function syncData() {
         ]);
         
         // Map DB columns to frontend expected fields if necessary
-        const mappedMeds = meds.map(m => ({...m, catId: m.category_id, supplierId: m.supplier_id, stock: m.stock_quantity, lowStock: m.low_stock_level, sale: m.sale_price, purchase: m.purchase_price, expiry: m.expiry_date, mfg: m.mfg_date, generic: m.generic_name, packPurchase: m.pack_purchase_price, packSale: m.pack_sale_price, packStock: m.pack_stock_quantity, itemsPerPack: m.items_per_pack }));
+        const mappedMeds = meds.map(m => ({...m, catId: m.category_id, supplierId: m.supplier_id, stock: m.stock_quantity, lowStock: m.low_stock_level, sale: m.sale_price, purchase: m.purchase_price, expiry: m.expiry_date, mfg: m.mfg_date, generic: m.generic_name, batch: m.batch_number, packPurchase: m.pack_purchase_price, packSale: m.pack_sale_price, packStock: m.pack_stock_quantity, itemsPerPack: m.items_per_pack }));
         const mappedExps = exps ? exps.map(e => ({...e, date: e.created_at})) : [];
         
         store.set('categories', cats);
