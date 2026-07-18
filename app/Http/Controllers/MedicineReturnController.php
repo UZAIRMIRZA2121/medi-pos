@@ -96,7 +96,7 @@ class MedicineReturnController extends Controller
                     'new_batch' => 'nullable|string'
                 ]);
 
-                $medicine = Medicine::find($return->medicine_id);
+                $medicine = Medicine::withTrashed()->find($return->medicine_id);
                 $medicine->pack_stock_quantity += $return->quantity;
                 $medicine->stock_quantity += ($return->quantity * ($medicine->items_per_pack ?: 1));
                 $medicine->expiry_date = $request->new_expiry;
@@ -135,7 +135,7 @@ class MedicineReturnController extends Controller
                 $return->save();
 
             } elseif ($status === 'loss') {
-                $medicine = Medicine::find($return->medicine_id);
+                $medicine = Medicine::withTrashed()->find($return->medicine_id);
                 $lossAmount = $return->quantity * $medicine->pack_purchase_price;
 
                 Expense::create([
