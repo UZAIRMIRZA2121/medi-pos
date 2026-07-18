@@ -474,10 +474,6 @@
               <td style="padding: 12px 10px; color: var(--text-muted);">Cycle focus through Customer, Quick Add Customer (+), Payment Method, and Invoice Notes.</td>
             </tr>
             <tr style="border-bottom: 1px solid var(--border);">
-              <td style="padding: 12px 10px;"><strong>Shift</strong></td>
-              <td style="padding: 12px 10px; color: var(--text-muted);">Instantly jump focus back to the Medicine Search Bar.</td>
-            </tr>
-            <tr style="border-bottom: 1px solid var(--border);">
               <td style="padding: 12px 10px;"><strong>Enter</strong> <small>(in Bill Summary)</small></td>
               <td style="padding: 12px 10px; color: var(--text-muted);">Generate Invoice (trigger checkout) when focused on Discount, Tax, or Paid Amount.</td>
             </tr>

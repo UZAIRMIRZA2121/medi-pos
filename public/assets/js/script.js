@@ -541,13 +541,10 @@ function renderMedGrid() {
       const low = isLowStock(m);
       const oos = m.stock <= 0 || exp;
       
-      let onClickHtml = '';
-      if (!oos) {
-        onClickHtml = `onclick="selectSearchItem(${m.id})"`;
-      }
+      let onClickHtml = `onclick="selectSearchItem(${m.id})"`;
 
       return `<div style="padding: 10px 14px; border-bottom: 1px solid var(--border-light); cursor: pointer; display: flex; justify-content: space-between; align-items: center; transition: background 0.15s;" 
-           class="pos-dropdown-item ${oos ? 'opacity-50' : 'dropdown-item-hover'}"
+           class="pos-dropdown-item dropdown-item-hover ${oos ? 'opacity-60' : ''}"
            data-name="${m.name.replace(/"/g, '&quot;')}"
            ${onClickHtml}>
         <div>
@@ -634,7 +631,7 @@ document.addEventListener('DOMContentLoaded', () => {
     posSearchEl.addEventListener('keydown', function(e) {
       const dropdown = document.getElementById('posSearchDropdown');
       if (!dropdown || dropdown.classList.contains('hidden')) return;
-      const items = dropdown.querySelectorAll('.pos-dropdown-item:not(.opacity-50)');
+      const items = dropdown.querySelectorAll('.pos-dropdown-item');
       if (!items.length) return;
 
       if (e.key === 'ArrowDown') {
@@ -889,13 +886,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    // Shift: Focus back to medicine section (search bar)
-    if (e.key === 'Shift') {
-      if (searchEl) {
-        searchEl.focus();
-      }
-      return;
-    }
+
 
     // Enter in payment fields -> Checkout
     if (e.key === 'Enter') {
@@ -1456,7 +1447,7 @@ function renderCart() {
       <td>
         <div style="display:flex; align-items:center; gap:4px;">
           <span style="font-size:13px;">PKR</span>
-          <input type="number" step="1" min="0" value="${Number(item.price).toFixed(2)}" style="border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 0 4px; text-align: left; border-radius: 4px; height: 26px; width: 75px; font-weight: 500; outline: none; transition: border-color 0.2s;" onchange="setPrice(${item.medId}, this.value)" onfocus="this.select()" onkeydown="if(event.key==='Enter') this.blur();">
+          <input type="number" step="1" min="0" value="${Number(item.price).toFixed(2)}" style="border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 0 4px; text-align: left; border-radius: 4px; height: 26px; width: 75px; font-weight: 500; outline: none; transition: border-color 0.2s;" onchange="setPrice(${item.medId}, this.value)" onfocus="this.select()" onkeydown="handlePriceKeydown(event, this, ${item.medId})">
         </div>
       </td>
       <td>
@@ -1487,6 +1478,27 @@ window.handleQtyKeydown = function(e, inputEl, medId) {
     const val = parseInt(inputEl.value || 0);
     if (val > 1) {
       inputEl.value = val - 1;
+    }
+    inputEl.select();
+  }
+};
+
+window.handlePriceKeydown = function(e, inputEl, medId) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    setPrice(medId, inputEl.value);
+    document.getElementById('posSearch').focus();
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    inputEl.value = (parseFloat(inputEl.value || 0) + 1).toFixed(2);
+    inputEl.select();
+  } else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    const val = parseFloat(inputEl.value || 0);
+    if (val >= 1) {
+      inputEl.value = (val - 1).toFixed(2);
+    } else {
+      inputEl.value = "0.00";
     }
     inputEl.select();
   }
@@ -3891,7 +3903,7 @@ function openSupplierOrderModal(supplierId) {
       <tr>
         <td style="font-weight:500">
           ${m.name}
-          <div style="font-size: 0.8em; color: var(--muted)">Remaining Packs: ${Math.floor(m.stock / (m.itemsPerPack || 1))}</div>
+          <div style="font-size: 0.8em; color: var(--muted)">Remaining Packs: ${Math.floor(m.stock / (m.itemsPerPack || 1))} (${m.stock % (m.itemsPerPack || 1)} tabs)</div>
           ${badgeHtml}
         </td>
         <td>
@@ -3935,7 +3947,7 @@ function openMedicineOrderModal(medId) {
       <tr>
         <td style="font-weight:500">
           ${x.name}
-          <div style="font-size: 0.8em; color: var(--muted)">Remaining Packs: ${Math.floor(x.stock / (x.itemsPerPack || 1))}</div>
+          <div style="font-size: 0.8em; color: var(--muted)">Remaining Packs: ${Math.floor(x.stock / (x.itemsPerPack || 1))} (${x.stock % (x.itemsPerPack || 1)} tabs)</div>
         </td>
         <td>
           <input type="hidden" name="med_id[]" value="${x.id}">
