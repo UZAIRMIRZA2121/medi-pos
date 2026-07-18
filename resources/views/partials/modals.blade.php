@@ -836,3 +836,29 @@
     </div>
   </div>
 </div>
+
+<!-- WASTAGE MODAL -->
+<div class="modal-overlay hidden" id="wastageModal">
+  <div class="modal modal-sm">
+    <div class="modal-header">
+      <h3 id="wastageModalTitle">Record Wastage/Loss</h3>
+      <button class="modal-close" onclick="closeWastageModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="wastageMedId"/>
+      <div class="form-group">
+        <label>Medicine</label>
+        <input type="text" id="wastageMedName" class="input" readonly/>
+      </div>
+      <div style="display: flex; gap: 10px;">
+        <div class="form-group" style="flex: 1;"><label>Packs Wasted</label><input type="number" id="wastagePackStock" class="input" min="0" value="0"/></div>
+        <div class="form-group" style="flex: 1;"><label>Loose Wasted</label><input type="number" id="wastageLooseStock" class="input" min="0" value="0"/></div>
+      </div>
+      <div class="form-group">
+        <label>Reason (e.g. Expired, Damaged)</label>
+        <input type="text" id="wastageReason" class="input" placeholder="Optional"/>
+      </div>
+      <button class="btn btn-danger" style="width:100%;margin-top:10px" onclick="saveWastage()">Record Loss</button>
+    </div>
+  </div>
+</div>

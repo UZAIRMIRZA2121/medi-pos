@@ -98,4 +98,42 @@ class MedicineController extends Controller
         $medicine->delete();
         return response()->json(["message" => "Deleted"]);
     }
+
+    public function wastage(Request $request, Medicine $medicine) {
+        $request->validate([
+            'pack_quantity' => 'nullable|integer|min:0',
+            'loose_quantity' => 'nullable|integer|min:0',
+            'reason' => 'nullable|string'
+        ]);
+
+        $packs = $request->input('pack_quantity', 0);
+        $loose = $request->input('loose_quantity', 0);
+        $itemsPerPack = $medicine->items_per_pack > 0 ? $medicine->items_per_pack : 1;
+        $totalLostQuantity = ($packs * $itemsPerPack) + $loose;
+
+        if ($totalLostQuantity <= 0) {
+            return response()->json(['error' => 'Quantity must be greater than 0'], 422);
+        }
+
+        if ($medicine->stock_quantity < $totalLostQuantity) {
+            return response()->json(['error' => 'Not enough stock to write off'], 422);
+        }
+
+        $medicine->stock_quantity -= $totalLostQuantity;
+        $medicine->save();
+
+        $costPricePerBaseUnit = $medicine->purchase_price;
+        $totalLostCost = $totalLostQuantity * $costPricePerBaseUnit;
+
+        \App\Models\Expense::create([
+            'store_id' => auth()->user()->parent_id ?: auth()->id(),
+            'name' => 'Medicine Wastage: ' . $medicine->name . ($request->reason ? ' (' . $request->reason . ')' : ''),
+            'amount' => $totalLostCost,
+            'desc' => "Wastage of $packs packs and $loose loose units.",
+            'status' => 'paid',
+            'paid_at' => now(),
+        ]);
+
+        return response()->json(['message' => 'Wastage recorded successfully.']);
+    }
 }

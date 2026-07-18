@@ -83,6 +83,7 @@ Route::middleware(['auth', 'role:store,cashier', 'subscription.active'])->group(
 Route::middleware(['auth', 'role:store', 'subscription.active'])->group(function () {
     Route::resource('categories', App\Http\Controllers\CategoryController::class)->middleware('privilege:categories');
     Route::resource('medicines', App\Http\Controllers\MedicineController::class)->middleware('privilege:medicines');
+    Route::post('/medicines/{medicine}/wastage', [App\Http\Controllers\MedicineController::class, 'wastage'])->name('medicines.wastage')->middleware('privilege:medicines');
     Route::resource('suppliers', App\Http\Controllers\SupplierController::class)->middleware('privilege:suppliers');
     Route::resource('customers', App\Http\Controllers\CustomerController::class)->middleware('privilege:customers');
     Route::get('/customers/{customer}/ledger', [App\Http\Controllers\CustomerLedgerController::class, 'index'])->name('customers.ledger')->middleware('privilege:customers');

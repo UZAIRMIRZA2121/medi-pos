@@ -289,6 +289,7 @@ function nextId(arr) { return arr.length ? Math.max(...arr.map(x => x.id)) + 1 :
 function svgIcon(path, size = 13) { return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${path}</svg>`; }
 
 const EDIT_SVG = svgIcon('<path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>');
+const WASTAGE_SVG = svgIcon('<path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>');
 const QR_SVG = svgIcon('<rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect>');
 const DEL_SVG = svgIcon('<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a1 1 0 011-1h4a1 1 0 011 1v2"/>');
 const ORDER_SVG = svgIcon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline>');
@@ -3016,6 +3017,7 @@ function renderMedicines() {
           <td>
             <button class="action-btn" style="color:var(--info)" onclick="openQrModal(${m.id})" title="Print Barcode">${QR_SVG}</button>
             <button class="action-btn edit" onclick="openMedModal(${m.id})" title="Edit">${EDIT_SVG}</button>
+            <button class="action-btn" style="color:var(--danger)" onclick="openWastageModal(${m.id})" title="Wastage / Loss">${WASTAGE_SVG}</button>
             <button class="action-btn del" onclick="deleteMedicine(${m.id})" title="Delete">${DEL_SVG}</button>
           </td>
         </tr>`;
@@ -3198,6 +3200,46 @@ function deleteMedicine(id) {
         await syncData();
     } catch(e) { toast('Error deleting', 'danger'); }
   });
+}
+
+function openWastageModal(id) {
+    const m = store.get('medicines').find(x => x.id == id);
+    if (!m) return;
+    document.getElementById('wastageMedId').value = m.id;
+    document.getElementById('wastageMedName').value = m.name + (m.generic ? ` (${m.generic})` : '');
+    document.getElementById('wastagePackStock').value = '0';
+    document.getElementById('wastageLooseStock').value = '0';
+    document.getElementById('wastageReason').value = '';
+    document.getElementById('wastageModal').classList.remove('hidden');
+}
+
+function closeWastageModal() {
+    document.getElementById('wastageModal').classList.add('hidden');
+}
+
+async function saveWastage() {
+    const id = document.getElementById('wastageMedId').value;
+    const packs = parseInt(document.getElementById('wastagePackStock').value) || 0;
+    const loose = parseInt(document.getElementById('wastageLooseStock').value) || 0;
+    const reason = document.getElementById('wastageReason').value.trim();
+
+    if (packs === 0 && loose === 0) {
+        toast('Please enter the wasted quantity.', 'warning');
+        return;
+    }
+
+    try {
+        await api('/medicines/' + id + '/wastage', 'POST', {
+            pack_quantity: packs,
+            loose_quantity: loose,
+            reason: reason
+        });
+        toast('Wastage recorded successfully!', 'success');
+        closeWastageModal();
+        await syncData();
+    } catch(e) {
+        toast('Error recording wastage', 'danger');
+    }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
