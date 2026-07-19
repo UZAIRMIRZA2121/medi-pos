@@ -131,8 +131,9 @@ class PurchaseOrderController extends Controller
         $supplier = \App\Models\Supplier::findOrFail($request->supplier_id);
         
         // Generate Order Number
-        $orderCount = \App\Models\PurchaseOrder::where('user_id', auth()->id())->count();
-        $orderNumber = 'PO-' . str_pad($orderCount + 1, 5, '0', STR_PAD_LEFT);
+        $latestOrder = \App\Models\PurchaseOrder::where('user_id', auth()->id())->orderBy('id', 'desc')->first();
+        $nextId = $latestOrder ? (int)str_replace('PO-', '', $latestOrder->order_number) + 1 : 1;
+        $orderNumber = 'PO-' . str_pad($nextId, 5, '0', STR_PAD_LEFT);
 
         $order = \App\Models\PurchaseOrder::create([
             'user_id' => auth()->id(),
