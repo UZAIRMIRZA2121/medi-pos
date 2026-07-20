@@ -133,7 +133,7 @@
         <div class="card" style="max-width: 600px; margin: 0 auto;">
             <div class="card-header" style="border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 20px;">
                 <h3 style="font-size: 18px; font-weight: 600; color: #1e293b;">Database Backup</h3>
-                <p style="font-size: 13px; color: #64748b; margin-top: 5px;">Download a full .sql backup of your entire database.</p>
+                <p style="font-size: 13px; color: #64748b; margin-top: 5px;">Download a full .sql or .sqlite backup of your entire database.</p>
             </div>
             <div class="card-body" style="padding: 20px;">
                 @if(session('error'))
@@ -148,7 +148,7 @@
                         <div style="flex: 1; min-width: 250px; background: #f8fafc; padding: 25px; border-radius: 8px; border: 1px solid #e2e8f0;">
                             <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="#0066cc" stroke-width="1.5" style="margin-bottom: 15px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                             <br>
-                            <a href="{{ route('settings.backup.download') }}" class="btn btn-primary" style="padding: 10px 20px; font-size: 14px;">Download Full Backup (.sql)</a>
+                            <a href="{{ route('settings.backup.download') }}" class="btn btn-primary" style="padding: 10px 20px; font-size: 14px;">Download Full Backup (.sql / .sqlite)</a>
                             <p style="font-size: 12px; color: #64748b; margin-top: 15px;">Generate a backup file containing your data up to exactly this moment.</p>
                         </div>
                         
@@ -158,8 +158,8 @@
                             <br>
                             <form id="restore-form" action="{{ route('settings.backup.restore') }}" method="POST" enctype="multipart/form-data">
                                 @csrf
-                                <input type="file" name="backup_file" accept=".sql" id="backup_file" style="display: none;" onchange="confirmRestore(this)">
-                                <button type="button" class="btn btn-danger" style="padding: 10px 20px; font-size: 14px;" onclick="document.getElementById('backup_file').click()">Upload & Restore (.sql)</button>
+                                <input type="file" name="backup_file" accept=".sql,.sqlite,.db" id="backup_file" style="display: none;" onchange="confirmRestore(this)">
+                                <button type="button" class="btn btn-danger" style="padding: 10px 20px; font-size: 14px;" onclick="document.getElementById('backup_file').click()">Upload & Restore (.sql / .sqlite)</button>
                             </form>
                                 <p style="font-size: 12px; color: #3b82f6; margin-top: 15px;"><strong>Smart Sync:</strong> Restoring will safely merge data without deleting your existing records.</p>
                         </div>

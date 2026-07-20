@@ -74,7 +74,7 @@
         
         <form id="offline-restore-form" action="#" method="POST" enctype="multipart/form-data" style="display: none;">
             @csrf
-            <input type="file" name="backup_file" id="offline-restore-input" accept=".sql" onchange="confirmOfflineRestore(this)">
+            <input type="file" name="backup_file" id="offline-restore-input" accept=".sql,.sqlite,.db" onchange="confirmOfflineRestore(this)">
         </form>
     </div>
 

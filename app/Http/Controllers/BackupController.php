@@ -10,6 +10,17 @@ class BackupController extends Controller
 {
     public function download()
     {
+        if (config('database.default') === 'sqlite') {
+            $dbPath = config('database.connections.sqlite.database');
+            if (File::exists($dbPath)) {
+                $filename = "backup_medipos_" . date('Y-m-d_H-i-s') . ".sqlite";
+                $storagePath = storage_path('app/' . $filename);
+                File::copy($dbPath, $storagePath);
+                return Response::download($storagePath)->deleteFileAfterSend(true);
+            }
+            return back()->with('error', 'Could not find SQLite database.');
+        }
+
         $dbName = config('database.connections.mysql.database');
         $dbUser = config('database.connections.mysql.username');
         $dbPass = config('database.connections.mysql.password');
@@ -57,8 +68,15 @@ class BackupController extends Controller
     public function restore(Request $request)
     {
         $request->validate([
-            'backup_file' => 'required|file|mimetypes:text/plain,application/sql,text/x-sql|mimes:sql,txt'
+            'backup_file' => 'required|file|mimetypes:text/plain,application/sql,text/x-sql,application/x-sqlite3,application/vnd.sqlite3,application/octet-stream|mimes:sql,txt,sqlite,db'
         ]);
+
+        if (config('database.default') === 'sqlite') {
+            $dbPath = config('database.connections.sqlite.database');
+            $file = $request->file('backup_file');
+            File::copy($file->getRealPath(), $dbPath);
+            return back()->with('success', 'Database restored successfully! Existing records were replaced.');
+        }
 
         $dbName = config('database.connections.mysql.database');
         $dbUser = config('database.connections.mysql.username');
@@ -135,8 +153,15 @@ class BackupController extends Controller
     public function restoreOffline(Request $request)
     {
         $request->validate([
-            'backup_file' => 'required|file|mimetypes:text/plain,application/sql,text/x-sql|mimes:sql,txt'
+            'backup_file' => 'required|file|mimetypes:text/plain,application/sql,text/x-sql,application/x-sqlite3,application/vnd.sqlite3,application/octet-stream|mimes:sql,txt,sqlite,db'
         ]);
+
+        if (config('database.default') === 'sqlite') {
+            $dbPath = config('database.connections.sqlite.database');
+            $file = $request->file('backup_file');
+            File::copy($file->getRealPath(), $dbPath);
+            return redirect('/login')->with('status', 'Database restored successfully! You can now login.');
+        }
 
         $dbName = config('database.connections.mysql.database');
         $dbUser = config('database.connections.mysql.username');

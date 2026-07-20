@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class SyncDatabase extends Command
 {
@@ -65,19 +66,51 @@ class SyncDatabase extends Command
             $this->info("SYNCING FOR USER ID: {$userId} ({$owner->email})");
             $this->info("==========================================");
 
-            // ==========================================
-            // 1. PUSH LOCAL CHANGES TO CLOUD
-            // ==========================================
-            $this->info("Pushing local changes for user_id {$userId}...");
-            $payload = [];
+        // ==========================================
+        // 1. PUSH LOCAL CHANGES TO CLOUD
+        // ==========================================
+        $this->info("Pushing local changes for user_id {$userId}...");
+        $payload = [];
 
         foreach ($tables as $table) {
-            // Find records that have never been synced OR have been updated since they were last synced
-            $records = DB::table($table)
-                ->whereNull('last_synced_at')
-                ->orWhereColumn('updated_at', '>', 'last_synced_at')
-                ->get();
-                
+            $query = DB::table($table)
+                ->where(function($q) use ($table) {
+                    $q->whereNull($table . '.last_synced_at')
+                      ->orWhereColumn($table . '.updated_at', '>', $table . '.last_synced_at');
+                });
+
+            // Scope to current user to prevent cross-user data bleeding
+            if (in_array($table, ['categories', 'medicines', 'suppliers', 'customers', 'shifts', 'sales', 'purchase_orders', 'staff', 'business_settings', 'print_settings', 'medicine_returns'])) {
+                $query->where($table . '.user_id', $userId);
+            } elseif ($table === 'expenses') {
+                $query->where($table . '.store_id', $userId);
+            } elseif ($table === 'sale_items') {
+                $query->join('sales', 'sales.id', '=', 'sale_items.sale_id')
+                      ->where('sales.user_id', $userId)
+                      ->select('sale_items.*');
+            } elseif ($table === 'purchase_order_items') {
+                $query->join('purchase_orders', 'purchase_orders.id', '=', 'purchase_order_items.purchase_order_id')
+                      ->where('purchase_orders.user_id', $userId)
+                      ->select('purchase_order_items.*');
+            } elseif ($table === 'sale_refunds') {
+                $query->join('sales', 'sales.id', '=', 'sale_refunds.sale_id')
+                      ->where('sales.user_id', $userId)
+                      ->select('sale_refunds.*');
+            } elseif ($table === 'customer_ledgers') {
+                $query->join('customers', 'customers.id', '=', 'customer_ledgers.customer_id')
+                      ->where('customers.user_id', $userId)
+                      ->select('customer_ledgers.*');
+            } elseif ($table === 'supplier_ledgers') {
+                $query->join('suppliers', 'suppliers.id', '=', 'supplier_ledgers.supplier_id')
+                      ->where('suppliers.user_id', $userId)
+                      ->select('supplier_ledgers.*');
+            } elseif ($table === 'customer_payments') {
+                $query->join('customers', 'customers.id', '=', 'customer_payments.customer_id')
+                      ->where('customers.user_id', $userId)
+                      ->select('customer_payments.*');
+            }
+
+            $records = $query->get();
             if ($records->isNotEmpty()) {
                 $payload[$table] = $records;
             }
@@ -94,12 +127,12 @@ class SyncDatabase extends Command
                     $this->info("Push successful. Updating local sync timestamps...");
                     $now = now();
                     foreach ($payload as $table => $records) {
-                        $ids = $records->pluck('id')->toArray();
+                        $ids = collect($records)->pluck('id')->toArray();
                         DB::table($table)->whereIn('id', $ids)->update(['last_synced_at' => $now]);
                     }
                 } else {
                     $msg = $response->json('message') ?? 'Unknown Error';
-                    $this->error("Cloud API returned an error during push: " . ($response->json('message') ?? 'Unknown Error'));
+                    $this->error("Cloud API returned an error during push: " . $msg);
                     if ($specificUserId) {
                         return 1;
                     } else {
@@ -119,13 +152,44 @@ class SyncDatabase extends Command
         // ==========================================
         $this->info("Pulling cloud changes...");
         $latestSync = '1970-01-01 00:00:00';
+        
         foreach ($tables as $table) {
+            $max = null;
+
             if (in_array($table, ['categories', 'medicines', 'suppliers', 'customers', 'shifts', 'sales', 'purchase_orders', 'staff', 'business_settings', 'print_settings', 'medicine_returns'])) {
                 $max = DB::table($table)->where('user_id', $userId)->max('last_synced_at');
             } elseif ($table === 'expenses') {
                 $max = DB::table($table)->where('store_id', $userId)->max('last_synced_at');
-            } else {
-                continue; // Skip tables without direct user_id to prevent bleeding timestamps from other users
+            } elseif ($table === 'sale_items') {
+                $max = DB::table('sale_items')
+                         ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
+                         ->where('sales.user_id', $userId)
+                         ->max('sale_items.last_synced_at');
+            } elseif ($table === 'purchase_order_items') {
+                $max = DB::table('purchase_order_items')
+                         ->join('purchase_orders', 'purchase_orders.id', '=', 'purchase_order_items.purchase_order_id')
+                         ->where('purchase_orders.user_id', $userId)
+                         ->max('purchase_order_items.last_synced_at');
+            } elseif ($table === 'sale_refunds') {
+                $max = DB::table('sale_refunds')
+                         ->join('sales', 'sales.id', '=', 'sale_refunds.sale_id')
+                         ->where('sales.user_id', $userId)
+                         ->max('sale_refunds.last_synced_at');
+            } elseif ($table === 'customer_ledgers') {
+                $max = DB::table('customer_ledgers')
+                         ->join('customers', 'customers.id', '=', 'customer_ledgers.customer_id')
+                         ->where('customers.user_id', $userId)
+                         ->max('customer_ledgers.last_synced_at');
+            } elseif ($table === 'supplier_ledgers') {
+                $max = DB::table('supplier_ledgers')
+                         ->join('suppliers', 'suppliers.id', '=', 'supplier_ledgers.supplier_id')
+                         ->where('suppliers.user_id', $userId)
+                         ->max('supplier_ledgers.last_synced_at');
+            } elseif ($table === 'customer_payments') {
+                $max = DB::table('customer_payments')
+                         ->join('customers', 'customers.id', '=', 'customer_payments.customer_id')
+                         ->where('customers.user_id', $userId)
+                         ->max('customer_payments.last_synced_at');
             }
 
             if ($max && $max > $latestSync) {
@@ -146,9 +210,9 @@ class SyncDatabase extends Command
                 $changes = $data['changes'] ?? [];
                 
                 if (!empty($changes)) {
+                    Schema::disableForeignKeyConstraints();
                     DB::beginTransaction();
                     try {
-                        DB::statement('SET FOREIGN_KEY_CHECKS=0;');
                         
                         foreach ($tables as $table) {
                             if (!isset($changes[$table])) {
@@ -179,12 +243,12 @@ class SyncDatabase extends Command
                                 }
                             }
                         }
-                        DB::statement('SET FOREIGN_KEY_CHECKS=1;');
                         DB::commit();
+                        Schema::enableForeignKeyConstraints();
                         $this->info("Pull applied successfully.");
                     } catch (\Exception $e) {
                         DB::rollBack();
-                        DB::statement('SET FOREIGN_KEY_CHECKS=1;');
+                        Schema::enableForeignKeyConstraints();
                         $this->error("Error applying pulled data: " . $e->getMessage());
                     }
                 } else {
@@ -192,7 +256,7 @@ class SyncDatabase extends Command
                 }
             } else {
                 $msg = $response->json('message') ?? 'Unknown Error';
-                $this->error("Cloud API returned an error during pull: " . ($response->json('message') ?? 'Unknown Error'));
+                $this->error("Cloud API returned an error during pull: " . $msg);
                 if ($specificUserId) {
                     return 1;
                 } else {
