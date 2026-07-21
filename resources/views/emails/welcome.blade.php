@@ -5,36 +5,35 @@
     <title>Welcome to MediPOS</title>
     <style>
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #0b1120;
-            color: #ffffff;
+            font-family: 'DM Sans', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f4f8;
+            color: #1a202c;
             margin: 0;
             padding: 0;
             -webkit-font-smoothing: antialiased;
         }
         .email-container {
-            max-width: 600px;
+            max-width: 500px;
             margin: 40px auto;
-            background-color: #1e293b;
-            border-radius: 12px;
+            background-color: #ffffff;
+            border-radius: 10px;
             overflow: hidden;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
-            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+            border: 1px solid #e2e8f0;
         }
         .header {
-            padding: 40px 30px;
+            padding: 40px 30px 20px;
             text-align: center;
-            background-color: #0f172a;
-            border-bottom: 1px solid rgba(255,255,255,0.05);
+            background-color: #ffffff;
         }
         .brand-icon {
             display: inline-block;
-            background: linear-gradient(135deg, #0ea5e9, #6366f1);
-            width: 50px;
-            height: 50px;
-            border-radius: 12px;
-            line-height: 50px;
-            font-size: 24px;
+            background: linear-gradient(135deg, #3B82F6, #8B5CF6);
+            width: 56px;
+            height: 56px;
+            border-radius: 10px;
+            line-height: 56px;
+            font-size: 28px;
             color: #ffffff;
             margin-bottom: 15px;
             font-weight: bold;
@@ -42,69 +41,72 @@
         .header h1 {
             margin: 0;
             font-size: 28px;
-            font-weight: 800;
+            font-weight: 700;
             letter-spacing: -0.5px;
+            color: #1a202c;
         }
         .header h1 span {
-            color: #60a5fa;
+            color: #60A5FA;
         }
         .content {
-            padding: 40px 30px;
+            padding: 20px 30px 40px;
+            text-align: center;
         }
         .content h2 {
             margin-top: 0;
-            font-size: 22px;
-            font-weight: 700;
-            color: #f8fafc;
+            font-size: 20px;
+            font-weight: 600;
+            color: #1a202c;
         }
         .content p {
-            font-size: 16px;
+            font-size: 15px;
             line-height: 1.6;
-            color: #94a3b8;
+            color: #64748b;
             margin-bottom: 25px;
         }
         .button-wrapper {
-            text-align: center;
             margin: 35px 0;
         }
         .btn {
             display: inline-block;
-            background: linear-gradient(135deg, #3b82f6, #6366f1);
+            background-color: #0066cc;
             color: #ffffff;
             text-decoration: none;
-            padding: 14px 32px;
-            border-radius: 50px;
+            padding: 12px 32px;
+            border-radius: 10px;
             font-weight: 600;
-            font-size: 16px;
-            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4);
+            font-size: 15px;
+            width: 200px;
         }
         .features {
-            background-color: rgba(15, 23, 42, 0.5);
+            background-color: #f8fafc;
             border-radius: 8px;
             padding: 20px;
             margin-bottom: 30px;
+            text-align: left;
+            border: 1px solid #f1f5f9;
         }
         .feature-item {
             margin-bottom: 10px;
-            color: #cbd5e1;
-            font-size: 15px;
+            color: #64748b;
+            font-size: 14px;
         }
         .feature-item strong {
-            color: #f8fafc;
+            color: #1a202c;
         }
         .footer {
-            padding: 25px 30px;
+            padding: 20px 30px;
             text-align: center;
-            background-color: #0f172a;
-            border-top: 1px solid rgba(255,255,255,0.05);
+            background-color: #f8fafc;
+            border-top: 1px solid #e2e8f0;
         }
         .footer p {
             margin: 0;
             font-size: 13px;
-            color: #64748b;
+            color: #94a3b8;
         }
         .footer a {
-            color: #60a5fa;
+            color: #0066cc;
             text-decoration: none;
         }
     </style>
@@ -132,7 +134,7 @@
         <p>To get started, simply log in to your dashboard and complete your store setup. It only takes a few minutes to import your inventory.</p>
         
         <div class="button-wrapper">
-            <a href="{{ route('login') }}" class="btn">Go to Dashboard</a>
+            <a href="{{ route('login') }}" class="btn" style="color: #ffffff !important;">Go to Dashboard</a>
         </div>
         
         <p>If you have any questions or need a demo, our 24/7 support team is always here for you. Just reply to this email or reach us on WhatsApp!</p>

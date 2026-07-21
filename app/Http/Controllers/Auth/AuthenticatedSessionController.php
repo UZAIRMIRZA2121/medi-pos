@@ -26,6 +26,18 @@ class AuthenticatedSessionController extends Controller
     {
         $request->authenticate();
 
+        $user = $request->user();
+
+        if (! $user->hasVerifiedEmail()) {
+            $unverifiedEmail = $user->email;
+            \Illuminate\Support\Facades\Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()->route('verification.notice_guest')
+                ->with('unverified_email', $unverifiedEmail);
+        }
+
         $request->session()->regenerate();
 
         if ($request->user()->type === 'admin') {

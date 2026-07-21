@@ -33,15 +33,23 @@ Route::middleware('guest')->group(function () {
 
     Route::post('reset-password', [NewPasswordController::class, 'store'])
         ->name('password.store');
+
+    Route::get('verify-email-notice', function (\Illuminate\Http\Request $request) {
+        if (!$request->session()->has('unverified_email')) {
+            return redirect()->route('login');
+        }
+        $request->session()->keep(['unverified_email']);
+        return view('auth.verify-email-notice');
+    })->name('verification.notice_guest');
+
+    Route::post('email/resend-verification', [EmailVerificationNotificationController::class, 'resendGuest'])
+        ->middleware('throttle:6,1')
+        ->name('verification.resend_guest');
 });
 
 Route::middleware('auth')->group(function () {
     Route::get('verify-email', EmailVerificationPromptController::class)
         ->name('verification.notice');
-
-    Route::get('verify-email/{id}/{hash}', VerifyEmailController::class)
-        ->middleware(['signed', 'throttle:6,1'])
-        ->name('verification.verify');
 
     Route::post('email/verification-notification', [EmailVerificationNotificationController::class, 'store'])
         ->middleware('throttle:6,1')
@@ -57,3 +65,7 @@ Route::middleware('auth')->group(function () {
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
         ->name('logout');
 });
+
+Route::get('verify-email/{id}/{hash}', VerifyEmailController::class)
+    ->middleware(['signed', 'throttle:6,1'])
+    ->name('verification.verify');
