@@ -26,9 +26,52 @@ class AuthenticatedSessionController extends Controller
     {
         $request->authenticate();
 
+        $user = $request->user();
+
+        // Check Sync Access on live server (with timeout for offline support)
+        try {
+            $cloudApiUrl = env('CLOUD_API_URL');
+            if ($cloudApiUrl) {
+                $response = \Illuminate\Support\Facades\Http::timeout(5)->post($cloudApiUrl . '/sync/check-access', [
+                    'user_id' => $user->id
+                ]);
+
+                if ($response->successful()) {
+                    $data = $response->json();
+                    
+                    if (isset($data['sync_access']) && $data['sync_access'] == 0) {
+                        \Illuminate\Support\Facades\DB::table('users')->where('id', $user->id)->update(['sync_access' => 0]);
+                        
+                        Auth::guard('web')->logout();
+                        $request->session()->invalidate();
+                        $request->session()->regenerateToken();
+
+                        return redirect()->route('login')->withErrors([
+                            'email' => 'Unauthorized: Sync Access Revoked by Super Admin.',
+                        ]);
+                    } elseif (isset($data['sync_access']) && $data['sync_access'] == 1) {
+                        \Illuminate\Support\Facades\DB::table('users')->where('id', $user->id)->update(['sync_access' => 1]);
+                        $user->sync_access = 1;
+                    }
+                }
+            }
+        } catch (\Exception $e) {
+            // No internet: ignore exception to allow offline login, but verify local sync_access
+        }
+
+        if (isset($user->sync_access) && $user->sync_access == 0) {
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()->route('login')->withErrors([
+                'email' => 'Unauthorized: Sync Access Revoked by Super Admin.',
+            ]);
+        }
+
         $request->session()->regenerate();
 
-        if ($request->user()->type === 'admin') {
+        if ($user->type === 'admin') {
             return redirect()->intended(route('admin.users.index', absolute: false));
         }
 
