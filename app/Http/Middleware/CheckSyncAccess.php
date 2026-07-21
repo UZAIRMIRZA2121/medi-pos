@@ -25,18 +25,19 @@ class CheckSyncAccess
         }
 
         $user = Auth::user();
-        
+     
         // Cache key for the user to only check once an hour
         $cacheKey = 'sync_access_checked_' . $user->id;
 
         if (!Cache::has($cacheKey)) {
+            // dd('cache miss');
             try {
                 $cloudApiUrl = env('CLOUD_API_URL');
                 if ($cloudApiUrl) {
                     $response = Http::timeout(5)->post($cloudApiUrl . '/sync/check-access', [
                         'user_id' => $user->id
                     ]);
-
+                    dd('cache hit' , $response->json());
                     if ($response->successful()) {
                         $data = $response->json();
                         
@@ -63,6 +64,7 @@ class CheckSyncAccess
                     Cache::put($cacheKey, true, now()->addMinutes(60));
                 }
             } catch (\Exception $e) {
+                
                 // No internet or API is down: allow them to work offline.
                 // Try again in 10 minutes instead of 60 if it failed due to internet
                 Cache::put($cacheKey, true, now()->addMinutes(10)); 

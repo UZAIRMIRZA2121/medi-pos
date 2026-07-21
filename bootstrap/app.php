@@ -17,10 +17,6 @@ return Application::configure(basePath: dirname(__DIR__))
             'subscription.active' => \App\Http\Middleware\CheckActiveSubscription::class,
             'privilege' => \App\Http\Middleware\CheckPrivilege::class,
         ]);
-        
-        $middleware->web(append: [
-            \App\Http\Middleware\CheckSyncAccess::class,
-        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //
