@@ -52,7 +52,7 @@ class ExpenseController extends Controller
 
     public function update(Request $request, Expense $expense)
     {
-        if ($expense->store_id !== Auth::id()) {
+        if ($expense->store_id != Auth::id()) {
             abort(403);
         }
 
@@ -86,7 +86,7 @@ class ExpenseController extends Controller
 
     public function destroy(Expense $expense)
     {
-        if ($expense->store_id !== Auth::id()) {
+        if ($expense->store_id != Auth::id()) {
             abort(403);
         }
 
@@ -101,7 +101,7 @@ class ExpenseController extends Controller
 
     public function updateStatus(Request $request, Expense $expense)
     {
-        if ($expense->store_id !== Auth::id()) {
+        if ($expense->store_id != Auth::id()) {
             abort(403);
         }
 
