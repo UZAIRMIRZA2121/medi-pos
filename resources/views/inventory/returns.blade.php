@@ -106,7 +106,7 @@
         @csrf
         <div class="form-group">
           <label class="form-label">Select Medicine</label>
-          <select name="medicine_id" class="input" required>
+          <select name="medicine_id" id="medicineSelect" class="input" required>
             <option value="">-- Choose --</option>
             @foreach($medicines as $med)
             <option value="{{ $med->id }}">{{ $med->name }} (Pack Stock: {{ $med->pack_stock_quantity }})</option>
@@ -199,6 +199,18 @@
     function closeReturnModal() {
         document.getElementById('returnModal').style.display = 'none';
     }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        if(document.getElementById('medicineSelect')) {
+            new TomSelect('#medicineSelect', {
+                create: false,
+                sortField: {
+                    field: "text",
+                    direction: "asc"
+                }
+            });
+        }
+    });
 
     function openResolveModal(id, amount) {
         let form = document.getElementById('resolveForm');
