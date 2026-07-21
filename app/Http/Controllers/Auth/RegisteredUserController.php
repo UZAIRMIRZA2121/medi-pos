@@ -18,8 +18,12 @@ class RegisteredUserController extends Controller
     /**
      * Display the registration view.
      */
-    public function create(Request $request): View
+    public function create(Request $request)
     {
+        if (config('app.env') === 'local') {
+            abort(404);
+        }
+
         $ref_id = $request->query('ref_id');
         $package_id = $request->query('package_id');
         return view('auth.register', compact('ref_id', 'package_id'));
@@ -32,6 +36,9 @@ class RegisteredUserController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        if (config('app.env') === 'local') {
+            abort(404);
+        }
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],

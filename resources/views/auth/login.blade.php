@@ -58,7 +58,9 @@
                     </a>
                 @endif
 
-                <a href="{{ route('register') }}" style="color: var(--primary);">Create account</a>
+                @if(config('app.env') !== 'local')
+                    <a href="{{ route('register') }}" style="color: var(--primary);">Create account</a>
+                @endif
             </div>
         </div>
     </form>
