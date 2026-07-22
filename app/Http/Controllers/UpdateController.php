@@ -58,8 +58,17 @@ class UpdateController extends Controller
             $downloadUrl = $data['download_url'];
             $newVersion = $data['latest_version'];
 
-            // 2. Download the ZIP file
-            $zipContent = Http::timeout(120)->get($downloadUrl)->body();
+            // 2. Download the ZIP file securely
+            $updateToken = env('UPDATE_SECRET_KEY', 'secure_medi_pos_update_token');
+            $downloadResponse = Http::timeout(120)->withHeaders([
+                'X-Update-Token' => $updateToken
+            ])->get($downloadUrl);
+
+            if (!$downloadResponse->successful()) {
+                return response()->json(['success' => false, 'message' => 'Failed to download the update. Unauthorized or file missing.']);
+            }
+
+            $zipContent = $downloadResponse->body();
             if (empty($zipContent)) {
                 return response()->json(['success' => false, 'message' => 'Downloaded file is empty.']);
             }
