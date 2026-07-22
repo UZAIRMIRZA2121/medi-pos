@@ -11,8 +11,14 @@
             $pkg = $storeUser->package;
             $isRenewing = request()->has('renew') || ($lastSubscription && $lastSubscription->status !== 'pending');
             
-            if ($isRenewing && $pkg->billing_type === 'one_time') {
-                $pendingAmount = $pkg->hosting_fee ?? 0;
+            if ($isRenewing) {
+                if ($storeUser->monthly_hosting_fee > 0) {
+                    $pendingAmount = $storeUser->monthly_hosting_fee;
+                } elseif ($pkg->billing_type === 'one_time') {
+                    $pendingAmount = $pkg->hosting_fee ?? 0;
+                } else {
+                    $pendingAmount = $pkg->price;
+                }
             } else {
                 $pendingAmount = $pkg->price;
                 if ($pkg->hosting_fee_type === 'mandatory') {
@@ -157,13 +163,13 @@
                             </div>
                             
                             <div id="hostingNotice" style="display: none; font-size: 0.85rem; color: #3b82f6; margin-top: 8px; font-weight: 500;">
-                                Includes mandatory PKR <span id="mandatoryHostingFee">0</span>/year for cloud hosting.
+                                Includes mandatory PKR <span id="mandatoryHostingFee">0</span>/month for cloud hosting.
                             </div>
 
                             <div id="optionalHostingContainer" style="display: none; margin-top: 15px; border-top: 1px solid #bfdbfe; padding-top: 12px; text-align: left;">
                                 <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.95rem; color: #1e293b; font-weight: 500;">
                                     <input type="checkbox" name="includes_hosting" id="includesHostingCheckbox" value="1" style="width: 18px; height: 18px;">
-                                    Add Cloud Hosting Access (PKR <span id="optionalHostingFee">0</span> / year)
+                                    Add Cloud Hosting Access (PKR <span id="optionalHostingFee">0</span> / month)
                                 </label>
                             </div>
                         </div>

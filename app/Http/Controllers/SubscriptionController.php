@@ -22,9 +22,12 @@ class SubscriptionController extends Controller
 
 
 
+        // Check if user has ANY subscription history
+        $hasAnySubscription = \App\Models\Subscription::where('user_id', $storeId)->exists();
+
         // 30-day Free Trial Check
         $isGracePeriod = false;
-        if ($storeUser) {
+        if ($storeUser && !$hasAnySubscription) {
             // Check if user was created within the last 30 days
             if ($storeUser->created_at && $storeUser->created_at->addDays(30)->isFuture()) {
                 $isGracePeriod = true;
@@ -102,8 +105,14 @@ class SubscriptionController extends Controller
         $includesHosting = $request->has('includes_hosting') ? true : false;
 
         if ($package) {
-            if ($paymentType === 'renewal' && $package->billing_type === 'one_time') {
-                $amount = $package->hosting_fee ?? 0;
+            if ($paymentType === 'renewal') {
+                if ($store->monthly_hosting_fee > 0) {
+                    $amount = $store->monthly_hosting_fee;
+                } elseif ($package->billing_type === 'one_time') {
+                    $amount = $package->hosting_fee ?? 0;
+                } else {
+                    $amount = $package->price;
+                }
             } else {
                 $amount = $package->price;
                 if ($package->hosting_fee_type === 'mandatory' || ($package->hosting_fee_type === 'optional' && $includesHosting)) {

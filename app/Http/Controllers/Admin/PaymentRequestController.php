@@ -32,11 +32,15 @@ class PaymentRequestController extends Controller
             $startDate = \Carbon\Carbon::parse($subscription->end_date);
         }
 
-        if ($package->active_days > 0) {
-            $endDate = $startDate->copy()->addDays($package->active_days);
+        if ($package->id == 3) {
+            $endDate = null; // Lifetime subscription
         } else {
-            // Fallback just in case active_days is 0 but it's not a lifetime license
-            $endDate = $startDate->copy()->addMonth();
+            if ($package->active_days > 0) {
+                $endDate = $startDate->copy()->addDays($package->active_days);
+            } else {
+                // Fallback just in case active_days is 0 but it's not a lifetime license
+                $endDate = $startDate->copy()->addMonth();
+            }
         }
 
         if ($subscription) {
@@ -57,8 +61,15 @@ class PaymentRequestController extends Controller
             ]);
         }
 
-        // Generate seller commission if applicable (Only on First Payment)
+        // Update Hosting Fees for Package 2 (Monthly Package)
         $storeUser = $paymentRequest->user;
+        if ($storeUser && $package->id == 2) {
+            $storeUser->monthly_hosting_fee = 1000;
+            $storeUser->hosting_due_date = now()->addDays(30);
+            $storeUser->save();
+        }
+
+        // Generate seller commission if applicable (Only on First Payment)
         if ($storeUser && $storeUser->parent_id && $package && $package->commission > 0) {
             $seller = \App\Models\User::find($storeUser->parent_id);
             if ($seller && $seller->type === 'seller') {

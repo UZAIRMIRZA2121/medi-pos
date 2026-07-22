@@ -9,8 +9,8 @@
             <button class="tab-btn active" onclick="switchTab('store')" id="btn-store" style="padding: 10px 15px; background: none; border: none; border-bottom: 2px solid #0066cc; cursor: pointer; font-weight: 500; color: #0066cc; font-size: 14px;">Store Settings</button>
             <button class="tab-btn" onclick="switchTab('invoice')" id="btn-invoice" style="padding: 10px 15px; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; font-weight: 500; color: #64748b; font-size: 14px;">Invoice Print Settings</button>
             <button class="tab-btn" onclick="switchTab('package')" id="btn-package" style="padding: 10px 15px; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; font-weight: 500; color: #64748b; font-size: 14px;">My Package</button>
-            <button class="tab-btn" onclick="switchTab('update')" id="btn-update" style="padding: 10px 15px; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; font-weight: 500; color: #64748b; font-size: 14px;">Software Update</button>
             @if(config('app.env') === 'local')
+            <button class="tab-btn" onclick="switchTab('update')" id="btn-update" style="padding: 10px 15px; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; font-weight: 500; color: #64748b; font-size: 14px;">Software Update</button>
             <button class="tab-btn" onclick="switchTab('backup')" id="btn-backup" style="padding: 10px 15px; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; font-weight: 500; color: #64748b; font-size: 14px;">Database Backup</button>
             @endif
         </div>
@@ -170,8 +170,6 @@
             </div>
         </div>
     </div>
-    @endif
-    
     <!-- Software Update Tab -->
     <div id="tab-update" class="tab-content" style="display: none;">
         <div class="card" style="max-width: 600px; margin: 0 auto;">
@@ -201,6 +199,7 @@
             </div>
         </div>
     </div>
+    @endif
     
     <script>
     function checkUpdate() {
