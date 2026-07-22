@@ -14,6 +14,15 @@
       </div>
       <div class="alerts-grid">
         <div class="card">
+          <div class="card-header"><h3 class="text-danger">Out of Stock Medicines</h3></div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Medicine</th><th>Category</th><th>Stock</th><th>Rack</th><th>Supplier</th><th width="100">Action</th></tr></thead>
+              <tbody id="outOfStockTbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
           <div class="card-header"><h3 class="text-danger">Expired Medicines</h3></div>
           <div class="table-wrap">
             <table class="table">

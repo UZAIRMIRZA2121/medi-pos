@@ -9,6 +9,7 @@
             <button class="tab-btn active" onclick="switchTab('store')" id="btn-store" style="padding: 10px 15px; background: none; border: none; border-bottom: 2px solid #0066cc; cursor: pointer; font-weight: 500; color: #0066cc; font-size: 14px;">Store Settings</button>
             <button class="tab-btn" onclick="switchTab('invoice')" id="btn-invoice" style="padding: 10px 15px; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; font-weight: 500; color: #64748b; font-size: 14px;">Invoice Print Settings</button>
             <button class="tab-btn" onclick="switchTab('package')" id="btn-package" style="padding: 10px 15px; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; font-weight: 500; color: #64748b; font-size: 14px;">My Package</button>
+            <button class="tab-btn" onclick="switchTab('update')" id="btn-update" style="padding: 10px 15px; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; font-weight: 500; color: #64748b; font-size: 14px;">Software Update</button>
             @if(config('app.env') === 'local')
             <button class="tab-btn" onclick="switchTab('backup')" id="btn-backup" style="padding: 10px 15px; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; font-weight: 500; color: #64748b; font-size: 14px;">Database Backup</button>
             @endif
@@ -171,7 +172,117 @@
     </div>
     @endif
     
+    <!-- Software Update Tab -->
+    <div id="tab-update" class="tab-content" style="display: none;">
+        <div class="card" style="max-width: 600px; margin: 0 auto;">
+            <div class="card-header" style="border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 20px;">
+                <h3 style="font-size: 18px; font-weight: 600; color: #1e293b;">Software Update</h3>
+                <p style="font-size: 13px; color: #64748b; margin-top: 5px;">Check for new features and updates for MediPOS.</p>
+            </div>
+            <div class="card-body" style="padding: 20px; text-align: center;">
+                <div style="background: #f8fafc; padding: 20px; border-radius: 8px; border: 1px solid #e2e8f0; margin-bottom: 20px;">
+                    <p style="font-size: 14px; color: #475569; margin-bottom: 5px;">Current Version</p>
+                    <h2 style="font-size: 28px; font-weight: bold; color: #0f172a;" id="current-version-display">{{ env('APP_VERSION', '1.0.0') }}</h2>
+                </div>
+
+                <div id="update-status" style="margin-bottom: 20px; min-height: 50px;">
+                    <!-- Update status messages will appear here -->
+                </div>
+
+                <button type="button" id="btn-check-update" class="btn btn-primary" style="padding: 12px 24px; font-size: 15px; font-weight: 600;" onclick="checkUpdate()">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" style="display:inline-block; vertical-align:middle; margin-right:8px; margin-top:-2px;"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.59-9.21l-5.36 5.36"/></svg>
+                    Check for Updates
+                </button>
+
+                <button type="button" id="btn-apply-update" class="btn btn-success" style="padding: 12px 24px; font-size: 15px; font-weight: 600; display: none;" onclick="applyUpdate()">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" style="display:inline-block; vertical-align:middle; margin-right:8px; margin-top:-2px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    Download & Apply Update
+                </button>
+            </div>
+        </div>
+    </div>
+    
     <script>
+    function checkUpdate() {
+        const btn = document.getElementById('btn-check-update');
+        const statusDiv = document.getElementById('update-status');
+        const applyBtn = document.getElementById('btn-apply-update');
+        
+        btn.disabled = true;
+        btn.innerHTML = 'Checking...';
+        statusDiv.innerHTML = '<span style="color:#64748b;">Connecting to update server...</span>';
+        applyBtn.style.display = 'none';
+
+        fetch('{{ route('update.check') }}')
+            .then(response => response.json())
+            .then(data => {
+                btn.disabled = false;
+                btn.innerHTML = 'Check Again';
+                
+                if (data.success) {
+                    if (data.has_update) {
+                        statusDiv.innerHTML = `
+                            <div style="background:#d1fae5; color:#065f46; padding:15px; border-radius:6px; text-align:left;">
+                                <h4 style="margin:0 0 5px 0; font-weight:bold;">🎉 New Update Available: v${data.latest_version}</h4>
+                                <p style="margin:0; font-size:13px;">${data.changelog}</p>
+                            </div>
+                        `;
+                        applyBtn.style.display = 'inline-block';
+                        btn.style.display = 'none';
+                    } else {
+                        statusDiv.innerHTML = `
+                            <div style="background:#f8fafc; color:#334155; padding:10px; border-radius:6px;">
+                                You are already running the latest version.
+                            </div>
+                        `;
+                    }
+                } else {
+                    statusDiv.innerHTML = `<span style="color:#ef4444;">${data.message}</span>`;
+                }
+            })
+            .catch(err => {
+                btn.disabled = false;
+                btn.innerHTML = 'Check for Updates';
+                statusDiv.innerHTML = '<span style="color:#ef4444;">Error checking for updates. Please check your internet connection.</span>';
+            });
+    }
+
+    function applyUpdate() {
+        const btn = document.getElementById('btn-apply-update');
+        const statusDiv = document.getElementById('update-status');
+        
+        btn.disabled = true;
+        btn.innerHTML = 'Downloading & Installing... Please wait (do not close this page)';
+        statusDiv.innerHTML = '<span style="color:#eab308; font-weight:bold;">Update in progress. This may take a minute or two...</span>';
+
+        fetch('{{ route('update.apply') }}', {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                'Accept': 'application/json'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                statusDiv.innerHTML = `<span style="color:#10b981; font-weight:bold;">${data.message}</span>`;
+                btn.innerHTML = 'Update Successful!';
+                setTimeout(() => {
+                    window.location.reload();
+                }, 2000);
+            } else {
+                statusDiv.innerHTML = `<span style="color:#ef4444; font-weight:bold;">${data.message}</span>`;
+                btn.disabled = false;
+                btn.innerHTML = 'Try Again';
+            }
+        })
+        .catch(err => {
+            statusDiv.innerHTML = '<span style="color:#ef4444; font-weight:bold;">An unexpected error occurred during update.</span>';
+            btn.disabled = false;
+            btn.innerHTML = 'Try Again';
+        });
+    }
+
     function switchTab(tabId) {
         document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
         document.querySelectorAll('.tab-btn').forEach(el => {

@@ -3831,7 +3831,19 @@ function renderAlerts() {
 
   const expired = meds.filter(m => isExpired(m.expiry));
   const expiringSoon = meds.filter(m => { const d = daysDiff(m.expiry); return d >= 0 && d <= 30; });
-  const lowStock = meds.filter(m => isLowStock(m));
+  const outOfStock = meds.filter(m => m.stock <= 0);
+  const lowStock = meds.filter(m => isLowStock(m) && m.stock > 0);
+
+  document.getElementById('outOfStockTbody').innerHTML = outOfStock.length ?
+    outOfStock.map(m => `<tr>
+      <td style="font-weight:500">${m.name}</td>
+      <td>${catName(m.catId)}</td>
+      <td><span class="badge badge-danger">Out of Stock</span></td>
+      <td>${m.rack || '-'}</td>
+      <td>${(getSupplier(m.supplierId) || {}).name || '-'}</td>
+      <td><button class="btn btn-sm btn-primary" onclick="openSupplierOrderModal('${m.supplierId || ''}')">New Order</button></td>
+    </tr>`).join('') :
+    '<tr><td colspan="6" class="empty-cell">No out of stock medicines</td></tr>';
 
   document.getElementById('expiredTbody').innerHTML = expired.length ?
     expired.map(m => `<tr>
@@ -4190,7 +4202,8 @@ function printAlerts() {
 
   const expired = meds.filter(m => isExpired(m.expiry));
   const expiringSoon = meds.filter(m => { const d = daysDiff(m.expiry); return d >= 0 && d <= 30; });
-  const lowStock = meds.filter(m => isLowStock(m));
+  const outOfStock = meds.filter(m => m.stock <= 0);
+  const lowStock = meds.filter(m => isLowStock(m) && m.stock > 0);
 
   let html = `
     <!DOCTYPE html>
@@ -4199,13 +4212,14 @@ function printAlerts() {
       <title>Alerts Summary Report</title>
       <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; }
-        @page { size: auto; margin: 10mm; }
-        body { background: #fff; padding: 20px; color: #000; font-size: 13px; }
+        html, body { width: 100%; }
+        @page { size: auto; margin: 5mm; }
+        body { background: #fff; padding: 10px; color: #000; font-size: 13px; }
         .center { text-align: center; }
         h2 { font-size: 20px; font-weight: bold; margin-bottom: 5px; }
         h3 { font-size: 16px; margin-top: 20px; margin-bottom: 10px; border-bottom: 1px solid #000; padding-bottom: 5px; }
-        table { width: 100%; border-collapse: collapse; margin-bottom: 15px; }
-        th, td { border: 1px solid #ccc; padding: 6px; text-align: left; }
+        table { width: 100%; max-width: 100%; border-collapse: collapse; margin-bottom: 15px; table-layout: fixed; word-wrap: break-word; }
+        th, td { border: 1px solid #ccc; padding: 6px; text-align: left; overflow: hidden; text-overflow: ellipsis; }
         th { background: #eee; font-weight: bold; }
       </style>
     </head>
@@ -4215,6 +4229,14 @@ function printAlerts() {
         <div style="font-size:11px; color:#444;">Printed on: ${new Date().toLocaleString()}</div>
       </div>
   `;
+
+  if (outOfStock.length) {
+    html += '<h3>Out of Stock Medicines</h3><table><tr><th>Medicine</th><th>Category</th><th>Stock</th><th>Rack</th></tr>';
+    outOfStock.forEach(m => {
+      html += '<tr><td>' + m.name + '</td><td>' + catName(m.catId) + '</td><td>' + m.stock + '</td><td>' + (m.rack || '-') + '</td></tr>';
+    });
+    html += '</table>';
+  }
 
   if (expired.length) {
     html += '<h3>Expired Medicines</h3><table><tr><th>Medicine</th><th>Category</th><th>Stock</th><th>Expiry</th><th>Days Ago</th></tr>';
@@ -4240,7 +4262,7 @@ function printAlerts() {
     html += '</table>';
   }
 
-  if (!expired.length && !expiringSoon.length && !lowStock.length) {
+  if (!expired.length && !expiringSoon.length && !lowStock.length && !outOfStock.length) {
     html += '<div style="margin-top:20px;text-align:center;">No alerts at this time.</div>';
   }
 

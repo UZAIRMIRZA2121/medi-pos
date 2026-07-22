@@ -108,6 +108,9 @@ Route::middleware(['auth', 'role:store', 'subscription.active'])->group(function
     Route::post('/settings/store', [App\Http\Controllers\StoreSettingController::class, 'store'])->name('settings.store.store')->middleware('privilege:settings_store');
     Route::delete('/settings/store/qr', [App\Http\Controllers\StoreSettingController::class, 'removeQrCode'])->name('settings.store.qr.remove')->middleware('privilege:settings_store');
 
+    Route::get('/update/check', [App\Http\Controllers\UpdateController::class, 'check'])->name('update.check')->middleware('privilege:settings_store');
+    Route::post('/update/apply', [App\Http\Controllers\UpdateController::class, 'apply'])->name('update.apply')->middleware('privilege:settings_store');
+
     Route::get('/settings/backup/download', [App\Http\Controllers\BackupController::class, 'download'])->name('settings.backup.download')->middleware('privilege:settings_store');
     Route::post('/settings/backup/restore', [App\Http\Controllers\BackupController::class, 'restore'])->name('settings.backup.restore')->middleware('privilege:settings_store');
 });
