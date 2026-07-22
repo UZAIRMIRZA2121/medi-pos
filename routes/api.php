@@ -17,9 +17,10 @@ Route::middleware('throttle:sync_api')->group(function () {
 
 Route::get('/updater/check', function () {
     // For now, returning dummy data for the auto-updater to work
+    $latestVersion = '1.0.1'; // Change this when you have a new update
     return response()->json([
-        'latest_version' => '1.0.1', // The version to update to
-        'download_url' => url('/api/updater/download'), // Secure API route
+        'latest_version' => $latestVersion,
+        'download_url' => url('/api/updater/download?v=' . $latestVersion), // Secure API route with version
         'changelog' => 'Added Auto-Updater functionality and minor bug fixes.',
     ]);
 });
@@ -31,8 +32,11 @@ Route::get('/updater/download', function (Illuminate\Http\Request $request) {
         return response()->json(['error' => 'Unauthorized Access. Invalid Token.'], 401);
     }
     
+    // Get version from request or default to 1.0.1
+    $version = $request->query('v', '1.0.1');
+    
     // Path where the live server keeps the update zip safely outside public directory
-    $path = storage_path('app/releases/update_1.0.1.zip');
+    $path = storage_path('app/releases/update_' . $version . '.zip');
     
     // If testing locally and file doesn't exist, create a dummy zip for testing
     if (!file_exists($path)) {
