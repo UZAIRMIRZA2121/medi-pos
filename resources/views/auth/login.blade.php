@@ -6,7 +6,7 @@
         <h3 style="font-size: 18px; text-align: center; width: 100%; margin-bottom: 10px;">Log in to your account</h3>
     </div>
 
-    <form method="POST" action="{{ route('login') }}" class="form-grid" style="display: flex; flex-direction: column; gap: 16px;">
+    <form method="POST" action="{{ route('login') }}" class="form-grid" style="display: flex; flex-direction: column; gap: 16px;" onsubmit="document.getElementById('login-btn').disabled = true; document.getElementById('login-btn').innerHTML = 'Logging in...';">
         @csrf
 
         <!-- Email Address -->
@@ -30,7 +30,7 @@
         </div>
 
         <div class="form-actions" style="margin-top: 10px; display: flex; flex-direction: column; gap: 12px;">
-            <button type="submit" class="btn btn-primary btn-full" style="padding: 10px 0; font-size: 14px;">
+            <button id="login-btn" type="submit" class="btn btn-primary btn-full" style="padding: 10px 0; font-size: 14px;">
                 {{ __('Log in') }}
             </button>
 
