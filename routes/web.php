@@ -53,6 +53,38 @@ Route::get('/home', function () {
         if (auth()->user()->type === 'seller') {
             return redirect()->route('seller.dashboard');
         }
+        
+        if (session()->has('staff_id')) {
+            $staff = \App\Models\Staff::find(session('staff_id'));
+            if ($staff) {
+                $privs = is_string($staff->privileges) ? json_decode($staff->privileges, true) : $staff->privileges;
+                $privs = $privs ?? [];
+                if (!in_array('dashboard', $privs)) {
+                    $routeMap = [
+                        'pos' => 'pos.index',
+                        'invoices' => 'invoices.index',
+                        'sales_history' => 'sales.index',
+                        'expenses' => 'expenses.index',
+                        'medicines' => 'medicines.index',
+                        'categories' => 'categories.index',
+                        'alerts' => 'alerts.index',
+                        'purchase_orders' => 'purchase_orders.index',
+                        'returns' => 'returns.index',
+                        'suppliers' => 'suppliers.index',
+                        'customers' => 'customers.index',
+                        'staff' => 'staff.index',
+                        'settings_store' => 'settings.store',
+                        'profile' => 'profile.edit',
+                    ];
+                    foreach ($privs as $p) {
+                        if (isset($routeMap[$p])) {
+                            return redirect()->route($routeMap[$p]);
+                        }
+                    }
+                }
+            }
+        }
+        
         return redirect()->route('dashboard');
     }
     return redirect()->route('login');

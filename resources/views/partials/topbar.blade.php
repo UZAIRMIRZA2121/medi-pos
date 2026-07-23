@@ -4,9 +4,43 @@
         <span></span><span></span><span></span>
       </button>
       @if(request()->routeIs('pos.index'))
-      <a href="{{ route('dashboard') }}" class="btn btn-sm btn-ghost" style="margin-right: 10px; text-decoration: none;">
+      @php
+          $backRoute = route('dashboard');
+          $backText = 'Back to Dashboard';
+          if(session()->has('staff_id')) {
+              $staff = \App\Models\Staff::find(session('staff_id'));
+              if($staff) {
+                  $privs = is_string($staff->privileges) ? json_decode($staff->privileges, true) : $staff->privileges;
+                  $privs = $privs ?? [];
+                  if(!in_array('dashboard', $privs)) {
+                      $routeMap = [
+                          'invoices' => ['r' => 'invoices.index', 'n' => 'Invoices'],
+                          'sales_history' => ['r' => 'sales.index', 'n' => 'Sales History'],
+                          'expenses' => ['r' => 'expenses.index', 'n' => 'Expenses'],
+                          'medicines' => ['r' => 'medicines.index', 'n' => 'Medicines'],
+                          'categories' => ['r' => 'categories.index', 'n' => 'Categories'],
+                          'alerts' => ['r' => 'alerts.index', 'n' => 'Alerts'],
+                          'purchase_orders' => ['r' => 'purchase_orders.index', 'n' => 'Purchase Orders'],
+                          'returns' => ['r' => 'returns.index', 'n' => 'Returns'],
+                          'suppliers' => ['r' => 'suppliers.index', 'n' => 'Suppliers'],
+                          'customers' => ['r' => 'customers.index', 'n' => 'Customers'],
+                          'staff' => ['r' => 'staff.index', 'n' => 'Staff'],
+                          'settings_store' => ['r' => 'settings.store', 'n' => 'Settings'],
+                      ];
+                      foreach($privs as $p) {
+                          if(isset($routeMap[$p])) {
+                              $backRoute = route($routeMap[$p]['r']);
+                              $backText = 'Back to ' . $routeMap[$p]['n'];
+                              break;
+                          }
+                      }
+                  }
+              }
+          }
+      @endphp
+      <a href="{{ $backRoute }}" class="btn btn-sm btn-ghost" style="margin-right: 10px; text-decoration: none;">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
-        Back to Dashboard
+        {{ $backText }}
       </a>
       <div class="page-title" id="pageTitle">POS / Billing</div>
       @else
