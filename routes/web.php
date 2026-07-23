@@ -167,9 +167,9 @@ Route::middleware(['auth', 'subscription.active'])->group(function () {
     })->name('manual.sync');
 
     // Supplier Returns / Claims
-    Route::get('/inventory/returns', [App\Http\Controllers\MedicineReturnController::class, 'index'])->name('returns.index');
-    Route::post('/inventory/returns', [App\Http\Controllers\MedicineReturnController::class, 'store'])->name('returns.store');
-    Route::put('/inventory/returns/{id}/status', [App\Http\Controllers\MedicineReturnController::class, 'updateStatus'])->name('returns.updateStatus');
+    Route::get('/inventory/returns', [App\Http\Controllers\MedicineReturnController::class, 'index'])->name('returns.index')->middleware('privilege:returns');
+    Route::post('/inventory/returns', [App\Http\Controllers\MedicineReturnController::class, 'store'])->name('returns.store')->middleware('privilege:returns');
+    Route::put('/inventory/returns/{id}/status', [App\Http\Controllers\MedicineReturnController::class, 'updateStatus'])->name('returns.updateStatus')->middleware('privilege:returns');
 
     // API endpoints for AJAX fetch
     Route::middleware('throttle:web_api')->group(function () {
