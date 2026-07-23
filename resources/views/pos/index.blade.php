@@ -105,7 +105,7 @@
               @if(isset($lowStockItems) && count($lowStockItems) > 0)
                   @foreach($lowStockItems as $item)
                   <div class="alert-item">
-                    <div><div class="name">{{ $item->name }}</div><div class="meta">Stock: {{ $item->stock_quantity }} | Min: {{ $item->low_stock_level }}</div></div>
+                    <div><div class="name">{{ $item->name }}</div><div class="meta">Pack: {{ $item->items_per_pack > 0 ? floor($item->stock_quantity / $item->items_per_pack) : $item->stock_quantity }} | Min Pack: {{ $item->items_per_pack > 0 ? floor($item->low_stock_level / $item->items_per_pack) : $item->low_stock_level }}</div></div>
                     <span class="badge badge-warning">Low</span>
                   </div>
                   @endforeach

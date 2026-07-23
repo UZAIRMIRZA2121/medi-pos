@@ -3111,7 +3111,7 @@ function openMedModal(id) {
     document.getElementById('medPurchase').value = m.purchase || '';
     document.getElementById('medSale').value = m.sale;
     document.getElementById('medStock').value = m.stock;
-    document.getElementById('medLowStock').value = m.lowStock ? Math.floor(m.lowStock / (m.itemsPerPack || 1)) : 10;
+    document.getElementById('medLowStock').value = (m.lowStock !== undefined && m.lowStock !== null) ? Math.floor(m.lowStock / (m.itemsPerPack || 1)) : 10;
     document.getElementById('medExpiry').value = m.expiry;
     document.getElementById('medMfg').value = m.mfg || '';
     document.getElementById('medSupplier').value = m.supplierId || '';
@@ -3182,7 +3182,7 @@ async function saveMedicine() {
     purchase_price: (parseFloat(document.getElementById('medPackPurchase').value) || 0) / itemsPerPack,
     sale_price: sale,
     stock_quantity: ((parseInt(document.getElementById('medPackStock').value) || 0) * itemsPerPack) + (parseInt(document.getElementById('medLooseStock').value) || 0),
-    low_stock_level: (parseInt(document.getElementById('medLowStock').value) || 10) * itemsPerPack,
+    low_stock_level: (document.getElementById('medLowStock').value !== '' ? parseInt(document.getElementById('medLowStock').value) : 10) * itemsPerPack,
     expiry_date: document.getElementById('medExpiry').value || null,
     mfg_date: document.getElementById('medMfg').value || null,
     rack: document.getElementById('medRack').value.trim(),

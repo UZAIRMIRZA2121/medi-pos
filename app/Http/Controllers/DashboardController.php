@@ -26,9 +26,9 @@ class DashboardController extends Controller
         $actualSale = $totalSales - $totalRefund;
         $totalEarning = Sale::where('user_id', auth()->id())->where('status', '!=', 'refunded')->sum('profit');
         
-        $totalExpense = \App\Models\Expense::where('store_id', auth()->id())->sum('amount');
+        $totalExpense = \App\Models\Expense::where('store_id', auth()->id())->where('status' , 'paid')->sum('amount');
         $actualEarning = $totalEarning - $totalExpense;
-        
+      
         $recentSales = Sale::with('customer')->where('user_id', auth()->id())->orderBy('created_at', 'desc')->take(8)->get();
         
         $lowStockItems = Medicine::where('user_id', auth()->id())->whereColumn('stock_quantity', '<=', 'low_stock_level')->take(5)->get();
