@@ -61,12 +61,22 @@ class PaymentRequestController extends Controller
             ]);
         }
 
-        // Update Hosting Fees for Package 2 (Monthly Package)
+        // Update Hosting Fees based on Package Configuration
         $storeUser = $paymentRequest->user;
-        if ($storeUser && $package->id == 2) {
-            $storeUser->monthly_hosting_fee = 1000;
-            $storeUser->hosting_due_date = now()->addDays(30);
-            $storeUser->save();
+        if ($storeUser) {
+            $shouldChargeHosting = false;
+            
+            if ($package->hosting_fee_type === 'mandatory') {
+                $shouldChargeHosting = true;
+            } elseif ($package->hosting_fee_type === 'optional' && $paymentRequest->includes_hosting) {
+                $shouldChargeHosting = true;
+            }
+
+            if ($shouldChargeHosting && $package->hosting_fee > 0) {
+                $storeUser->monthly_hosting_fee = $package->hosting_fee;
+                $storeUser->hosting_due_date = now()->addDays(30);
+                $storeUser->save();
+            }
         }
 
         // Generate seller commission if applicable (Only on First Payment)

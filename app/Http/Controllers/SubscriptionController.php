@@ -47,7 +47,10 @@ class SubscriptionController extends Controller
             return redirect()->route('dashboard');
         }
 
-        $paymentRequest = \App\Models\PaymentRequest::where('user_id', $storeId)->latest()->first();
+        $paymentRequest = \App\Models\PaymentRequest::where('user_id', $storeId)
+            ->whereIn('status', ['pending', 'rejected'])
+            ->latest()
+            ->first();
 
         $packages = null;
         if (!$storeUser->package_id || request()->has('upgrade')) {
@@ -114,10 +117,9 @@ class SubscriptionController extends Controller
                     $amount = $package->price;
                 }
             } else {
+                // For new subscriptions or upgrades, only charge the base package price.
+                // The hosting fee will start from the next month.
                 $amount = $package->price;
-                if ($package->hosting_fee_type === 'mandatory' || ($package->hosting_fee_type === 'optional' && $includesHosting)) {
-                    $amount += ($package->hosting_fee ?? 0);
-                }
             }
         }
 
@@ -125,8 +127,7 @@ class SubscriptionController extends Controller
 
         $includesHosting = $request->has('includes_hosting') ? true : false;
 
-        \App\Models\PaymentRequest::create([
-            'user_id' => $storeId,
+        $paymentRequestData = [
             'package_id' => $packageId,
             'payment_proof' => $path,
             'description' => $request->description,
@@ -138,7 +139,25 @@ class SubscriptionController extends Controller
             'amount' => $amount,
             'payment_type' => $paymentType,
             'status' => 'pending'
-        ]);
+        ];
+
+        $existingRejectedRequest = \App\Models\PaymentRequest::where('user_id', $storeId)
+            ->where('status', 'rejected')
+            ->latest()
+            ->first();
+
+        if ($existingRejectedRequest) {
+            // Keep the exact same package, amount, payment type, and hosting settings from the original request
+            $paymentRequestData['amount'] = $existingRejectedRequest->amount;
+            $paymentRequestData['package_id'] = $existingRejectedRequest->package_id;
+            $paymentRequestData['includes_hosting'] = $existingRejectedRequest->includes_hosting;
+            $paymentRequestData['payment_type'] = $existingRejectedRequest->payment_type;
+            
+            $existingRejectedRequest->update($paymentRequestData);
+        } else {
+            $paymentRequestData['user_id'] = $storeId;
+            \App\Models\PaymentRequest::create($paymentRequestData);
+        }
 
         return redirect()->back()->with('success', 'Payment screenshot uploaded! An administrator will review your payment and activate your subscription shortly.');
     }

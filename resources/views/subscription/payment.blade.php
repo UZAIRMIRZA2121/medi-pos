@@ -7,7 +7,9 @@
         $isManuallyInactive = $lastSubscription && $lastSubscription->status === 'inactive' && $lastSubscription->end_date && now()->lessThanOrEqualTo($lastSubscription->end_date);
         
         $pendingAmount = 0;
-        if (isset($storeUser) && $storeUser->package) {
+        if ($paymentRequest) {
+            $pendingAmount = $paymentRequest->amount;
+        } elseif (isset($storeUser) && $storeUser->package) {
             $pkg = $storeUser->package;
             $isRenewing = request()->has('renew') || ($lastSubscription && $lastSubscription->status !== 'pending');
             
@@ -21,9 +23,6 @@
                 }
             } else {
                 $pendingAmount = $pkg->price;
-                if ($pkg->hosting_fee_type === 'mandatory') {
-                    $pendingAmount += ($pkg->hosting_fee ?? 0);
-                }
             }
         }
     @endphp
@@ -163,13 +162,13 @@
                             </div>
                             
                             <div id="hostingNotice" style="display: none; font-size: 0.85rem; color: #3b82f6; margin-top: 8px; font-weight: 500;">
-                                Includes mandatory PKR <span id="mandatoryHostingFee">0</span>/month for cloud hosting.
+                                Note: An additional PKR <span id="mandatoryHostingFee">0</span>/month will be charged for cloud hosting starting next month.
                             </div>
 
                             <div id="optionalHostingContainer" style="display: none; margin-top: 15px; border-top: 1px solid #bfdbfe; padding-top: 12px; text-align: left;">
                                 <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.95rem; color: #1e293b; font-weight: 500;">
                                     <input type="checkbox" name="includes_hosting" id="includesHostingCheckbox" value="1" style="width: 18px; height: 18px;">
-                                    Add Cloud Hosting Access (PKR <span id="optionalHostingFee">0</span> / month)
+                                    Add Cloud Hosting Access (An additional PKR <span id="optionalHostingFee">0</span>/month will be charged starting next month)
                                 </label>
                             </div>
                         </div>
@@ -198,7 +197,6 @@
                                     let total = basePrice;
                                     
                                     if (hostingType === 'mandatory') {
-                                        total += hostingFee;
                                         hostingNotice.style.display = 'block';
                                         mandatoryHostingFeeSpan.textContent = hostingFee.toLocaleString('en-US');
                                         optionalHostingContainer.style.display = 'none';
@@ -206,10 +204,6 @@
                                         hostingNotice.style.display = 'none';
                                         optionalHostingContainer.style.display = 'block';
                                         optionalHostingFeeSpan.textContent = hostingFee.toLocaleString('en-US');
-                                        
-                                        if (includesHostingCheckbox.checked) {
-                                            total += hostingFee;
-                                        }
                                     } else {
                                         hostingNotice.style.display = 'none';
                                         optionalHostingContainer.style.display = 'none';
