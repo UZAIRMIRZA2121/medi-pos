@@ -146,4 +146,13 @@ class UserController extends Controller
             'message' => 'Sync access updated to ' . ($user->sync_access ? 'Active' : 'Inactive')
         ]);
     }
+
+    /**
+     * Direct login as the specified user.
+     */
+    public function loginAs(User $user)
+    {
+        \Illuminate\Support\Facades\Auth::login($user);
+        return redirect()->route('dashboard')->with('success', 'Logged in as ' . $user->name);
+    }
 }
