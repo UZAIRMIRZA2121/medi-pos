@@ -177,7 +177,7 @@ async function syncData() {
 
     } catch(e) {
         console.error('Failed to sync data', e);
-        toast('Database connection error', 'danger');
+     toast('Database connection error: ' + (e.message || e), 'danger');
         initialSyncComplete = true; // prevent infinite loading state
     }
 }

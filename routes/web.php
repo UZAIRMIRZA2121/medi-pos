@@ -204,7 +204,7 @@ Route::middleware(['auth', 'subscription.active'])->group(function () {
     Route::put('/inventory/returns/{id}/status', [App\Http\Controllers\MedicineReturnController::class, 'updateStatus'])->name('returns.updateStatus')->middleware('privilege:returns');
 
     // API endpoints for AJAX fetch
-    Route::middleware('throttle:web_api')->group(function () {
+    Route::group([], function () {
         Route::get('/api/categories', [App\Http\Controllers\CategoryController::class, 'apiIndex']);
         Route::get('/api/medicines', [App\Http\Controllers\MedicineController::class, 'apiIndex']);
         Route::get('/api/suppliers', [App\Http\Controllers\SupplierController::class, 'apiIndex']);

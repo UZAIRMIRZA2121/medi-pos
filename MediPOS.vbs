@@ -2,6 +2,12 @@ Set WshShell = CreateObject("WScript.Shell")
 ' Use the script's directory dynamically to ensure correct path
 WshShell.CurrentDirectory = CreateObject("Scripting.FileSystemObject").GetParentFolderName(WScript.ScriptFullName)
 
+' Start MySQL silently
+WshShell.Run "cmd.exe /c C:\xampp\mysql_start.bat", 0, False
+
+' Wait for MySQL to initialize
+WScript.Sleep 3000
+
 ' Run database migrations automatically
 WshShell.Run "cmd.exe /c php artisan migrate --force", 0, True
 
