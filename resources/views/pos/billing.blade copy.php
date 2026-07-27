@@ -193,8 +193,13 @@
         </div>
         <div class="modal-body">
           <div class="form-group">
-            <label>Customer Name or Phone</label>
-            <input type="text" id="quickCustomerInfo" class="input w-full" placeholder="e.g. Ali or 03001234567" onkeydown="if(event.key==='Enter') saveQuickCustomer()"/>
+            <label>Customer Name</label>
+            <input type="text" id="quickCustomerName" class="input w-full" placeholder="e.g. Ali" onkeydown="if(event.key==='Enter') saveQuickCustomer()"/>
+          </div>
+          <div class="form-group" style="margin-top: 10px;">
+            <label>Customer Phone (Optional)</label>
+            <input type="text" id="quickCustomerPhone" class="input w-full" placeholder="e.g. 03001234567" onkeydown="if(event.key==='Enter') saveQuickCustomer()" oninput="checkQuickCustomerPhone(this.value)"/>
+            <small id="quickCustomerPhoneWarning" style="color: #ef4444; display: none; margin-top: 5px;">This phone number already exists</small>
           </div>
         </div>
         <div class="modal-footer">

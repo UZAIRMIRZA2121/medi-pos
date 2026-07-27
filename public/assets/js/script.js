@@ -4781,48 +4781,68 @@ async function deleteStaff(id) {
 // QUICK ADD CUSTOMER
 // ============================================================
 function openQuickCustomerModal() {
-  const input = document.getElementById('quickCustomerInfo');
-  input.value = '';
+  const nameInput = document.getElementById('quickCustomerName');
+  const phoneInput = document.getElementById('quickCustomerPhone');
+  if (nameInput) nameInput.value = '';
+  if (phoneInput) phoneInput.value = '';
   document.getElementById('quickCustomerModal').classList.remove('hidden');
   
   // Use requestAnimationFrame followed by a slight timeout to ensure it focuses
   requestAnimationFrame(() => {
     setTimeout(() => {
-      input.focus();
+      if (nameInput) nameInput.focus();
     }, 50);
   });
 }
 
 function closeQuickCustomerModal() {
   document.getElementById('quickCustomerModal').classList.add('hidden');
+  document.getElementById('quickCustomerPhoneWarning').style.display = 'none';
+}
+
+function checkQuickCustomerPhone(phone) {
+  const existingCustomers = store.get('customers') || [];
+  const phoneExists = existingCustomers.some(c => c.phone === phone.trim());
+  const warningLabel = document.getElementById('quickCustomerPhoneWarning');
+  if (warningLabel) {
+    warningLabel.style.display = phoneExists ? 'block' : 'none';
+  }
 }
 
 async function saveQuickCustomer() {
-  const info = document.getElementById('quickCustomerInfo').value.trim();
-  if (!info) {
-    toast('Please enter customer info', 'warning');
+  const name = document.getElementById('quickCustomerName').value.trim();
+  const phone = document.getElementById('quickCustomerPhone').value.trim();
+
+  if (!name && !phone) {
+    toast('Please enter customer name or phone', 'warning');
     return;
   }
   
-  let payload = { name: '', phone: '', email: null, age: null, gender: null, address: null };
-  if (!/\d/.test(info)) {
-    // If it's just a text/name without any number, do not save to database.
+  let payload = { name: name, phone: phone, email: null, age: null, gender: null, address: null };
+
+  if (!phone) {
+    // If phone is not provided, do not save to database.
     // Just place it in the Invoice Notes.
     const notesInput = document.getElementById('posNotes');
     if (notesInput) {
-        notesInput.value = info;
+        notesInput.value = name;
     }
     toast('Name added to invoice notes (not saved to database)', 'info');
     closeQuickCustomerModal();
     return;
   }
 
-  // It contains a number, proceed to extract and save to database
-  const extractedPhone = info.replace(/[^\d\+\-]/g, '');
-  const extractedName = info.replace(/[\d\+\-]/g, '').trim();
+  // Phone is provided, check if it already exists
+  const existingCustomers = store.get('customers') || [];
+  const phoneExists = existingCustomers.some(c => c.phone === phone);
+  
+  if (phoneExists) {
+    toast('This phone number already exists', 'danger');
+    return;
+  }
 
-  payload.phone = extractedPhone;
-  payload.name = extractedName ? extractedName : 'Customer ' + extractedPhone;
+  // Phone is provided and unique, proceed to save to database
+  payload.name = name ? name : 'Customer ' + phone;
 
   try {
     const btn = document.querySelector('#quickCustomerModal .btn-primary');
