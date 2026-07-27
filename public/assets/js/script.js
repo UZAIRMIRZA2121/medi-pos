@@ -4805,8 +4805,8 @@ async function saveQuickCustomer() {
   }
   
   let payload = { name: '', phone: '', email: null, age: null, gender: null, address: null };
-  if (!/^\d/.test(info)) {
-    // If it's just a text/name (e.g. "uzais9237"), do not save to database.
+  if (!/\d/.test(info)) {
+    // If it's just a text/name without any number, do not save to database.
     // Just place it in the Invoice Notes.
     const notesInput = document.getElementById('posNotes');
     if (notesInput) {
@@ -4817,9 +4817,12 @@ async function saveQuickCustomer() {
     return;
   }
 
-  // It's a phone number, proceed to save to database
-  payload.phone = info;
-  payload.name = 'Customer ' + info;
+  // It contains a number, proceed to extract and save to database
+  const extractedPhone = info.replace(/[^\d\+\-]/g, '');
+  const extractedName = info.replace(/[\d\+\-]/g, '').trim();
+
+  payload.phone = extractedPhone;
+  payload.name = extractedName ? extractedName : 'Customer ' + extractedPhone;
 
   try {
     const btn = document.querySelector('#quickCustomerModal .btn-primary');
