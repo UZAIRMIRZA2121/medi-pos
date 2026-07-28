@@ -143,4 +143,76 @@ class CustomerLedgerController extends Controller
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         }
     }
+
+    public function update(Request $request, $customerId, $ledgerId) {
+        $request->validate([
+            'amount' => 'required|numeric|min:0',
+            'date' => 'required|date',
+            'notes' => 'nullable|string'
+        ]);
+
+        $ledger = \App\Models\CustomerLedger::where('customer_id', $customerId)->findOrFail($ledgerId);
+
+        \DB::beginTransaction();
+        try {
+            $ledger->date = $request->date;
+            $ledger->notes = $request->notes;
+            
+            // Depending on the type of entry, update either debit or credit
+            if ($ledger->debit > 0) {
+                $ledger->debit = $request->amount;
+            } else if ($ledger->credit > 0) {
+                $ledger->credit = $request->amount;
+            } else {
+                // If both are 0, this might be a zero amount entry, so we need to know its type
+                if ($ledger->type === 'payment') {
+                    $ledger->credit = $request->amount;
+                } else {
+                    $ledger->debit = $request->amount;
+                }
+            }
+            $ledger->save();
+
+            $this->recalculateBalances($customerId);
+
+            \DB::commit();
+            return response()->json(['success' => true, 'message' => 'Ledger entry updated successfully.']);
+        } catch (\Exception $e) {
+            \DB::rollBack();
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
+    }
+
+    public function destroy($customerId, $ledgerId) {
+        $ledger = \App\Models\CustomerLedger::where('customer_id', $customerId)->findOrFail($ledgerId);
+
+        \DB::beginTransaction();
+        try {
+            $ledger->delete();
+            $this->recalculateBalances($customerId);
+
+            \DB::commit();
+            return response()->json(['success' => true, 'message' => 'Ledger entry deleted successfully.']);
+        } catch (\Exception $e) {
+            \DB::rollBack();
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
+    }
+
+    private function recalculateBalances($customerId) {
+        // Fetch all ledgers for this customer ordered by date ASC, then ID ASC
+        $ledgers = \App\Models\CustomerLedger::where('customer_id', $customerId)
+                        ->orderBy('date', 'asc')
+                        ->orderBy('id', 'asc')
+                        ->get();
+        
+        $runningBalance = 0;
+        foreach ($ledgers as $l) {
+            // Debit increases balance (customer owes more / advance is less)
+            // Credit decreases balance (customer pays / advance is more)
+            $runningBalance = $runningBalance + $l->debit - $l->credit;
+            $l->balance = $runningBalance;
+            $l->save();
+        }
+    }
 }

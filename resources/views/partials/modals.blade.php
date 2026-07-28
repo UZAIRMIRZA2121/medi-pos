@@ -146,7 +146,7 @@
 </div>
 
 <!-- Confirm Modal -->
-<div class="modal-overlay hidden" id="confirmModal">
+<div class="modal-overlay hidden" id="confirmModal" style="z-index: 2000;">
   <div class="modal modal-sm">
     <div class="modal-header">
       <h3>Confirm Delete</h3>
@@ -758,7 +758,7 @@
 
 <!-- Supplier Ledger Modal -->
 <div id="supplierLedgerModal" class="modal-overlay hidden" style="z-index: 1000;">
-  <div class="modal" style="max-width: 800px; width: 95%;">
+  <div class="modal" style="max-width: 900px; width: 95%;">
     <div class="modal-header">
       <h3 class="modal-title">Supplier Ledger</h3>
       <button class="action-btn del" style="font-size: 1.2rem; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: none; cursor: pointer; border-radius: 8px; background: #fee2e2; color: #ef4444;" onclick="document.getElementById('supplierLedgerModal').classList.add('hidden')">&times;</button>
@@ -784,6 +784,7 @@
               <th style="text-align:right">Debit (Paid)</th>
               <th style="text-align:right">Credit (Purchased)</th>
               <th style="text-align:right">Balance</th>
+              <th style="text-align:center">Action</th>
             </tr>
           </thead>
           <tbody id="supplierLedgerTbody">
@@ -791,6 +792,38 @@
           </tbody>
         </table>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Supplier Ledger Modal -->
+<div class="modal-overlay hidden" id="editSupplierLedgerModal" style="z-index: 1060;">
+  <div class="modal" style="max-width: 400px; width: 100%;">
+    <div class="modal-header">
+      <h3>Edit Supplier Ledger Entry</h3>
+      <button class="modal-close" onclick="closeEditSupplierLedgerModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form id="editSupplierLedgerForm" onsubmit="submitEditSupplierLedger(event)">
+        <input type="hidden" id="eslSupplierId">
+        <input type="hidden" id="eslLedgerId">
+        <div class="form-group">
+          <label>Amount (PKR)</label>
+          <input type="number" class="input" id="eslAmount" step="0.01" min="0" required>
+        </div>
+        <div class="form-group">
+          <label>Date</label>
+          <input type="date" class="input" id="eslDate" required>
+        </div>
+        <div class="form-group form-full">
+          <label>Notes (Description)</label>
+          <textarea class="input" id="eslNotes" rows="2"></textarea>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-ghost" onclick="closeEditSupplierLedgerModal()">Cancel</button>
+      <button type="submit" form="editSupplierLedgerForm" class="btn btn-primary" id="eslSubmitBtn">Save Changes</button>
     </div>
   </div>
 </div>

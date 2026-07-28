@@ -26,7 +26,7 @@
 
 <!-- Ledger Modal -->
 <div class="modal-overlay hidden" id="ledgerModal">
-  <div class="modal" style="max-width: 800px; width: 100%;">
+  <div class="modal" style="max-width: 900px; width: 100%;">
     <div class="modal-header">
       <h3 id="ledgerModalTitle">Customer Ledger</h3>
       <button class="modal-close" onclick="closeLedgerModal()">&times;</button>
@@ -54,10 +54,11 @@
               <th style="text-align: right;">Charge (Debit)</th>
               <th style="text-align: right;">Payment (Credit)</th>
               <th style="text-align: right;">Balance</th>
+              <th style="text-align: center;">Action</th>
             </tr>
           </thead>
           <tbody id="ledgerTbody">
-            <tr><td colspan="6" class="empty-cell">Loading transactions...</td></tr>
+            <tr><td colspan="7" class="empty-cell">Loading transactions...</td></tr>
           </tbody>
         </table>
       </div>
@@ -163,6 +164,38 @@
     <div class="modal-footer">
       <button type="button" class="btn btn-ghost" onclick="closeRefundCashModal()">Cancel</button>
       <button type="submit" form="refundCashForm" class="btn" style="background: #ef4444; color: white;" id="rcSubmitBtn">Refund Cash</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Ledger Modal -->
+<div class="modal-overlay hidden" id="editLedgerModal" style="z-index: 1060;">
+  <div class="modal" style="max-width: 400px; width: 100%;">
+    <div class="modal-header">
+      <h3>Edit Ledger Entry</h3>
+      <button class="modal-close" onclick="closeEditLedgerModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form id="editLedgerForm" onsubmit="submitEditLedger(event)">
+        <input type="hidden" id="elCustomerId">
+        <input type="hidden" id="elLedgerId">
+        <div class="form-group">
+          <label>Amount (PKR)</label>
+          <input type="number" class="input" id="elAmount" step="0.01" min="0" required>
+        </div>
+        <div class="form-group">
+          <label>Date</label>
+          <input type="date" class="input" id="elDate" required>
+        </div>
+        <div class="form-group form-full">
+          <label>Notes (Description)</label>
+          <textarea class="input" id="elNotes" rows="2"></textarea>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-ghost" onclick="closeEditLedgerModal()">Cancel</button>
+      <button type="submit" form="editLedgerForm" class="btn btn-primary" id="elSubmitBtn">Save Changes</button>
     </div>
   </div>
 </div>

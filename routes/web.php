@@ -122,6 +122,8 @@ Route::middleware(['auth', 'role:store', 'subscription.active'])->group(function
     Route::post('/customers/{customer}/ledger/payment', [App\Http\Controllers\CustomerLedgerController::class, 'addPayment'])->name('customers.ledger.payment')->middleware('privilege:customers');
     Route::post('/customers/{customer}/ledger/add-balance', [App\Http\Controllers\CustomerLedgerController::class, 'addBalance'])->name('customers.ledger.add_balance')->middleware('privilege:customers');
     Route::post('/customers/{customer}/ledger/refund', [App\Http\Controllers\CustomerLedgerController::class, 'refundPayment'])->name('customers.ledger.refund')->middleware('privilege:customers');
+    Route::put('/customers/{customer}/ledger/{ledger}', [App\Http\Controllers\CustomerLedgerController::class, 'update'])->name('customers.ledger.update')->middleware('privilege:customers');
+    Route::delete('/customers/{customer}/ledger/{ledger}', [App\Http\Controllers\CustomerLedgerController::class, 'destroy'])->name('customers.ledger.destroy')->middleware('privilege:customers');
     Route::resource('staff', App\Http\Controllers\StaffController::class)->middleware('privilege:staff');
     
     Route::get('/alerts', [App\Http\Controllers\AlertController::class, 'index'])->name('alerts.index')->middleware('privilege:alerts');
@@ -211,6 +213,8 @@ Route::middleware(['auth', 'subscription.active'])->group(function () {
         Route::get('/api/suppliers/{id}/ledger', [App\Http\Controllers\SupplierController::class, 'getLedger']);
         Route::post('/api/suppliers/{id}/payment', [App\Http\Controllers\SupplierController::class, 'storePayment']);
         Route::post('/api/suppliers/{id}/receive', [App\Http\Controllers\SupplierController::class, 'storeReceivePayment']);
+        Route::put('/api/suppliers/{id}/ledger/{ledgerId}', [App\Http\Controllers\SupplierController::class, 'updateLedger']);
+        Route::delete('/api/suppliers/{id}/ledger/{ledgerId}', [App\Http\Controllers\SupplierController::class, 'deleteLedger']);
         Route::get('/api/customers', [App\Http\Controllers\CustomerController::class, 'apiIndex']);
         Route::get('/api/sales', [App\Http\Controllers\SaleController::class, 'apiIndex']);
         

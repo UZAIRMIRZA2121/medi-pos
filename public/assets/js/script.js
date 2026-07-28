@@ -3580,12 +3580,13 @@ function openCustModal(id) {
 }
 
 let currentLedgerCustomerId = null;
+let currentLedgerData = [];
 
 function openLedger(id, name) {
   currentLedgerCustomerId = id;
   document.getElementById('ledgerCustomerName').textContent = name;
   document.getElementById('ledgerCustomerBalanceText').innerHTML = 'Loading...';
-  document.getElementById('ledgerTbody').innerHTML = '<tr><td colspan="6" class="empty-cell">Loading transactions...</td></tr>';
+  document.getElementById('ledgerTbody').innerHTML = '<tr><td colspan="7" class="empty-cell">Loading transactions...</td></tr>';
   document.getElementById('ledgerModal').classList.remove('hidden');
   
   fetch('/customers/' + id + '/ledger')
@@ -3599,6 +3600,7 @@ function openLedger(id, name) {
       document.getElementById('ledgerCustomerBalanceText').innerHTML = balText;
       
       if (data.ledgers && data.ledgers.length > 0) {
+        currentLedgerData = data.ledgers;
         document.getElementById('ledgerTbody').innerHTML = data.ledgers.map(l => {
           let desc = l.notes || '';
           if (l.type === 'sale') desc = '<span class="badge badge-red">Sale</span> ' + desc;
@@ -3612,20 +3614,91 @@ function openLedger(id, name) {
             <td style="text-align:right; color:#ef4444">${parseFloat(l.debit) > 0 ? parseFloat(l.debit).toFixed(2) : '-'}</td>
             <td style="text-align:right; color:#10b981">${parseFloat(l.credit) > 0 ? parseFloat(l.credit).toFixed(2) : '-'}</td>
             <td style="text-align:right; font-weight:bold">${parseFloat(l.balance).toFixed(2)}</td>
+            <td style="text-align:center; white-space:nowrap;">
+              <button class="action-btn edit" onclick="editLedgerEntry(${l.id})" title="Edit">${EDIT_SVG}</button>
+              <button class="action-btn del" onclick="deleteLedgerEntry(${l.id})" title="Delete">${DEL_SVG}</button>
+            </td>
           </tr>`;
         }).join('');
       } else {
-        document.getElementById('ledgerTbody').innerHTML = '<tr><td colspan="6" class="empty-cell">No transactions found</td></tr>';
+        document.getElementById('ledgerTbody').innerHTML = '<tr><td colspan="7" class="empty-cell">No transactions found</td></tr>';
       }
     })
     .catch(err => {
       console.error(err);
-      document.getElementById('ledgerTbody').innerHTML = '<tr><td colspan="6" class="empty-cell" style="color:red">Error loading ledger</td></tr>';
+      document.getElementById('ledgerTbody').innerHTML = '<tr><td colspan="7" class="empty-cell" style="color:red">Error loading ledger</td></tr>';
     });
 }
 
 function closeLedgerModal() {
   document.getElementById('ledgerModal').classList.add('hidden');
+}
+
+function closeEditLedgerModal() {
+  document.getElementById('editLedgerModal').classList.add('hidden');
+}
+
+function editLedgerEntry(id) {
+  const entry = currentLedgerData.find(e => e.id == id);
+  if (!entry) return;
+
+  document.getElementById('elCustomerId').value = currentLedgerCustomerId;
+  document.getElementById('elLedgerId').value = id;
+  document.getElementById('elDate').value = entry.date;
+  document.getElementById('elNotes').value = entry.notes || '';
+  
+  // Set the amount (could be debit or credit)
+  let amount = 0;
+  if (parseFloat(entry.debit) > 0) {
+      amount = parseFloat(entry.debit);
+  } else if (parseFloat(entry.credit) > 0) {
+      amount = parseFloat(entry.credit);
+  }
+  document.getElementById('elAmount').value = amount;
+
+  document.getElementById('editLedgerModal').classList.remove('hidden');
+}
+
+async function submitEditLedger(e) {
+  e.preventDefault();
+  const customerId = document.getElementById('elCustomerId').value;
+  const ledgerId = document.getElementById('elLedgerId').value;
+  const data = {
+    amount: document.getElementById('elAmount').value,
+    date: document.getElementById('elDate').value,
+    notes: document.getElementById('elNotes').value
+  };
+
+  const btn = document.getElementById('elSubmitBtn');
+  const ogText = btn.textContent;
+  btn.textContent = 'Saving...';
+  btn.disabled = true;
+
+  try {
+    const res = await api('/customers/' + customerId + '/ledger/' + ledgerId, 'PUT', data);
+    toast(res.message || 'Ledger entry updated');
+    closeEditLedgerModal();
+    // Reload ledger
+    openLedger(customerId, document.getElementById('ledgerCustomerName').textContent);
+  } catch (err) {
+    toast(err.message, 'danger');
+  } finally {
+    btn.textContent = ogText;
+    btn.disabled = false;
+  }
+}
+
+function deleteLedgerEntry(id) {
+  confirmDelete('Are you sure you want to delete this transaction?', async () => {
+    try {
+      const res = await api('/customers/' + currentLedgerCustomerId + '/ledger/' + id, 'DELETE');
+      toast(res.message || 'Ledger entry deleted');
+      // Reload ledger
+      openLedger(currentLedgerCustomerId, document.getElementById('ledgerCustomerName').textContent);
+    } catch (err) {
+      toast(err.message, 'danger');
+    }
+  });
 }
 
 function openReceivePaymentModal() {
@@ -5106,6 +5179,7 @@ function savePosExpense() {
 
 // SUPPLIER LEDGER
 let currentSupplierLedgerId = null;
+let currentSupplierLedgerData = [];
 
 async function openSupplierLedgerModal(id) {
     currentSupplierLedgerId = id;
@@ -5113,36 +5187,43 @@ async function openSupplierLedgerModal(id) {
     if (!s) return;
     
     document.getElementById('supplierLedgerName').textContent = s.name + (s.company ? ' (' + s.company + ')' : '');
-    const bal = parseFloat(s.balance || 0);
-    const balEl = document.getElementById('supplierLedgerBalance');
-    const labelEl = document.getElementById('supplierLedgerBalanceLabel');
-    if (bal > 0) {
-        labelEl.textContent = 'Store Payable to Supplier: ';
-        balEl.textContent = 'PKR ' + bal.toFixed(2);
-        balEl.style.color = '#ef4444';
-    } else if (bal < 0) {
-        labelEl.textContent = 'Supplier Payable to Store: ';
-        balEl.textContent = 'PKR ' + Math.abs(bal).toFixed(2);
-        balEl.style.color = '#10b981';
-    } else {
-        labelEl.textContent = 'Current Balance: ';
-        balEl.textContent = 'PKR 0.00';
-        balEl.style.color = 'var(--text)';
-    }
-    
     const tbody = document.getElementById('supplierLedgerTbody');
-    tbody.innerHTML = '<tr><td colspan="6" class="text-center">Loading...</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" class="text-center">Loading...</td></tr>';
     document.getElementById('supplierLedgerModal').classList.remove('hidden');
     
     try {
         const response = await fetch(`/api/suppliers/${id}/ledger`);
         const ledger = await response.json();
         
+        let finalBal = 0;
+        if (ledger.length > 0) {
+            finalBal = parseFloat(ledger[0].balance);
+        }
+        
+        // Update store and UI with real-time balance
+        if (s) s.balance = finalBal;
+        const balEl = document.getElementById('supplierLedgerBalance');
+        const labelEl = document.getElementById('supplierLedgerBalanceLabel');
+        if (finalBal > 0) {
+            labelEl.textContent = 'Store Payable to Supplier: ';
+            balEl.textContent = 'PKR ' + finalBal.toFixed(2);
+            balEl.style.color = '#ef4444';
+        } else if (finalBal < 0) {
+            labelEl.textContent = 'Supplier Payable to Store: ';
+            balEl.textContent = 'PKR ' + Math.abs(finalBal).toFixed(2);
+            balEl.style.color = '#10b981';
+        } else {
+            labelEl.textContent = 'Current Balance: ';
+            balEl.textContent = 'PKR 0.00';
+            balEl.style.color = 'var(--text)';
+        }
+        
         if (ledger.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" class="text-center text-gray-500">No ledger entries found.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="7" class="text-center text-gray-500">No ledger entries found.</td></tr>';
             return;
         }
         
+        currentSupplierLedgerData = ledger;
         tbody.innerHTML = ledger.map(l => {
             const dateStr = l.date ? new Date(l.date).toLocaleDateString() : '-';
             const rowBal = parseFloat(l.balance);
@@ -5158,12 +5239,80 @@ async function openSupplierLedgerModal(id) {
                 <td style="text-align:right; color:#10b981;">${l.debit > 0 ? parseFloat(l.debit).toFixed(2) : '-'}</td>
                 <td style="text-align:right; color:#ef4444;">${l.credit > 0 ? parseFloat(l.credit).toFixed(2) : '-'}</td>
                 <td style="text-align:right; font-weight:600; color: ${balColor};">${rowBal.toFixed(2)}</td>
+                <td style="text-align:center; white-space:nowrap;">
+                  <button class="action-btn edit" onclick="editSupplierLedgerEntry(${l.id})" title="Edit">${EDIT_SVG}</button>
+                  <button class="action-btn del" onclick="deleteSupplierLedgerEntry(${l.id})" title="Delete">${DEL_SVG}</button>
+                </td>
             </tr>`;
         }).join('');
     } catch (err) {
         console.error(err);
-        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-red-500">Failed to load ledger.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-red-500">Failed to load ledger.</td></tr>';
     }
+}
+
+function closeEditSupplierLedgerModal() {
+    document.getElementById('editSupplierLedgerModal').classList.add('hidden');
+}
+
+function editSupplierLedgerEntry(id) {
+    const entry = currentSupplierLedgerData.find(e => e.id == id);
+    if (!entry) return;
+
+    document.getElementById('eslSupplierId').value = currentSupplierLedgerId;
+    document.getElementById('eslLedgerId').value = id;
+    document.getElementById('eslDate').value = entry.date;
+    document.getElementById('eslNotes').value = entry.notes || '';
+    
+    let amount = 0;
+    if (parseFloat(entry.debit) > 0) {
+        amount = parseFloat(entry.debit);
+    } else if (parseFloat(entry.credit) > 0) {
+        amount = parseFloat(entry.credit);
+    }
+    document.getElementById('eslAmount').value = amount;
+
+    document.getElementById('editSupplierLedgerModal').classList.remove('hidden');
+}
+
+async function submitEditSupplierLedger(e) {
+    e.preventDefault();
+    const supplierId = document.getElementById('eslSupplierId').value;
+    const ledgerId = document.getElementById('eslLedgerId').value;
+    const data = {
+        amount: document.getElementById('eslAmount').value,
+        date: document.getElementById('eslDate').value,
+        notes: document.getElementById('eslNotes').value
+    };
+
+    const btn = document.getElementById('eslSubmitBtn');
+    const ogText = btn.textContent;
+    btn.textContent = 'Saving...';
+    btn.disabled = true;
+
+    try {
+        const res = await api('/api/suppliers/' + supplierId + '/ledger/' + ledgerId, 'PUT', data);
+        toast(res.message || 'Ledger entry updated');
+        closeEditSupplierLedgerModal();
+        openSupplierLedgerModal(supplierId); 
+    } catch (err) {
+        toast(err.message, 'danger');
+    } finally {
+        btn.textContent = ogText;
+        btn.disabled = false;
+    }
+}
+
+function deleteSupplierLedgerEntry(id) {
+    confirmDelete('Are you sure you want to delete this transaction?', async () => {
+        try {
+            const res = await api('/api/suppliers/' + currentSupplierLedgerId + '/ledger/' + id, 'DELETE');
+            toast(res.message || 'Ledger entry deleted');
+            openSupplierLedgerModal(currentSupplierLedgerId);
+        } catch (err) {
+            toast(err.message, 'danger');
+        }
+    });
 }
 
 async function openSupplierPaymentModal() {

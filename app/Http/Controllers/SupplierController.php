@@ -106,4 +106,72 @@ class SupplierController extends Controller
 
         return response()->json(['success' => true, 'message' => 'Payment received successfully.', 'ledger' => $ledger]);
     }
+
+    public function updateLedger(Request $request, $supplierId, $ledgerId) {
+        $request->validate([
+            'amount' => 'required|numeric|min:0',
+            'date' => 'required|date',
+            'notes' => 'nullable|string'
+        ]);
+
+        $ledger = \App\Models\SupplierLedger::where('supplier_id', $supplierId)->findOrFail($ledgerId);
+
+        \DB::beginTransaction();
+        try {
+            $ledger->date = $request->date;
+            $ledger->notes = $request->notes;
+            
+            if ($ledger->debit > 0) {
+                $ledger->debit = $request->amount;
+            } else if ($ledger->credit > 0) {
+                $ledger->credit = $request->amount;
+            } else {
+                if ($ledger->type === 'payment') {
+                    $ledger->debit = $request->amount;
+                } else {
+                    $ledger->credit = $request->amount;
+                }
+            }
+            $ledger->save();
+
+            $this->recalculateBalances($supplierId);
+
+            \DB::commit();
+            return response()->json(['success' => true, 'message' => 'Ledger entry updated successfully.']);
+        } catch (\Exception $e) {
+            \DB::rollBack();
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
+    }
+
+    public function deleteLedger($supplierId, $ledgerId) {
+        $ledger = \App\Models\SupplierLedger::where('supplier_id', $supplierId)->findOrFail($ledgerId);
+
+        \DB::beginTransaction();
+        try {
+            $ledger->delete();
+            $this->recalculateBalances($supplierId);
+
+            \DB::commit();
+            return response()->json(['success' => true, 'message' => 'Ledger entry deleted successfully.']);
+        } catch (\Exception $e) {
+            \DB::rollBack();
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
+    }
+
+    private function recalculateBalances($supplierId) {
+        $ledgers = \App\Models\SupplierLedger::where('supplier_id', $supplierId)
+                        ->orderBy('date', 'asc')
+                        ->orderBy('id', 'asc')
+                        ->get();
+        
+        $runningBalance = 0;
+        foreach ($ledgers as $l) {
+            // Debit (payment) decreases balance, Credit (purchase) increases balance
+            $runningBalance = $runningBalance + $l->credit - $l->debit;
+            $l->balance = $runningBalance;
+            $l->save();
+        }
+    }
 }
