@@ -85,6 +85,12 @@
                     <select id="posCustomer" class="input" style="flex: 1;" onchange="renderCartSummary()">
                       <option value="">Walk-in Customer</option>
                     </select>
+                    <button type="button" class="btn btn-sm btn-outline" style="padding: 0 10px;" onclick="showCustomerHistory()" title="Customer History">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12 6 12 12 16 14"></polyline>
+                      </svg>
+                    </button>
                     <button type="button" id="posQuickCustomerBtn" class="btn btn-sm btn-outline" style="padding: 0 10px;" onclick="openQuickCustomerModal()" title="Quick Add Customer">+</button>
                   </div>
                 </div>
@@ -203,6 +209,35 @@
         <div class="modal-footer">
           <button class="btn btn-ghost" onclick="closeQuickCustomerModal()">Cancel</button>
           <button class="btn btn-primary" onclick="saveQuickCustomer()">Save</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Customer History Modal -->
+    <div class="modal-overlay hidden" id="customerHistoryModal" style="z-index: 1000;">
+      <div class="modal" style="max-width: 600px;">
+        <div class="modal-header">
+          <h3 id="customerHistoryTitle">Customer History</h3>
+          <button class="modal-close" onclick="closeCustomerHistoryModal()">&times;</button>
+        </div>
+        <div class="modal-body" style="max-height: 400px; overflow-y: auto;">
+          <table class="table w-full">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Invoice No</th>
+                <th>Total Items</th>
+                <th>Grand Total</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="customerHistoryTableBody">
+              <!-- History will be populated here -->
+            </tbody>
+          </table>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" onclick="closeCustomerHistoryModal()">Close</button>
         </div>
       </div>
     </div>

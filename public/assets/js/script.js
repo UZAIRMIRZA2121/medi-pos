@@ -323,8 +323,12 @@ function renderDashboard() {
 function renderPOS() {
   // Populate customer dropdown
   const custSel = document.getElementById('posCustomer');
-  custSel.innerHTML = '<option value="">Walk-in Customer</option>' +
-    store.get('customers').map(c => `<option value="${c.id}">${c.name} — ${c.phone}</option>`).join('');
+  const currentCust = custSel ? custSel.value : '';
+  if (custSel) {
+    custSel.innerHTML = '<option value="">Walk-in Customer</option>' +
+      store.get('customers').map(c => `<option value="${c.id}">${c.name} — ${c.phone || ''}</option>`).join('');
+    if (currentCust) custSel.value = currentCust;
+  }
 
   // Populate category tabs
   const cats = store.get('categories');
@@ -339,9 +343,11 @@ function renderPOS() {
 
   // Populate category select (dropdown)
   const catSel = document.getElementById('posCatFilter');
+  const currentCat = catSel ? catSel.value : '';
   if (catSel) {
     catSel.innerHTML = '<option value="">All Categories</option>' +
       cats.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+    if (currentCat) catSel.value = currentCat;
   }
 
   const loadDataStr = sessionStorage.getItem('loadInvoiceData');
@@ -416,9 +422,9 @@ async function loadInvoiceToPOS(invId, isEditMode = false) {
 
     // Save POS settings to apply after navigation
     sessionStorage.setItem('loadInvoiceData', JSON.stringify({
-      customerId: invoice.custId,
-      discount: invoice.discount,
-      tax: invoice.tax,
+      customerId: invoice.customer_id || invoice.custId,
+      discount: invoice.discount_percent || invoice.discount || 0,
+      tax: invoice.tax_percent || invoice.tax || 0,
       paid: netPaid,
       paymentMethod: invoice.payment_method || 'Cash',
       notes: invoice.notes || ''
@@ -1630,6 +1636,7 @@ async function checkout() {
       adjust_ledger: adjust_ledger,
       items: cart.map(c => ({
           medicine_id: c.medId,
+          name: c.name,
           quantity: c.qty,
           unit_price: c.price,
           dosage: c.dosage || null
@@ -4883,6 +4890,58 @@ async function saveQuickCustomer() {
     btn.innerHTML = 'Save';
     btn.disabled = false;
   }
+}
+
+function showCustomerHistory() {
+  const customerId = document.getElementById('posCustomer').value;
+  if (!customerId) {
+    toast('Please select a customer first', 'warning');
+    return;
+  }
+  
+  const customers = store.get('customers') || [];
+  const customer = customers.find(c => c.id == customerId);
+  if (!customer) return;
+
+  const invoices = store.get('invoices') || [];
+  const customerSales = invoices.filter(s => s.custId == customerId).sort((a, b) => new Date(b.date) - new Date(a.date));
+  
+  document.getElementById('customerHistoryTitle').innerText = `Sales History - ${customer.name}`;
+  
+  const tbody = document.getElementById('customerHistoryTableBody');
+  tbody.innerHTML = '';
+  
+  if (customerSales.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="text-center">No sales history found</td></tr>';
+  } else {
+    customerSales.forEach(sale => {
+      const dateStr = sale.date ? new Date(sale.date).toLocaleDateString() : '-';
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${dateStr}</td>
+        <td>${sale.id}</td>
+        <td>${sale.items ? sale.items.length : 0}</td>
+        <td>PKR ${parseFloat(sale.grand || 0).toFixed(2)}</td>
+        <td>
+          <button class="btn btn-sm btn-outline" style="padding: 2px 6px; font-size: 12px; display: inline-flex; align-items: center; gap: 4px;" onclick="cloneInvoiceToPOS('${sale.id}')" title="Clone Invoice">
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg> Clone
+          </button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+  
+  document.getElementById('customerHistoryModal').classList.remove('hidden');
+}
+
+function closeCustomerHistoryModal() {
+  document.getElementById('customerHistoryModal').classList.add('hidden');
+}
+
+async function cloneInvoiceToPOS(invId) {
+  closeCustomerHistoryModal();
+  await loadInvoiceToPOS(invId, false);
 }
 
 let currentQrMed = null;

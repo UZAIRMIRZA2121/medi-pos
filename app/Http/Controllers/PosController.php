@@ -32,7 +32,8 @@ class PosController extends Controller
             'payment_method' => 'string',
             'notes' => 'nullable|string',
             'items' => 'required|array|min:1',
-            'items.*.medicine_id' => 'required|exists:medicines,id',
+            'items.*.medicine_id' => 'required|integer',
+            'items.*.name' => 'nullable|string',
             'items.*.quantity' => 'required|integer|min:1',
             'items.*.unit_price' => 'required|numeric|min:0',
             'items.*.dosage' => 'nullable|string',
@@ -76,7 +77,11 @@ class PosController extends Controller
             $items_details = [];
             
             foreach ($data['items'] as $item) {
-                $medicine = Medicine::findOrFail($item['medicine_id']);
+                $medicine = Medicine::find($item['medicine_id']);
+                if (!$medicine) {
+                    $name = $item['name'] ?? 'ID ' . $item['medicine_id'];
+                    throw new \Exception("Medicine '{$name}' is no longer available. Please remove it from the cart.");
+                }
                 
                 if ($medicine->stock_quantity < $item['quantity']) {
                     throw new \Exception("Not enough stock for {$medicine->name}");
