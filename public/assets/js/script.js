@@ -5,9 +5,20 @@
 // ============================================================
 // STORAGE HELPERS
 // ============================================================
+const memoryStore = {};
 const store = {
-  get: (key, def = []) => { try { return JSON.parse(localStorage.getItem('mp_' + key)) ?? def; } catch { return def; } },
-  set: (key, val) => localStorage.setItem('mp_' + key, JSON.stringify(val)),
+  get: (key, def = []) => { 
+      if (memoryStore['mp_' + key] !== undefined) return memoryStore['mp_' + key];
+      try { return JSON.parse(localStorage.getItem('mp_' + key)) ?? def; } catch { return def; } 
+  },
+  set: (key, val) => { 
+      memoryStore['mp_' + key] = val;
+      try {
+          localStorage.setItem('mp_' + key, JSON.stringify(val));
+      } catch (e) {
+          console.warn('localStorage quota exceeded, using memory store for', key);
+      }
+  },
 };
 
 // ============================================================
