@@ -3391,6 +3391,27 @@ function renderSuppliers() {
   let list = store.get('suppliers');
   if (q) list = list.filter(s => s.name.toLowerCase().includes(q) || (s.company || '').toLowerCase().includes(q));
 
+  let totalPayable = 0;
+  let totalReceivable = 0;
+  store.get('suppliers').forEach(s => {
+    let bal = parseFloat(s.balance || 0);
+    if (bal > 0) totalPayable += bal;
+    else if (bal < 0) totalReceivable += Math.abs(bal);
+  });
+  let netBalance = totalPayable - totalReceivable;
+
+  const payableEl = document.getElementById('suppTotalPayable');
+  const receivableEl = document.getElementById('suppTotalReceivable');
+  const netEl = document.getElementById('suppNetBalance');
+  
+  if (payableEl) payableEl.textContent = 'PKR ' + totalPayable.toFixed(2);
+  if (receivableEl) receivableEl.textContent = 'PKR ' + totalReceivable.toFixed(2);
+  if (netEl) {
+    netEl.textContent = 'PKR ' + Math.abs(netBalance).toFixed(2);
+    netEl.style.color = netBalance > 0 ? '#ef4444' : (netBalance < 0 ? '#10b981' : 'inherit');
+    netEl.nextElementSibling.textContent = netBalance > 0 ? 'Net Payable' : (netBalance < 0 ? 'Net Receivable' : 'Net Supplier Balance');
+  }
+
   document.getElementById('suppTbody').innerHTML = list.length ?
     list.map(s => `<tr>
       <td style="font-weight:500">${s.name}</td>
@@ -3533,6 +3554,27 @@ function renderCustomers() {
   const q = (document.getElementById('custSearch')?.value || '').toLowerCase();
   let list = store.get('customers');
   if (q) list = list.filter(c => c.name.toLowerCase().includes(q) || (c.phone || '').includes(q));
+
+  let totalDebit = 0;
+  let totalCredit = 0;
+  store.get('customers').forEach(c => {
+    let bal = parseFloat(c.balance || 0);
+    if (bal > 0) totalDebit += bal;
+    else if (bal < 0) totalCredit += Math.abs(bal);
+  });
+  let netBalance = totalDebit - totalCredit;
+
+  const debitEl = document.getElementById('custTotalDebit');
+  const creditEl = document.getElementById('custTotalCredit');
+  const netEl = document.getElementById('custNetBalance');
+  
+  if (debitEl) debitEl.textContent = 'PKR ' + totalDebit.toFixed(2);
+  if (creditEl) creditEl.textContent = 'PKR ' + totalCredit.toFixed(2);
+  if (netEl) {
+    netEl.textContent = 'PKR ' + Math.abs(netBalance).toFixed(2);
+    netEl.style.color = netBalance > 0 ? '#ef4444' : (netBalance < 0 ? '#10b981' : 'inherit');
+    netEl.nextElementSibling.textContent = netBalance > 0 ? 'Net Receivable' : (netBalance < 0 ? 'Net Payable' : 'Net Customer Balance');
+  }
 
   document.getElementById('custTbody').innerHTML = list.length ?
     list.map(c => `<tr>
