@@ -2606,6 +2606,12 @@ window.toggleExpenseStatus = function(id, checkbox) {
     });
 };
 
+let salesCurrentPage = 1;
+function goToSalesPage(page) {
+  salesCurrentPage = page;
+  renderSales();
+}
+
 function setSalesDateRange(type) {
   const d = new Date();
   let start, end;
@@ -2636,6 +2642,7 @@ function setSalesDateRange(type) {
   if (document.getElementById('salesStartDate')) {
     document.getElementById('salesStartDate').value = formatYMDHM(start);
     document.getElementById('salesEndDate').value = formatYMDHM(end);
+    salesCurrentPage = 1;
     renderSales();
   }
 }
@@ -2715,8 +2722,16 @@ function renderSales() {
   filteredExpenses.forEach(e => combinedList.push({ ...e, type: 'expense' }));
   combinedList.sort((a, b) => new Date(b.date) - new Date(a.date));
 
-  document.getElementById('salesTbody').innerHTML = combinedList.length ?
-    combinedList.map(item => {
+  const perPageSelect = document.getElementById('salesPerPage');
+  const salesItemsPerPage = perPageSelect ? parseInt(perPageSelect.value) : 25;
+  const totalPages = Math.ceil(combinedList.length / salesItemsPerPage);
+  
+  if (salesCurrentPage > totalPages) salesCurrentPage = Math.max(1, totalPages);
+  
+  const paginatedList = combinedList.slice((salesCurrentPage - 1) * salesItemsPerPage, salesCurrentPage * salesItemsPerPage);
+
+  document.getElementById('salesTbody').innerHTML = paginatedList.length ?
+    paginatedList.map(item => {
       if (item.type === 'expense') {
         const badgeColor = item.status === 'paid' ? '#10B981' : '#D97706';
         const badgeBg = item.status === 'paid' ? '#D1FAE5' : '#FEF3C7';
@@ -2772,6 +2787,37 @@ function renderSales() {
       }
     }).join('') :
     '<tr><td colspan="12" class="empty-cell">No records found</td></tr>';
+
+  const paginationContainer = document.getElementById('salesPagination');
+  if (paginationContainer) {
+      if (totalPages > 1) {
+          let html = '';
+          html += `<button class="btn btn-sm ${salesCurrentPage === 1 ? 'btn-outline-gray' : 'btn-outline-primary'}" ${salesCurrentPage === 1 ? 'disabled' : ''} onclick="goToSalesPage(${salesCurrentPage - 1})">Prev</button>`;
+          
+          let startPage = Math.max(1, salesCurrentPage - 2);
+          let endPage = Math.min(totalPages, salesCurrentPage + 2);
+          
+          if (startPage > 1) {
+              html += `<button class="btn btn-sm btn-outline-primary" onclick="goToSalesPage(1)">1</button>`;
+              if (startPage > 2) html += `<span style="padding: 5px;">...</span>`;
+          }
+          
+          for (let i = startPage; i <= endPage; i++) {
+              html += `<button class="btn btn-sm ${i === salesCurrentPage ? 'btn-primary' : 'btn-outline-primary'}" onclick="goToSalesPage(${i})">${i}</button>`;
+          }
+          
+          if (endPage < totalPages) {
+              if (endPage < totalPages - 1) html += `<span style="padding: 5px;">...</span>`;
+              html += `<button class="btn btn-sm btn-outline-primary" onclick="goToSalesPage(${totalPages})">${totalPages}</button>`;
+          }
+          
+          html += `<button class="btn btn-sm ${salesCurrentPage === totalPages ? 'btn-outline-gray' : 'btn-outline-primary'}" ${salesCurrentPage === totalPages ? 'disabled' : ''} onclick="goToSalesPage(${salesCurrentPage + 1})">Next</button>`;
+          
+          paginationContainer.innerHTML = html;
+      } else {
+          paginationContainer.innerHTML = '';
+      }
+  }
 }
 
 async function printSalesSummary() {

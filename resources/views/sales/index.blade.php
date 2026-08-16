@@ -74,9 +74,9 @@
           <h3>Sales History</h3>
           <div class="header-actions" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
             <div style="display: flex; gap: 5px; align-items: center; background: var(--bg); padding: 4px; border-radius: var(--radius-md); border: 1px solid var(--border);">
-              <input type="datetime-local" class="input input-sm" id="salesStartDate" onchange="renderSales()" title="Start Date & Time" style="border: none; background: transparent; padding: 4px 8px;" />
+              <input type="datetime-local" class="input input-sm" id="salesStartDate" onchange="salesCurrentPage=1; renderSales()" title="Start Date & Time" style="border: none; background: transparent; padding: 4px 8px;" />
               <span style="color: var(--text-muted)">-</span>
-              <input type="datetime-local" class="input input-sm" id="salesEndDate" onchange="renderSales()" title="End Date & Time" style="border: none; background: transparent; padding: 4px 8px;" />
+              <input type="datetime-local" class="input input-sm" id="salesEndDate" onchange="salesCurrentPage=1; renderSales()" title="End Date & Time" style="border: none; background: transparent; padding: 4px 8px;" />
             </div>
             <div style="display: flex; gap: 5px;">
               <button class="btn btn-sm btn-outline" onclick="setSalesDateRange('today')">Today</button>
@@ -84,7 +84,7 @@
               <button class="btn btn-sm btn-outline" onclick="setSalesDateRange('thisMonth')">This Month</button>
               <button class="btn btn-sm btn-outline" onclick="setSalesDateRange('lastMonth')">Last Month</button>
             </div>
-            <input type="text" class="input input-sm" id="salesSearch" oninput="renderSales()" placeholder="Search customer..." style="width: 200px;"/>
+            <input type="text" class="input input-sm" id="salesSearch" oninput="salesCurrentPage=1; renderSales()" placeholder="Search customer..." style="width: 200px;"/>
             <button class="btn btn-sm btn-ghost" onclick="exportSalesCSV()">Export CSV</button>
             <button class="btn btn-sm btn-primary" onclick="printSalesSummary()"><i class="fa fa-print" style="margin-right: 5px;"></i> Print Summary</button>
           </div>
@@ -94,6 +94,17 @@
             <thead><tr><th>Invoice#</th><th>Customer</th><th>Items</th><th>Subtotal</th><th>Discount</th><th>Tax</th><th>Grand Total</th><th>Paid</th><th>Method</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead>
             <tbody id="salesTbody"></tbody>
           </table>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 15px;">
+          <div>
+            <select id="salesPerPage" class="input input-sm" onchange="salesCurrentPage=1; renderSales()" style="width: auto;">
+              <option value="10">10 per page</option>
+              <option value="25" selected>25 per page</option>
+              <option value="50">50 per page</option>
+              <option value="100">100 per page</option>
+            </select>
+          </div>
+          <div id="salesPagination" class="pagination-controls" style="display: flex; gap: 5px;"></div>
         </div>
       </div>
     </div>
