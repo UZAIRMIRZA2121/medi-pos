@@ -92,6 +92,25 @@
           </div>
       </div>
 
+      <div style="margin-bottom: 20px;">
+          <form method="GET" action="{{ route('dashboard') }}" style="display: flex; flex-wrap: wrap; gap: 15px; align-items: flex-end; background: #fff; padding: 15px; border-radius: 8px; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+              <div class="form-group" style="margin-bottom: 0; flex: 1; min-width: 150px; max-width: 250px;">
+                  <label style="display: block; font-weight: 600; margin-bottom: 5px; color: #475569; font-size: 13px; text-transform: uppercase;">Start Date</label>
+                  <input type="date" name="start_date" class="input" value="{{ request('start_date', $filterStartDate ?? '') }}" required style="padding: 8px; border-radius: 6px; border: 1px solid #cbd5e1; width: 100%;">
+              </div>
+              <div class="form-group" style="margin-bottom: 0; flex: 1; min-width: 150px; max-width: 250px;">
+                  <label style="display: block; font-weight: 600; margin-bottom: 5px; color: #475569; font-size: 13px; text-transform: uppercase;">End Date</label>
+                  <input type="date" name="end_date" class="input" value="{{ request('end_date', $filterEndDate ?? '') }}" required style="padding: 8px; border-radius: 6px; border: 1px solid #cbd5e1; width: 100%;">
+              </div>
+              <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                  <button type="submit" class="btn btn-primary" style="padding: 8px 16px; height: 38px;">Filter</button>
+                  @if(request()->has('start_date'))
+                      <a href="{{ route('dashboard') }}" class="btn btn-ghost" style="padding: 8px 16px; height: 38px; color: #64748b; text-decoration: none; border: 1px solid #e2e8f0; display: inline-flex; align-items: center; justify-content: center;">Reset</a>
+                  @endif
+              </div>
+          </form>
+      </div>
+
       <div class="stat-grid" id="dashStats" style="grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));">
         <div class="stat-card">
           <div class="stat-icon" style="background:#e6f0ff;color:#0066cc">

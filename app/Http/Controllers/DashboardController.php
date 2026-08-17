@@ -10,26 +10,42 @@ use Carbon\Carbon;
 
 class DashboardController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $settings = \App\Models\BusinessSetting::where('user_id', auth()->id())->first();
+        $dayOpening = $settings->day_opening ?? 1;
+
+        if ($request->has('start_date') && $request->has('end_date')) {
+            $startDate = Carbon::parse($request->start_date)->startOfDay();
+            $endDate = Carbon::parse($request->end_date)->endOfDay();
+        } else {
+            $endDate = Carbon::now()->endOfDay();
+            if (Carbon::now()->day >= $dayOpening) {
+                $startDate = Carbon::now()->startOfMonth()->addDays($dayOpening - 1)->startOfDay();
+            } else {
+                $startDate = Carbon::now()->subMonth()->startOfMonth()->addDays($dayOpening - 1)->startOfDay();
+            }
+        }
+        
+        $filterStartDate = $startDate->format('Y-m-d');
+        $filterEndDate = $endDate->format('Y-m-d');
         $totalMedicines = Medicine::where('user_id', auth()->id())->count();
         $totalCategories = Category::where('user_id', auth()->id())->count();
         
         $lowStockCount = Medicine::where('user_id', auth()->id())->whereColumn('stock_quantity', '<=', 'low_stock_level')->count();
         $expiredCount = Medicine::where('user_id', auth()->id())->whereDate('expiry_date', '<', Carbon::today())->count();
         
-        $todaySalesSum = Sale::where('user_id', auth()->id())->whereDate('created_at', Carbon::today())->sum('grand_total');
-        $totalInvoices = Sale::where('user_id', auth()->id())->count();
+        $totalInvoices = Sale::where('user_id', auth()->id())->whereBetween('created_at', [$startDate, $endDate])->count();
         
-        $totalSales = Sale::where('user_id', auth()->id())->sum('grand_total');
-        $totalRefund = Sale::where('user_id', auth()->id())->where('status' , 'refunded')->sum('return_amount');
+        $totalSales = Sale::where('user_id', auth()->id())->whereBetween('created_at', [$startDate, $endDate])->sum('grand_total');
+        $totalRefund = Sale::where('user_id', auth()->id())->whereBetween('created_at', [$startDate, $endDate])->where('status' , 'refunded')->sum('return_amount');
         $actualSale = $totalSales - $totalRefund;
-        $totalEarning = Sale::where('user_id', auth()->id())->where('status', '!=', 'refunded')->sum('profit');
+        $totalEarning = Sale::where('user_id', auth()->id())->whereBetween('created_at', [$startDate, $endDate])->where('status', '!=', 'refunded')->sum('profit');
         
-        $totalExpense = \App\Models\Expense::where('store_id', auth()->id())->where('status' , 'paid')->sum('amount');
+        $totalExpense = \App\Models\Expense::where('store_id', auth()->id())->whereBetween('created_at', [$startDate, $endDate])->where('status' , 'paid')->sum('amount');
         $actualEarning = $totalEarning - $totalExpense;
       
-        $recentSales = Sale::with('customer')->where('user_id', auth()->id())->orderBy('created_at', 'desc')->take(8)->get();
+        $recentSales = Sale::with('customer')->where('user_id', auth()->id())->whereBetween('created_at', [$startDate, $endDate])->orderBy('created_at', 'desc')->take(8)->get();
         
         $lowStockItems = Medicine::where('user_id', auth()->id())->whereColumn('stock_quantity', '<=', 'low_stock_level')->take(5)->get();
         
@@ -55,7 +71,7 @@ class DashboardController extends Controller
         return view('dashboard.index', compact(
             'totalMedicines', 'totalCategories', 'lowStockCount', 'expiredCount',
             'totalInvoices', 'recentSales', 'lowStockItems', 'expiringItems',
-            'subscription', 'totalSales', 'totalRefund', 'actualSale', 'totalEarning', 'totalExpense', 'actualEarning', 'totalStockValuePurchase', 'totalStockValueSale'
+            'subscription', 'totalSales', 'totalRefund', 'actualSale', 'totalEarning', 'totalExpense', 'actualEarning', 'totalStockValuePurchase', 'totalStockValueSale', 'filterStartDate', 'filterEndDate'
         ));
     }
 }

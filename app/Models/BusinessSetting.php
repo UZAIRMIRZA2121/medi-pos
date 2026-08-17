@@ -17,6 +17,8 @@ class BusinessSetting extends Model
         'fbr_pos_id',
         'fbr_token',
         'fbr_mode',
+        'day_opening',
+        'day_closing',
     ];
 
     public function user()

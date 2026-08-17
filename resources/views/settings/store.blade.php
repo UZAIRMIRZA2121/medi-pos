@@ -64,6 +64,24 @@
                 </label>
               </div>
 
+              <div style="display: flex; gap: 15px; margin-bottom: 25px; flex-wrap: wrap;">
+                <div class="form-group" style="flex: 1; min-width: 200px;">
+                  <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Monthly Opening Day</label>
+                  <input type="number" name="day_opening" class="input w-full" value="{{ old('day_opening', $settings->day_opening ?? 1) }}" min="1" max="31" required>
+                  @error('day_opening')
+                    <span style="color: red; font-size: 12px;">{{ $message }}</span>
+                  @enderror
+                </div>
+
+                <div class="form-group" style="flex: 1; min-width: 200px;">
+                  <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Monthly Closing Day</label>
+                  <input type="number" name="day_closing" class="input w-full" value="{{ old('day_closing', $settings->day_closing ?? 30) }}" min="1" max="31" required>
+                  @error('day_closing')
+                    <span style="color: red; font-size: 12px;">{{ $message }}</span>
+                  @enderror
+                </div>
+              </div>
+
               <div class="form-group" style="margin-bottom: 25px;">
                   <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Payment QR Code (Optional)</label>
                   @if(isset($settings->payment_qr_code))
