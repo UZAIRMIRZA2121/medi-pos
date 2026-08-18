@@ -76,7 +76,7 @@
                             </td>
                             <td>
                                 <label class="switch" style="vertical-align: middle;">
-                                    <input type="checkbox" onchange="toggleWhatsAppAccess({{ $user->id }}, this)" {{ $user->businessSetting && $user->businessSetting->whatsapp_enabled ? 'checked' : '' }}>
+                                    <input type="checkbox" onchange="toggleWhatsAppAccess({{ $user->id }}, this)" {{ $user->allow_whatsapp_config ? 'checked' : '' }}>
                                     <span class="slider round"></span>
                                 </label>
                             </td>

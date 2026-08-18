@@ -36,6 +36,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'google_token',
         'google_refresh_token',
         'sync_access',
+        'allow_whatsapp_config',
     ];
 
     /**
@@ -59,6 +60,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'sync_access' => 'boolean',
+            'allow_whatsapp_config' => 'boolean',
         ];
     }
 

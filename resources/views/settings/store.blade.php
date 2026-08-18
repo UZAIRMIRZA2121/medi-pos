@@ -152,6 +152,25 @@
                   </div>
               </div>
 
+              @if(auth()->user()->allow_whatsapp_config)
+              <!-- WhatsApp Integration Settings -->
+              <div style="margin-top: 30px; margin-bottom: 20px; padding-top: 20px; border-top: 1px solid #e2e8f0;">
+                  <h4 style="font-weight: 600; color: #1e293b; margin-bottom: 15px;">WhatsApp Integration</h4>
+                  
+                  <div class="form-group" style="margin-bottom: 20px;">
+                    <label style="display: flex; align-items: center; gap: 8px; font-weight: 500; cursor: pointer; text-transform: uppercase; font-size: 12px; color: #64748b;">
+                      <div class="custom-toggle">
+                        <input type="checkbox" name="whatsapp_enabled" value="1" {{ old('whatsapp_enabled', $settings->whatsapp_enabled ?? false) ? 'checked' : '' }} onchange="document.getElementById('whatsapp-settings-fields').style.display = this.checked ? 'block' : 'none'">
+                        <span class="toggle-slider"></span>
+                      </div>
+                      Enable WhatsApp Integration
+                    </label>
+                  </div>
+
+                 
+              </div>
+              @endif
+
               <button type="submit" class="btn btn-primary" style="width: 100%;">Save Store Settings</button>
             </form>
 

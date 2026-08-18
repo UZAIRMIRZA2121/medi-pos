@@ -148,21 +148,17 @@ class UserController extends Controller
     }
 
     /**
-     * Toggle the whatsapp_enabled boolean via AJAX.
+     * Toggle the allow_whatsapp_config boolean via AJAX.
      */
     public function toggleWhatsApp(Request $request, User $user)
     {
-        $setting = \App\Models\BusinessSetting::firstOrCreate(
-            ['user_id' => $user->id]
-        );
-
-        $setting->whatsapp_enabled = !$setting->whatsapp_enabled;
-        $setting->save();
+        $user->allow_whatsapp_config = !$user->allow_whatsapp_config;
+        $user->save();
         
         return response()->json([
             'success' => true, 
-            'status' => $setting->whatsapp_enabled,
-            'message' => 'WhatsApp integration updated to ' . ($setting->whatsapp_enabled ? 'Enabled' : 'Disabled')
+            'status' => $user->allow_whatsapp_config,
+            'message' => 'WhatsApp configuration access updated to ' . ($user->allow_whatsapp_config ? 'Enabled' : 'Disabled')
         ]);
     }
 
