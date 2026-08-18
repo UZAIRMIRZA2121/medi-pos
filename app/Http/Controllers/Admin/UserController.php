@@ -167,6 +167,23 @@ class UserController extends Controller
     }
 
     /**
+     * Reset the whatsapp_message_count via AJAX.
+     */
+    public function resetWhatsAppCount(Request $request, User $user)
+    {
+        $setting = \App\Models\BusinessSetting::where('user_id', $user->id)->first();
+        
+        if ($setting) {
+            $setting->whatsapp_message_count = 0;
+            $setting->save();
+        }
+        
+        return response()->json([
+            'success' => true, 
+            'message' => 'WhatsApp message count has been reset to 0'
+        ]);
+    }
+    /**
      * Direct login as the specified user.
      */
     public function loginAs(User $user)
@@ -185,6 +202,7 @@ class UserController extends Controller
             'whatsapp_api_url' => 'nullable|url',
             'whatsapp_instance_id' => 'nullable|string',
             'whatsapp_access_token' => 'nullable|string',
+            'whatsapp_message_cost' => 'nullable|numeric|min:0',
         ]);
 
         $setting = \App\Models\BusinessSetting::firstOrCreate(
@@ -192,6 +210,9 @@ class UserController extends Controller
         );
 
         $setting->whatsapp_enabled = $request->has('whatsapp_enabled') ? 1 : 0;
+        if (isset($validated['whatsapp_message_cost'])) {
+            $setting->whatsapp_message_cost = $validated['whatsapp_message_cost'];
+        }
         if (isset($validated['whatsapp_api_url'])) {
             $setting->whatsapp_api_url = $validated['whatsapp_api_url'];
         }

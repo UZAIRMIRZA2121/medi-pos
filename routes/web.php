@@ -262,6 +262,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::post('/users/{user}/toggle-subscription', [App\Http\Controllers\Admin\UserController::class, 'toggleSubscription'])->name('users.toggle-subscription');
     Route::post('/users/{user}/toggle-sync', [App\Http\Controllers\Admin\UserController::class, 'toggleSync'])->name('users.toggle-sync');
     Route::post('/users/{user}/toggle-whatsapp', [App\Http\Controllers\Admin\UserController::class, 'toggleWhatsApp'])->name('users.toggle-whatsapp');
+    Route::post('/users/{user}/reset-whatsapp-count', [App\Http\Controllers\Admin\UserController::class, 'resetWhatsAppCount'])->name('users.reset-whatsapp-count');
     Route::post('/users/{user}/login-as', [App\Http\Controllers\Admin\UserController::class, 'loginAs'])->name('users.login-as');
     Route::post('/users/{user}/whatsapp', [App\Http\Controllers\Admin\UserController::class, 'updateWhatsApp'])->name('users.whatsapp');
 

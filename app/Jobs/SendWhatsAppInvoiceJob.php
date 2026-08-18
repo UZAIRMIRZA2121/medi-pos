@@ -48,44 +48,13 @@ class SendWhatsAppInvoiceJob implements ShouldQueue
             return;
         }
 
-        // Build simple text invoice
-        $message = "🧾 *INVOICE: " . $this->sale->invoice_number . "*\n";
-        $message .= "Date: " . $this->sale->created_at->format('d M, Y h:i A') . "\n";
-        if ($this->sale->customer) {
-            $message .= "Customer: " . $this->sale->customer->name . "\n";
-        }
-        $message .= str_repeat("-", 25) . "\n";
-
-        // Add items
-        foreach ($this->sale->items as $item) {
-            $medName = $item->medicine ? $item->medicine->name : 'Item';
-            $message .= "{$item->quantity}x {$medName} @ {$item->price} = {$item->total}\n";
-        }
-
-        $message .= str_repeat("-", 25) . "\n";
-        $message .= "Subtotal: " . $this->sale->subtotal . "\n";
-        if ($this->sale->discount > 0) {
-            $message .= "Discount: " . $this->sale->discount . "\n";
-        }
-        $message .= "*Total: " . $this->sale->total . "*\n";
-        $message .= str_repeat("-", 25) . "\n";
+        // Generate PDF
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('sales.invoice_pdf', ['sale' => $this->sale]);
+        $pdfContent = $pdf->output();
         
-        // Add Ledger Balance if applicable
-        if ($this->sale->customer) {
-            // Re-fetch the customer to get the latest balance after the sale
-            $customer = $this->sale->customer->fresh();
-            $balance = $customer->balance;
-            
-            if ($balance > 0) {
-                $message .= "You will pay: " . $balance . "\n";
-                $message .= str_repeat("-", 25) . "\n";
-            } elseif ($balance < 0) {
-                $message .= "Store will pay: " . abs($balance) . "\n";
-                $message .= str_repeat("-", 25) . "\n";
-            }
-        }
-
-        $message .= "You Well Get Soon**\n";
+        // Base64 Encode
+        $base64Pdf = base64_encode($pdfContent);
+        $fileName = 'Invoice_' . $this->sale->invoice_number . '.pdf';
 
         // Send via WhatsApp
         try {
@@ -93,21 +62,30 @@ class SendWhatsAppInvoiceJob implements ShouldQueue
             
             // Handle Ultramsg
             if (str_contains(strtolower($apiUrl), 'ultramsg.com')) {
-                if (!str_ends_with($apiUrl, '/messages/chat')) {
-                    $apiUrl = $apiUrl . '/messages/chat';
+                // Remove /messages/chat if it exists
+                $apiUrl = str_replace('/messages/chat', '', $apiUrl);
+                if (!str_ends_with($apiUrl, '/messages/document')) {
+                    $apiUrl = $apiUrl . '/messages/document';
                 }
                 
                 $response = Http::post($apiUrl, [
                     'token' => $this->settings->whatsapp_access_token,
                     'to' => $phone,
-                    'body' => $message,
+                    'filename' => $fileName,
+                    'document' => $base64Pdf,
                 ]);
             } else {
                 // Handle Evolution API
-                if (!str_contains($apiUrl, '/message/sendText/')) {
-                    $apiUrl = $apiUrl . '/message/sendText/' . $this->settings->whatsapp_instance_id;
+                // Remove /message/sendText/ if it exists
+                $apiUrl = preg_replace('/\/message\/sendText\/[^\/]+$/', '', $apiUrl);
+                if (!str_contains($apiUrl, '/message/sendMedia/')) {
+                    $apiUrl = $apiUrl . '/message/sendMedia/' . $this->settings->whatsapp_instance_id;
                 }
                 
+                // Evolution requires the base64 string to have the data URI scheme sometimes, but usually raw base64 is fine for 'media' depending on the version. 
+                // Let's prepend the data URI just to be safe as per Evolution docs.
+                $base64DataUri = 'data:application/pdf;base64,' . $base64Pdf;
+
                 $response = Http::withHeaders([
                     'apikey' => $this->settings->whatsapp_access_token,
                 ])->post($apiUrl, [
@@ -116,16 +94,20 @@ class SendWhatsAppInvoiceJob implements ShouldQueue
                         'delay' => 1200,
                         'presence' => 'composing'
                     ],
-                    'textMessage' => [
-                        'text' => $message
+                    'mediaMessage' => [
+                        'mediatype' => 'document',
+                        'caption' => 'Thank you for your purchase! Here is your invoice.',
+                        'fileName' => $fileName,
+                        'media' => $base64Pdf // Evolution API v1 accepts raw base64 or URL, v2 accepts base64
                     ]
                 ]);
             }
 
             if ($response->successful()) {
-                Log::info("WhatsApp invoice {$this->sale->invoice_number} successfully sent to {$phone}.");
+                $this->settings->increment('whatsapp_message_count');
+                Log::info("WhatsApp PDF invoice {$this->sale->invoice_number} successfully sent to {$phone}.");
             } else {
-                Log::error("Failed to send WhatsApp invoice {$this->sale->invoice_number} to {$phone}. Response: " . $response->body());
+                Log::error("Failed to send WhatsApp PDF invoice {$this->sale->invoice_number} to {$phone}. Response: " . $response->body());
             }
 
         } catch (\Exception $e) {

@@ -230,6 +230,23 @@
     </div>
     <div class="modal-body">
       <p style="font-size: 13px; color: #64748b; margin-bottom: 20px;">Configure Unofficial WhatsApp API (Evolution API, Ultramsg, Baileys) for automated invoices.</p>
+      
+      <div style="background-color: #f1f5f9; padding: 15px; border-radius: 6px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;">
+          <div style="display: flex; gap: 30px;">
+              <div>
+                  <span style="font-size: 12px; color: #64748b; text-transform: uppercase; font-weight: 600;">Messages Sent</span>
+                  <div id="waMessageCount" style="font-size: 18px; font-weight: 700; color: #0f172a;">0</div>
+              </div>
+              <div>
+                  <span style="font-size: 12px; color: #64748b; text-transform: uppercase; font-weight: 600;">Total Cost (PKR)</span>
+                  <div id="waTotalCost" style="font-size: 18px; font-weight: 700; color: #0f172a;">0.00</div>
+              </div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnResetWaCount" style="color: #ef4444; border: 1px solid #fee2e2; background: white;">
+              Reset
+          </button>
+      </div>
+
       <form id="whatsappForm" method="POST" action="">
         @csrf
         
@@ -247,6 +264,11 @@
             <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">WhatsApp API URL</label>
             <input type="url" name="whatsapp_api_url" id="editWaApiUrl" class="input w-full" placeholder="e.g. https://your-server.com/api/send">
             <small style="color: #64748b; font-size: 11px; display: block; margin-top: 4px;">The endpoint where the message request will be sent.</small>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 20px;">
+            <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Cost Per Message (PKR)</label>
+            <input type="number" step="0.01" name="whatsapp_message_cost" id="editWaMessageCost" class="input w-full" placeholder="e.g. 1.50">
         </div>
 
         <div class="form-group" style="margin-bottom: 20px;">
@@ -284,7 +306,10 @@
         document.getElementById('editUserModalOverlay').classList.add('hidden');
     }
 
+    let currentWaUserId = null;
+
     function openWhatsAppModal(user) {
+        currentWaUserId = user.id;
         document.getElementById('whatsappForm').action = '/admin/users/' + user.id + '/whatsapp';
         
         // Parse business settings if they exist
@@ -295,13 +320,59 @@
         document.getElementById('editWaInstanceId').value = settings.whatsapp_instance_id || '';
         document.getElementById('editWaToken').value = settings.whatsapp_access_token || '';
         
+        // Update count and cost
+        let cost = parseFloat(settings.whatsapp_message_cost) || 0;
+        document.getElementById('editWaMessageCost').value = cost > 0 ? cost : '';
+        
+        let count = parseInt(settings.whatsapp_message_count) || 0;
+        document.getElementById('waMessageCount').innerText = count;
+        document.getElementById('waTotalCost').innerText = (count * cost).toFixed(2);
+        
+        // Bind reset button
+        document.getElementById('btnResetWaCount').onclick = function() {
+            if (confirm('Are you sure you want to reset the message count to 0?')) {
+                resetWhatsAppCount(user.id);
+            }
+        };
+
         document.getElementById('whatsappModalTitle').innerText = "WhatsApp Configuration: " + user.name;
         document.getElementById('whatsappModalOverlay').classList.remove('hidden');
+    }
+
+    function resetWhatsAppCount(userId) {
+        fetch(`/admin/users/${userId}/reset-whatsapp-count`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                'Accept': 'application/json'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                document.getElementById('waMessageCount').innerText = '0';
+                document.getElementById('waTotalCost').innerText = '0.00';
+                if (typeof toast !== 'undefined') toast(data.message, 'success');
+            } else {
+                if (typeof toast !== 'undefined') toast(data.message || 'Error resetting count', 'danger');
+            }
+        })
+        .catch(err => {
+            console.error(err);
+            if (typeof toast !== 'undefined') toast('An error occurred.', 'danger');
+        });
     }
 
     function closeWhatsAppModal() {
         document.getElementById('whatsappModalOverlay').classList.add('hidden');
     }
+
+    document.getElementById('editWaMessageCost').addEventListener('input', function() {
+        let count = parseInt(document.getElementById('waMessageCount').innerText) || 0;
+        let cost = parseFloat(this.value) || 0;
+        document.getElementById('waTotalCost').innerText = (count * cost).toFixed(2);
+    });
 
     // Independent search filtering for each table
     document.querySelectorAll('.userSearch').forEach(function(searchInput) {
