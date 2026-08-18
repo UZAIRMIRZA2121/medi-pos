@@ -4,8 +4,8 @@
 <main class="page-content">
   <div class="page" id="page-store-settings">
     
-    <div style="max-width: 600px; margin: 0 auto; margin-bottom: 20px;">
-        <div class="tabs" style="display: flex; gap: 20px; border-bottom: 1px solid #e2e8f0;">
+    <div style="max-width: 800px; margin: 0 auto; margin-bottom: 20px;">
+        <div class="tabs" style="display: flex; gap: 20px; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap;">
             <button class="tab-btn active" onclick="switchTab('store')" id="btn-store" style="padding: 10px 15px; background: none; border: none; border-bottom: 2px solid #0066cc; cursor: pointer; font-weight: 500; color: #0066cc; font-size: 14px;">Store Settings</button>
             <button class="tab-btn" onclick="switchTab('invoice')" id="btn-invoice" style="padding: 10px 15px; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; font-weight: 500; color: #64748b; font-size: 14px;">Invoice Print Settings</button>
             <button class="tab-btn" onclick="switchTab('package')" id="btn-package" style="padding: 10px 15px; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; font-weight: 500; color: #64748b; font-size: 14px;">My Package</button>
@@ -18,7 +18,7 @@
 
     <!-- Store Settings Tab -->
     <div id="tab-store" class="tab-content" style="display: block;">
-        <div class="card" style="max-width: 600px; margin: 0 auto;">
+        <div class="card" style="max-width: 800px; margin: 0 auto;">
           <div class="card-body" style="padding: 20px;">
             @if(session('success') && !session('invoice_success'))
               <div class="alert alert-success" style="padding: 10px; background: #d1fae5; color: #065f46; border-radius: 6px; margin-bottom: 20px;">

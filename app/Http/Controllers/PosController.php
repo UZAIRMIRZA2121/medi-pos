@@ -289,6 +289,10 @@ class PosController extends Controller
                 $fbrService->submitInvoice($sale);
                 $sale->refresh();
             }
+
+            if ($settings && $settings->whatsapp_enabled) {
+                \App\Jobs\SendWhatsAppInvoiceJob::dispatchSync($sale, $settings);
+            }
             
             $customer = !empty($data['customer_id']) ? Customer::find($data['customer_id']) : null;
             

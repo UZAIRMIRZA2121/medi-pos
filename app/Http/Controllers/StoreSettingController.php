@@ -35,6 +35,9 @@ class StoreSettingController extends Controller
             'day_closing' => 'required|integer|min:1|max:31',
             'time_opening' => 'required|date_format:H:i',
             'time_closing' => 'required|date_format:H:i',
+            'whatsapp_api_url' => 'nullable|url|max:255',
+            'whatsapp_instance_id' => 'nullable|string|max:255',
+            'whatsapp_access_token' => 'nullable|string|max:255',
         ]);
         
         $data = [
@@ -50,6 +53,10 @@ class StoreSettingController extends Controller
             'day_closing' => $request->day_closing,
             'time_opening' => $request->time_opening,
             'time_closing' => $request->time_closing,
+            'whatsapp_enabled' => $request->has('whatsapp_enabled'),
+            'whatsapp_api_url' => $request->whatsapp_api_url,
+            'whatsapp_instance_id' => $request->whatsapp_instance_id,
+            'whatsapp_access_token' => $request->whatsapp_access_token,
         ];
         
         if ($request->hasFile('payment_qr_code')) {
@@ -63,6 +70,92 @@ class StoreSettingController extends Controller
         );
 
         return redirect()->back()->with('success', 'Store settings updated successfully.');
+    }
+
+    public function whatsappStore(Request $request)
+    {
+        $request->validate([
+            'whatsapp_api_url' => 'nullable|url|max:255',
+            'whatsapp_instance_id' => 'nullable|string|max:255',
+            'whatsapp_access_token' => 'nullable|string|max:255',
+        ]);
+
+        $settings = \App\Models\BusinessSetting::firstOrCreate(
+            ['user_id' => auth()->id()],
+            ['tax' => 0, 'discount' => 0]
+        );
+
+        $settings->update([
+            'whatsapp_enabled' => $request->has('whatsapp_enabled'),
+            'whatsapp_api_url' => $request->whatsapp_api_url,
+            'whatsapp_instance_id' => $request->whatsapp_instance_id,
+            'whatsapp_access_token' => $request->whatsapp_access_token,
+        ]);
+
+        return redirect()->back()->with('whatsapp_success', 'WhatsApp configuration updated successfully.');
+    }
+
+    public function testWhatsApp(Request $request)
+    {
+        $settings = \App\Models\BusinessSetting::where('user_id', auth()->id())->first();
+        $user = auth()->user();
+
+        if (!$settings || !$settings->whatsapp_enabled || !$settings->whatsapp_api_url || !$settings->whatsapp_access_token) {
+            return redirect()->back()->with('whatsapp_error', 'Please configure and enable WhatsApp settings first.');
+        }
+
+        if (!$user->phone) {
+            return redirect()->back()->with('whatsapp_error', 'Your profile does not have a phone number set. Please add a phone number to your profile first.');
+        }
+
+        $message = "This is a test message from MediPos.";
+        $phone = $user->phone;
+
+        try {
+            $apiUrl = rtrim($settings->whatsapp_api_url, '/');
+            
+            // Handle Ultramsg specifically
+            if (str_contains(strtolower($apiUrl), 'ultramsg.com')) {
+                // If they pasted the base url without /messages/chat, append it
+                if (!str_ends_with($apiUrl, '/messages/chat')) {
+                    $apiUrl = $apiUrl . '/messages/chat';
+                }
+                
+                $response = \Illuminate\Support\Facades\Http::post($apiUrl, [
+                    'token' => $settings->whatsapp_access_token,
+                    'to' => $phone,
+                    'body' => $message,
+                ]);
+            } else {
+                // Handle Evolution API (Default fallback)
+                // Evolution API format: POST /message/sendText/{instance_id}
+                if (!str_contains($apiUrl, '/message/sendText/')) {
+                    $apiUrl = $apiUrl . '/message/sendText/' . $settings->whatsapp_instance_id;
+                }
+                
+                $response = \Illuminate\Support\Facades\Http::withHeaders([
+                    'apikey' => $settings->whatsapp_access_token,
+                ])->post($apiUrl, [
+                    'number' => $phone,
+                    'options' => [
+                        'delay' => 1200,
+                        'presence' => 'composing'
+                    ],
+                    'textMessage' => [
+                        'text' => $message
+                    ]
+                ]);
+            }
+
+            if ($response->successful()) {
+                return redirect()->back()->with('whatsapp_success', 'Test message sent successfully to ' . $phone);
+            } else {
+                return redirect()->back()->with('whatsapp_error', 'Failed to send message: ' . $response->body());
+            }
+
+        } catch (\Exception $e) {
+            return redirect()->back()->with('whatsapp_error', 'Error sending message: ' . $e->getMessage());
+        }
     }
 
     public function removeQrCode()

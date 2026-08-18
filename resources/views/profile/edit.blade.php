@@ -31,6 +31,15 @@
                         @enderror
                     </div>
                     
+                    <div class="form-group" style="margin-bottom: 25px;">
+                        <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Phone Number</label>
+                        <input type="text" name="phone" class="input w-full" value="{{ old('phone', $user->phone) }}" placeholder="e.g. +923001234567">
+                        <small style="color: #64748b; font-size: 11px; display: block; margin-top: 4px;">Used for WhatsApp Integration tests and notifications.</small>
+                        @error('phone')
+                            <span style="color: red; font-size: 12px;">{{ $message }}</span>
+                        @enderror
+                    </div>
+                    
                     <button type="submit" class="btn btn-primary" style="width: 100%;">Save Changes</button>
                     @if (session('status') === 'profile-updated')
                         <p style="color: green; font-size: 13px; margin-top: 10px; text-align: center;">Saved.</p>

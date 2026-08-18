@@ -140,6 +140,8 @@ Route::middleware(['auth', 'role:store', 'subscription.active'])->group(function
 
     Route::get('/settings/store', [App\Http\Controllers\StoreSettingController::class, 'index'])->name('settings.store')->middleware('privilege:settings_store');
     Route::post('/settings/store', [App\Http\Controllers\StoreSettingController::class, 'store'])->name('settings.store.store')->middleware('privilege:settings_store');
+    Route::post('/settings/whatsapp', [App\Http\Controllers\StoreSettingController::class, 'whatsappStore'])->name('settings.whatsapp.store')->middleware('privilege:settings_store');
+    Route::post('/settings/whatsapp/test', [App\Http\Controllers\StoreSettingController::class, 'testWhatsApp'])->name('settings.whatsapp.test')->middleware('privilege:settings_store');
     Route::delete('/settings/store/qr', [App\Http\Controllers\StoreSettingController::class, 'removeQrCode'])->name('settings.store.qr.remove')->middleware('privilege:settings_store');
 
     Route::get('/update/check', [App\Http\Controllers\UpdateController::class, 'check'])->name('update.check')->middleware('privilege:settings_store');
@@ -259,7 +261,9 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::resource('packages', App\Http\Controllers\Admin\PackageController::class);
     Route::post('/users/{user}/toggle-subscription', [App\Http\Controllers\Admin\UserController::class, 'toggleSubscription'])->name('users.toggle-subscription');
     Route::post('/users/{user}/toggle-sync', [App\Http\Controllers\Admin\UserController::class, 'toggleSync'])->name('users.toggle-sync');
+    Route::post('/users/{user}/toggle-whatsapp', [App\Http\Controllers\Admin\UserController::class, 'toggleWhatsApp'])->name('users.toggle-whatsapp');
     Route::post('/users/{user}/login-as', [App\Http\Controllers\Admin\UserController::class, 'loginAs'])->name('users.login-as');
+    Route::post('/users/{user}/whatsapp', [App\Http\Controllers\Admin\UserController::class, 'updateWhatsApp'])->name('users.whatsapp');
 
     Route::get('/payments', [App\Http\Controllers\Admin\PaymentRequestController::class, 'index'])->name('payments.index');
     Route::post('/payments/{paymentRequest}/approve', [App\Http\Controllers\Admin\PaymentRequestController::class, 'approve'])->name('payments.approve');

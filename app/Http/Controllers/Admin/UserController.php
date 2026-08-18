@@ -16,7 +16,7 @@ class UserController extends Controller
     public function index()
     {
         // Get non-seller users
-        $users = User::with(['package', 'parent', 'subscriptions'])
+        $users = User::with(['package', 'parent', 'subscriptions', 'businessSetting'])
             ->where('type', '!=', 'admin')
             ->where('type', '!=', 'seller')
             ->latest()
@@ -148,11 +148,62 @@ class UserController extends Controller
     }
 
     /**
+     * Toggle the whatsapp_enabled boolean via AJAX.
+     */
+    public function toggleWhatsApp(Request $request, User $user)
+    {
+        $setting = \App\Models\BusinessSetting::firstOrCreate(
+            ['user_id' => $user->id]
+        );
+
+        $setting->whatsapp_enabled = !$setting->whatsapp_enabled;
+        $setting->save();
+        
+        return response()->json([
+            'success' => true, 
+            'status' => $setting->whatsapp_enabled,
+            'message' => 'WhatsApp integration updated to ' . ($setting->whatsapp_enabled ? 'Enabled' : 'Disabled')
+        ]);
+    }
+
+    /**
      * Direct login as the specified user.
      */
     public function loginAs(User $user)
     {
         \Illuminate\Support\Facades\Auth::login($user);
         return redirect()->route('dashboard')->with('success', 'Logged in as ' . $user->name);
+    }
+
+    /**
+     * Update WhatsApp configuration for a specific store.
+     */
+    public function updateWhatsApp(Request $request, User $user)
+    {
+        $validated = $request->validate([
+            'whatsapp_enabled' => 'nullable|boolean',
+            'whatsapp_api_url' => 'nullable|url',
+            'whatsapp_instance_id' => 'nullable|string',
+            'whatsapp_access_token' => 'nullable|string',
+        ]);
+
+        $setting = \App\Models\BusinessSetting::firstOrCreate(
+            ['user_id' => $user->id]
+        );
+
+        $setting->whatsapp_enabled = $request->has('whatsapp_enabled') ? 1 : 0;
+        if (isset($validated['whatsapp_api_url'])) {
+            $setting->whatsapp_api_url = $validated['whatsapp_api_url'];
+        }
+        if (isset($validated['whatsapp_instance_id'])) {
+            $setting->whatsapp_instance_id = $validated['whatsapp_instance_id'];
+        }
+        if (isset($validated['whatsapp_access_token'])) {
+            $setting->whatsapp_access_token = $validated['whatsapp_access_token'];
+        }
+
+        $setting->save();
+
+        return redirect()->back()->with('success', 'WhatsApp configuration updated for ' . $user->name);
     }
 }

@@ -22,6 +22,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'id',
         'name',
         'email',
+        'phone',
         'password',
         'type',
         'package_id',
@@ -59,6 +60,11 @@ class User extends Authenticatable implements MustVerifyEmail
             'password' => 'hashed',
             'sync_access' => 'boolean',
         ];
+    }
+
+    public function businessSetting()
+    {
+        return $this->hasOne(\App\Models\BusinessSetting::class, 'user_id');
     }
 
     public function package()

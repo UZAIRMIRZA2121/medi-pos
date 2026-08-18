@@ -60,6 +60,24 @@ return [
             'report' => false,
         ],
 
+        'google' => [
+            'driver' => 'google',
+            'clientId' => env('GOOGLE_DRIVE_CLIENT_ID'),
+            'clientSecret' => env('GOOGLE_DRIVE_CLIENT_SECRET'),
+            'refreshToken' => env('GOOGLE_DRIVE_REFRESH_TOKEN'),
+            'folderId' => env('GOOGLE_DRIVE_FOLDER_ID'),
+        ],
+
+        'bunny' => [
+            'driver' => 's3',
+            'key' => env('BUNNY_STORAGE_ZONE'), // Access Key ID is the Storage Zone Name
+            'secret' => env('BUNNY_API_KEY'), // Secret Access Key is the Password
+            'region' => env('BUNNY_REGION', 'de'),
+            'bucket' => env('BUNNY_STORAGE_ZONE'), // Bucket is also the Storage Zone Name
+            'endpoint' => env('BUNNY_ENDPOINT', 'https://storage.bunnycdn.com'),
+            'use_path_style_endpoint' => true,
+        ],
+
     ],
 
     /*

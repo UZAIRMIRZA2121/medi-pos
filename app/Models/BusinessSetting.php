@@ -21,6 +21,10 @@ class BusinessSetting extends Model
         'day_closing',
         'time_opening',
         'time_closing',
+        'whatsapp_enabled',
+        'whatsapp_api_url',
+        'whatsapp_instance_id',
+        'whatsapp_access_token',
     ];
 
     public function user()
