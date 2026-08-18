@@ -33,6 +33,8 @@ class StoreSettingController extends Controller
             'fbr_token' => 'nullable|string|max:255',
             'day_opening' => 'required|integer|min:1|max:31',
             'day_closing' => 'required|integer|min:1|max:31',
+            'time_opening' => 'required|date_format:H:i',
+            'time_closing' => 'required|date_format:H:i',
         ]);
         
         $data = [
@@ -46,6 +48,8 @@ class StoreSettingController extends Controller
             'fbr_mode' => $request->fbr_mode ?? 'sandbox',
             'day_opening' => $request->day_opening,
             'day_closing' => $request->day_closing,
+            'time_opening' => $request->time_opening,
+            'time_closing' => $request->time_closing,
         ];
         
         if ($request->hasFile('payment_qr_code')) {

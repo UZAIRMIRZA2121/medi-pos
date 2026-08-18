@@ -82,6 +82,24 @@
                 </div>
               </div>
 
+              <div style="display: flex; gap: 15px; margin-bottom: 25px; flex-wrap: wrap;">
+                <div class="form-group" style="flex: 1; min-width: 200px;">
+                  <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Daily Opening Time</label>
+                  <input type="time" name="time_opening" class="input w-full" value="{{ old('time_opening', isset($settings->time_opening) ? \Carbon\Carbon::parse($settings->time_opening)->format('H:i') : '09:00') }}" required>
+                  @error('time_opening')
+                    <span style="color: red; font-size: 12px;">{{ $message }}</span>
+                  @enderror
+                </div>
+
+                <div class="form-group" style="flex: 1; min-width: 200px;">
+                  <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Daily Closing Time</label>
+                  <input type="time" name="time_closing" class="input w-full" value="{{ old('time_closing', isset($settings->time_closing) ? \Carbon\Carbon::parse($settings->time_closing)->format('H:i') : '22:00') }}" required>
+                  @error('time_closing')
+                    <span style="color: red; font-size: 12px;">{{ $message }}</span>
+                  @enderror
+                </div>
+              </div>
+
               <div class="form-group" style="margin-bottom: 25px;">
                   <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Payment QR Code (Optional)</label>
                   @if(isset($settings->payment_qr_code))

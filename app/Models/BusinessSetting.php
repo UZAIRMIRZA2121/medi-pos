@@ -19,6 +19,8 @@ class BusinessSetting extends Model
         'fbr_mode',
         'day_opening',
         'day_closing',
+        'time_opening',
+        'time_closing',
     ];
 
     public function user()
