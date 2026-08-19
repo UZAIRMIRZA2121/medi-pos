@@ -52,7 +52,7 @@
     $businessSetting = null;
     if (Auth::check()) {
         $printSetting = \App\Models\PrintSetting::first();
-        $businessSetting = \App\Models\BusinessSetting::where('user_id', Auth::id())->first();
+        $businessSetting = Auth::user()->businessSetting;
     }
 @endphp
 <script>
@@ -185,6 +185,7 @@ body.pos-fullscreen .whatsapp-float-btn svg {
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
     <!-- Core JS -->
     <script src="{{ asset('assets/js/script.js') }}?v={{ time() }}"></script>
+    @stack('scripts')
     <script>
         // Global Loader Logic
         document.addEventListener('DOMContentLoaded', function() {

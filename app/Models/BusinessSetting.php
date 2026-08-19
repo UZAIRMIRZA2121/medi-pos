@@ -9,6 +9,7 @@ class BusinessSetting extends Model
     protected $fillable = [
         'user_id',
         'tax',
+        'withholding_tax',
         'discount',
         'purchase_discount',
         'auto_print',

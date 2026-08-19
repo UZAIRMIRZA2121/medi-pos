@@ -29,7 +29,7 @@ class SaleController extends Controller
             return [
                 'id' => $sale->invoice_number,
                 'custId' => $sale->customer_id,
-                'custName' => $sale->customer ? $sale->customer->name : 'Walk-in Customer',
+                'custName' => $sale->customer ? $sale->customer->name : (!empty($sale->customer_name) ? $sale->customer_name : 'Walk-in Customer'),
                 'items' => $items,
                 'subtotal' => (float)$sale->subtotal,
                 'discount' => (float)$sale->discount_percent,
@@ -72,6 +72,31 @@ class SaleController extends Controller
                     $med = \App\Models\Medicine::find($item->medicine_id);
                     if ($med) {
                         $med->increment('stock_quantity', $item->quantity);
+
+                        // Restock Batch
+                        $restockQty = $item->quantity;
+                        $activeBatch = \App\Models\MedicineBatch::where('medicine_id', $med->id)
+                            ->where('status', 'active')
+                            ->orderBy('expiry_date', 'asc')
+                            ->first();
+
+                        if ($activeBatch) {
+                            $activeBatch->increment('quantity', $restockQty);
+                        } else {
+                            $exhaustedBatch = \App\Models\MedicineBatch::where('medicine_id', $med->id)
+                                ->where('status', 'exhausted')
+                                ->orderBy('updated_at', 'desc')
+                                ->first();
+
+                            if ($exhaustedBatch) {
+                                $exhaustedBatch->increment('quantity', $restockQty);
+                                $exhaustedBatch->update(['status' => 'active']);
+                                $med->update([
+                                    'batch_number' => $exhaustedBatch->batch_number,
+                                    'expiry_date' => $exhaustedBatch->expiry_date
+                                ]);
+                            }
+                        }
                     }
                 }
                 
@@ -121,6 +146,31 @@ class SaleController extends Controller
                     $med = \App\Models\Medicine::find($refData['medicine_id']);
                     if ($med) {
                         $med->increment('stock_quantity', $refData['refund_qty']);
+
+                        // Restock Batch
+                        $restockQty = $refData['refund_qty'];
+                        $activeBatch = \App\Models\MedicineBatch::where('medicine_id', $med->id)
+                            ->where('status', 'active')
+                            ->orderBy('expiry_date', 'asc')
+                            ->first();
+
+                        if ($activeBatch) {
+                            $activeBatch->increment('quantity', $restockQty);
+                        } else {
+                            $exhaustedBatch = \App\Models\MedicineBatch::where('medicine_id', $med->id)
+                                ->where('status', 'exhausted')
+                                ->orderBy('updated_at', 'desc')
+                                ->first();
+
+                            if ($exhaustedBatch) {
+                                $exhaustedBatch->increment('quantity', $restockQty);
+                                $exhaustedBatch->update(['status' => 'active']);
+                                $med->update([
+                                    'batch_number' => $exhaustedBatch->batch_number,
+                                    'expiry_date' => $exhaustedBatch->expiry_date
+                                ]);
+                            }
+                        }
                     }
 
                     $originalItem = $sale->items()->where('medicine_id', $refData['medicine_id'])->first();

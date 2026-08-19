@@ -10,4 +10,7 @@ class Medicine extends Model {
     public function alternatives() {
         return $this->belongsToMany(Medicine::class, 'medicine_alternatives', 'medicine_id', 'alternative_id');
     }
+    public function batches() {
+        return $this->hasMany(MedicineBatch::class);
+    }
 }

@@ -59,8 +59,8 @@
           <div class="pos-top-grid">
             <!-- Search & Filter bar -->
             <div class="card pos-search-card" style="margin-bottom: 0;">
-              <div class="pos-topbar">
-                <div class="pos-search-box">
+              <div class="pos-topbar" style="display: flex; gap: 10px;">
+                <div class="pos-search-box" style="flex: 1;">
                   <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                   <input type="text" id="posSearch" class="pos-search-input" placeholder="Search medicine by name, generic or barcode..."/>
                   <button type="button" class="pos-search-voice" id="posSearchCamera" onclick="openScannerModal()" title="Scan QR / Barcode" style="right: 56px; color: var(--primary);">
@@ -72,7 +72,9 @@
                   <button type="button" class="pos-search-clear hidden" id="posSearchClear" onclick="clearPosSearch()">×</button>
                   <div id="posSearchDropdown" class="hidden" style="position: absolute; top: 100%; left: 0; right: 0; max-height: 300px; overflow-y: auto; background: var(--surface); z-index: 1000; border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-md); margin-top: 4px;"></div>
                 </div>
-             
+                <div style="width: 200px;">
+                  <input type="text" id="posCustomerName" class="pos-search-input" placeholder="Customer Name" style="padding-left: 15px;"/>
+                </div>
               </div>
             </div>
 
@@ -544,4 +546,8 @@
 </script>
 
 </main>
+
+@push('scripts')
+<script src="{{ asset('assets/js/pos.js') }}?v={{ time() }}"></script>
+@endpush
 @endsection

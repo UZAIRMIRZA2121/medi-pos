@@ -26,6 +26,7 @@ class StoreSettingController extends Controller
     {
         $request->validate([
             'tax' => 'required|numeric|min:0|max:100',
+            'withholding_tax' => 'required|numeric|min:0|max:100',
             'discount' => 'required|numeric|min:0|max:100',
             'purchase_discount' => 'nullable|numeric|min:0|max:100',
             'payment_qr_code' => 'nullable|image|mimes:jpeg,png,jpg,svg|max:2048',
@@ -42,6 +43,7 @@ class StoreSettingController extends Controller
         
         $data = [
             'tax' => $request->tax, 
+            'withholding_tax' => $request->withholding_tax,
             'discount' => $request->discount,
             'purchase_discount' => $request->purchase_discount ?? 0,
             'auto_print' => $request->has('auto_print'),

@@ -38,6 +38,14 @@
                 </div>
 
                 <div class="form-group" style="flex: 1; min-width: 200px;">
+                  <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Withholding Tax (%)</label>
+                  <input type="number" name="withholding_tax" class="input w-full" value="{{ old('withholding_tax', $settings->withholding_tax ?? 0) }}" min="0" max="100" step="0.01" required>
+                  @error('withholding_tax')
+                    <span style="color: red; font-size: 12px;">{{ $message }}</span>
+                  @enderror
+                </div>
+
+                <div class="form-group" style="flex: 1; min-width: 200px;">
                   <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Default Sale Discount (%)</label>
                   <input type="number" name="discount" class="input w-full" value="{{ old('discount', $settings->discount) }}" min="0" max="100" step="0.01" required>
                   @error('discount')

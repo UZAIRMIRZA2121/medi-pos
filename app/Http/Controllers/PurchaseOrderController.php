@@ -47,12 +47,20 @@ class PurchaseOrderController extends Controller
         try {
             foreach ($order->items as $item) {
                 if ($item->medicine) {
-                    $units = $item->quantity * ($item->medicine->items_per_pack ?: 1);
+                    $units = ($item->quantity + $item->bonus_quantity) * ($item->medicine->items_per_pack ?: 1);
                     $item->medicine->increment('stock_quantity', $units);
                     
                     if ($item->medicine->pack_stock_quantity !== null) {
-                        $item->medicine->increment('pack_stock_quantity', $item->quantity);
+                        $item->medicine->increment('pack_stock_quantity', $item->quantity + $item->bonus_quantity);
                     }
+
+                    \App\Models\MedicineBatch::create([
+                        'medicine_id' => $item->medicine->id,
+                        'batch_number' => $order->order_number . '-' . $item->id,
+                        'expiry_date' => $item->medicine->expiry_date,
+                        'quantity' => $units,
+                        'status' => 'active'
+                    ]);
                 }
             }
             $order->update(['status' => 'received']);
@@ -82,7 +90,7 @@ class PurchaseOrderController extends Controller
                 $prevBalance = $lastLedger ? $lastLedger->balance : 0;
 
                 $paidAmount = $request->input('paid_amount', 0);
-                $creditAmount = $order->total_amount; // amount owed to supplier for purchase
+                $creditAmount = $order->net_total > 0 ? $order->net_total : $order->total_amount; // amount owed to supplier for purchase
                 $newBalance = $prevBalance + $creditAmount;
 
                 \App\Models\SupplierLedger::create([
@@ -125,7 +133,7 @@ class PurchaseOrderController extends Controller
             'supplier_id' => 'required|exists:suppliers,id',
             'items' => 'required|array',
             'items.*.id' => 'required|exists:medicines,id',
-            'items.*.qty' => 'required|integer|min:1'
+            'items.*.qty' => 'required|numeric|min:0.01'
         ]);
 
         $supplier = \App\Models\Supplier::findOrFail($request->supplier_id);
@@ -135,42 +143,139 @@ class PurchaseOrderController extends Controller
         $nextId = $latestOrder ? (int)str_replace('PO-', '', $latestOrder->order_number) + 1 : 1;
         $orderNumber = 'PO-' . str_pad($nextId, 5, '0', STR_PAD_LEFT);
 
-        $order = \App\Models\PurchaseOrder::create([
-            'user_id' => auth()->id(),
-            'supplier_id' => $supplier->id,
-            'order_number' => $orderNumber,
-            'status' => 'pending',
-            'total_items' => count($request->items),
-            'total_amount' => 0,
-            'notes' => $request->notes
-        ]);
+        $withholdingTax = $request->input('withholding_tax_amount', 0);
+        $discount = $request->input('discount_amount', 0);
+        $paidAmount = $request->input('paid_amount', 0);
 
-        $totalAmount = 0;
+        \Illuminate\Support\Facades\DB::beginTransaction();
+        try {
+            $order = \App\Models\PurchaseOrder::create([
+                'user_id' => auth()->id(),
+                'supplier_id' => $supplier->id,
+                'order_number' => $orderNumber,
+                'status' => 'received', // Immediately marked as received
+                'total_items' => count($request->items),
+                'total_amount' => 0,
+                'withholding_tax_amount' => $withholdingTax,
+                'discount_amount' => $discount,
+                'net_total' => 0,
+                'notes' => $request->notes
+            ]);
 
-        foreach ($request->items as $item) {
-            $medicine = \App\Models\Medicine::find($item['id']);
-            if ($medicine) {
-                $price = $medicine->pack_purchase_price > 0 ? $medicine->pack_purchase_price : ($medicine->purchase_price * ($medicine->items_per_pack ?: 1));
-                $subtotal = $price * $item['qty'];
-                $totalAmount += $subtotal;
+            $totalAmount = 0;
 
-                \App\Models\PurchaseOrderItem::create([
-                    'purchase_order_id' => $order->id,
-                    'medicine_id' => $medicine->id,
-                    'quantity' => $item['qty'],
-                    'purchase_price' => $price,
-                    'subtotal' => $subtotal
-                ]);
+            foreach ($request->items as $item) {
+                $medicine = \App\Models\Medicine::find($item['id']);
+                if ($medicine) {
+                    $price = isset($item['purchase_price']) ? $item['purchase_price'] : ($medicine->pack_purchase_price > 0 ? $medicine->pack_purchase_price : ($medicine->purchase_price * ($medicine->items_per_pack ?: 1)));
+                    $subtotal = $price * $item['qty'];
+                    $totalAmount += $subtotal;
+
+                    $bonusQty = isset($item['bonus']) ? (int)$item['bonus'] : 0;
+                    $poItem = \App\Models\PurchaseOrderItem::create([
+                        'purchase_order_id' => $order->id,
+                        'medicine_id' => $medicine->id,
+                        'quantity' => $item['qty'],
+                        'bonus_quantity' => $bonusQty,
+                        'purchase_price' => $price,
+                        'subtotal' => $subtotal
+                    ]);
+
+                    // Update prices on medicine
+                    $medUpdate = ['pack_purchase_price' => $price];
+                    if ($medicine->items_per_pack > 0) {
+                        $medUpdate['purchase_price'] = $price / $medicine->items_per_pack;
+                    } else {
+                        $medUpdate['purchase_price'] = $price;
+                    }
+                    if (isset($item['sale_price'])) {
+                        $salePrice = $item['sale_price'];
+                        $medUpdate['pack_sale_price'] = $salePrice;
+                        if ($medicine->items_per_pack > 0) {
+                            $medUpdate['sale_price'] = $salePrice / $medicine->items_per_pack;
+                        } else {
+                            $medUpdate['sale_price'] = $salePrice;
+                        }
+                    }
+                    $medicine->update($medUpdate);
+
+                    // --- RECEIVE LOGIC (Stock & Batches) ---
+                    $units = ($item['qty'] + $bonusQty) * ($medicine->items_per_pack ?: 1);
+                    $medicine->increment('stock_quantity', $units);
+                    
+                    if ($medicine->pack_stock_quantity !== null) {
+                        $medicine->increment('pack_stock_quantity', $item['qty'] + $bonusQty);
+                    }
+
+                    \App\Models\MedicineBatch::create([
+                        'medicine_id' => $medicine->id,
+                        'batch_number' => $order->order_number . '-' . $poItem->id,
+                        'expiry_date' => $medicine->expiry_date,
+                        'quantity' => $units,
+                        'status' => 'active'
+                    ]);
+                }
             }
+
+            $netTotal = $totalAmount - $withholdingTax - $discount;
+            $order->update([
+                'total_amount' => $totalAmount,
+                'net_total' => $netTotal
+            ]);
+
+            // --- LEDGER LOGIC ---
+            if ($request->boolean('adjust_ledger', true)) {
+                $activeShiftId = \App\Models\Shift::where('status', 'open')->where('staff_id', session('staff_id'))->value('id');
+
+                $lastLedger = \App\Models\SupplierLedger::where('supplier_id', $supplier->id)
+                    ->orderBy('id', 'desc')->first();
+                $prevBalance = $lastLedger ? $lastLedger->balance : 0;
+
+                $creditAmount = $netTotal > 0 ? $netTotal : $totalAmount;
+                $newBalance = $prevBalance + $creditAmount;
+
+                \App\Models\SupplierLedger::create([
+                    'supplier_id' => $supplier->id,
+                    'shift_id' => $activeShiftId,
+                    'date' => date('Y-m-d'),
+                    'type' => 'purchase',
+                    'reference_id' => $order->order_number,
+                    'credit' => $creditAmount,
+                    'debit' => 0,
+                    'balance' => $newBalance,
+                    'notes' => 'Purchase Order ' . $order->order_number
+                ]);
+
+                if ($paidAmount > 0) {
+                    $newBalance = $newBalance - $paidAmount;
+                    \App\Models\SupplierLedger::create([
+                        'supplier_id' => $supplier->id,
+                        'shift_id' => $activeShiftId,
+                        'date' => date('Y-m-d'),
+                        'type' => 'payment',
+                        'reference_id' => $order->order_number,
+                        'credit' => 0,
+                        'debit' => $paidAmount,
+                        'balance' => $newBalance,
+                        'notes' => 'Advance Paid for PO ' . $order->order_number
+                    ]);
+                }
+            }
+
+            \Illuminate\Support\Facades\DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'order_number' => $order->order_number,
+                'message' => 'Purchase order created and received successfully.'
+            ]);
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to process purchase order: ' . $e->getMessage()
+            ], 500);
         }
-
-        $order->update(['total_amount' => $totalAmount]);
-
-        return response()->json([
-            'success' => true,
-            'order_number' => $order->order_number,
-            'message' => 'Purchase order saved successfully.'
-        ]);
     }
 
     public function update(Request $request, $id) {
@@ -201,6 +306,7 @@ class PurchaseOrderController extends Controller
                 
                 $item->update([
                     'quantity' => $itemData['qty'],
+                    'bonus_quantity' => isset($itemData['bonus']) ? (int)$itemData['bonus'] : $item->bonus_quantity,
                     'purchase_price' => $purchasePrice,
                     'subtotal' => $subtotal
                 ]);
@@ -235,8 +341,10 @@ class PurchaseOrderController extends Controller
             }
         }
         
+        $netTotal = $totalAmount - $order->withholding_tax_amount - $order->discount_amount;
         $order->update([
-            'total_amount' => $totalAmount
+            'total_amount' => $totalAmount,
+            'net_total' => $netTotal
         ]);
         
         return response()->json(['success' => true, 'message' => 'Purchase order updated successfully.']);

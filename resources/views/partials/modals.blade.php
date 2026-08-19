@@ -163,38 +163,112 @@
 </div>
 
 <!-- Supplier Order Modal -->
-<div class="modal-overlay hidden" id="supplierOrderModal">
-  <div class="modal modal-lg">
+<!-- Supplier Order Modal (Mini-POS Style) -->
+<div class="modal-overlay hidden" id="supplierOrderModal" style="z-index: 1050;">
+  <div class="modal" style="max-width: 900px; width: 95%;">
     <div class="modal-header">
-      <h3>Purchase Order: <span id="orderSupplierName"></span></h3>
+      <h3>Create Purchase Order</h3>
       <button class="modal-close" onclick="document.getElementById('supplierOrderModal').classList.add('hidden');">&times;</button>
     </div>
-    <div class="modal-body">
-      <input type="hidden" id="orderSupplierId"/>
-      <div class="table-wrap">
-        <table class="table">
-          <thead>
-            <tr>
-              <th>Medicine</th>
-              <th>Order Qty (Packs)</th>
-              <th width="50"></th>
-            </tr>
-          </thead>
-          <tbody id="supplierOrderTbody">
+    <div class="modal-body" style="padding: 15px; background: #f8fafc;">
+      
+      <!-- Top Section: Supplier & Search -->
+      <div style="display: flex; gap: 15px; margin-bottom: 15px; background: #fff; padding: 15px; border-radius: 8px; border: 1px solid var(--border);">
+        <div style="flex: 1;">
+          <label style="font-weight: 600; display: block; margin-bottom: 5px;">Supplier</label>
+          <select id="poSupplierSelect" class="input w-full" style="padding: 8px;" onchange="poSupplierChanged()">
+            <option value="">Select Supplier</option>
             <!-- Populated via JS -->
-          </tbody>
-        </table>
+          </select>
+        </div>
+        <div style="flex: 2; position: relative;">
+          <label style="font-weight: 600; display: block; margin-bottom: 5px;">Search Medicine</label>
+          <div style="display: flex; gap: 8px;">
+            <input type="text" id="poMedSearch" class="input w-full" placeholder="Type to search medicines..." autocomplete="off">
+          </div>
+          <!-- Dropdown for search results -->
+          <div id="poMedSearchDropdown" class="hidden" style="position: absolute; top: 100%; left: 0; right: 0; background: #fff; border: 1px solid var(--border); border-radius: 4px; z-index: 1060; max-height: 200px; overflow-y: auto; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+            <!-- Populated via JS -->
+          </div>
+        </div>
       </div>
-      <div class="mt-4">
-        <label class="label">Order Notes</label>
-        <textarea id="orderNotes" class="input w-full" rows="2" placeholder="Optional notes for this purchase order..."></textarea>
+
+      <!-- Cart Table -->
+      <div style="background: #fff; border-radius: 8px; border: 1px solid var(--border); overflow: hidden; margin-bottom: 15px;">
+        <div class="table-wrap" style="max-height: 250px; overflow-y: auto;">
+          <table class="table" style="margin: 0; width: 100%;">
+            <thead style="position: sticky; top: 0; background: #f1f5f9; z-index: 10;">
+              <tr>
+                <th>Medicine</th>
+                <th style="width: 100px;">Qty (Packs)</th>
+                <th style="width: 100px;">Bonus</th>
+                <th style="width: 110px;">Pur. Price</th>
+                <th style="width: 110px;">Sale Price</th>
+                <th style="width: 100px; text-align: right;">Total</th>
+                <th style="width: 50px;"></th>
+              </tr>
+            </thead>
+            <tbody id="poCartTbody">
+              <tr><td colspan="6" class="text-center text-muted" style="padding: 20px;">Search and add medicines to the order</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
+
+      <!-- Footer / Financial Summary -->
+      <div style="display: flex; gap: 20px; background: #fff; padding: 15px; border-radius: 8px; border: 1px solid var(--border);">
+        <!-- Notes -->
+        <div style="flex: 1;">
+          <label style="font-weight: 600; display: block; margin-bottom: 5px;">Order Notes</label>
+          <textarea id="poNotes" class="input w-full" rows="4" placeholder="Optional notes..."></textarea>
+        </div>
+        
+        <!-- Calculations -->
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 8px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <label style="color: var(--text-muted);">Subtotal:</label>
+            <span id="poSubtotal" style="font-weight: bold;">0.00</span>
+          </div>
+          
+          <input type="hidden" id="poDefaultWht" value="{{ auth()->user()->businessSetting->withholding_tax ?? 0 }}">
+          
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <label>Withholding Tax:</label>
+            <input type="number" id="poWithholdingTax" class="input" style="width: 100px; text-align: right;" min="0" step="0.01" value="0" oninput="calculatePoTotal()">
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <label>Discount:</label>
+            <input type="text" id="poDiscount" class="input" style="width: 100px; text-align: right;" value="0" oninput="calculatePoTotal()">
+          </div>
+          <div style="border-top: 1px dashed var(--border); margin: 5px 0;"></div>
+          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 1.1rem;">
+            <label style="font-weight: bold; color: var(--primary);">Net Total:</label>
+            <span id="poNetTotal" style="font-weight: bold; color: var(--primary);">0.00</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <label style="font-weight: 600;">Paid Amount:</label>
+            <input type="number" id="poPaidAmount" class="input" style="width: 120px; text-align: right; border-color: var(--success);" min="0" step="0.01" value="0" oninput="calculatePoTotal()">
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.95rem;">
+            <label id="poBalanceLabel" style="color: var(--danger); font-weight: 600;">Balance (Due):</label>
+            <span id="poBalance" style="color: var(--danger); font-weight: bold;">0.00</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px;">
+            <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 0.9rem; color: var(--text-muted);">
+              <input type="checkbox" id="poAdjustLedger" checked>
+              Update Supplier Ledger
+            </label>
+            <span id="poSupplierBalanceInfo" style="font-size: 0.85rem; font-weight: 500;"></span>
+          </div>
+        </div>
+      </div>
+
     </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="document.getElementById('supplierOrderModal').classList.add('hidden');">Cancel</button>
       <button class="btn btn-primary" onclick="saveSupplierOrder()">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2" style="margin-right:8px;vertical-align:text-bottom;"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
-        Place Order
+        Place Order & Receive
       </button>
     </div>
   </div>
@@ -246,6 +320,7 @@
               <th>Sale Price</th>
               <th>Expiry Date</th>
               <th>Quantity (Packs)</th>
+              <th>Bonus (Packs)</th>
             </tr>
           </thead>
           <tbody id="editOrderItemsTbody">
@@ -396,7 +471,9 @@
         <div class="form-group">
           <label>Privileges</label>
           @php
-              $privilegesGroups = \App\Models\Privilege::all()->groupBy('group');
+              $privilegesGroups = \Illuminate\Support\Facades\Cache::rememberForever('privileges_groups', function() {
+                  return \App\Models\Privilege::all()->groupBy('group');
+              });
           @endphp
           <div id="staffPrivilegesList" style="max-height: 200px; overflow-y: auto; border: 1px solid var(--border); padding: 10px; border-radius: 4px;">
               @foreach($privilegesGroups as $group => $privs)
@@ -466,24 +543,48 @@
               <td style="padding: 12px 10px; color: var(--text-muted);">Clear the search bar and close the dropdown menu.</td>
             </tr>
             <tr style="border-bottom: 1px solid var(--border);">
-              <td style="padding: 12px 10px;"><strong>Ctrl</strong></td>
-              <td style="padding: 12px 10px; color: var(--text-muted);">Cycle focus through Discount, Tax, Paid Amount, Held Bills, and Hold Bill buttons.</td>
+              <td style="padding: 12px 10px;"><strong>Alt + P</strong></td>
+              <td style="padding: 12px 10px; color: var(--text-muted);">Generate Invoice (Checkout)</td>
             </tr>
             <tr style="border-bottom: 1px solid var(--border);">
-              <td style="padding: 12px 10px;"><strong>Alt</strong></td>
-              <td style="padding: 12px 10px; color: var(--text-muted);">Cycle focus through Customer, Quick Add Customer (+), Payment Method, and Invoice Notes.</td>
+              <td style="padding: 12px 10px;"><strong>Alt + A</strong></td>
+              <td style="padding: 12px 10px; color: var(--text-muted);">Focus on Paid Amount field</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border);">
+              <td style="padding: 12px 10px;"><strong>Alt + D</strong></td>
+              <td style="padding: 12px 10px; color: var(--text-muted);">Focus on Discount field</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border);">
+              <td style="padding: 12px 10px;"><strong>Alt + T</strong></td>
+              <td style="padding: 12px 10px; color: var(--text-muted);">Focus on Tax field</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border);">
+              <td style="padding: 12px 10px;"><strong>Alt + C</strong></td>
+              <td style="padding: 12px 10px; color: var(--text-muted);">Focus on Customer Selection/Name</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border);">
+              <td style="padding: 12px 10px;"><strong>Alt + M</strong></td>
+              <td style="padding: 12px 10px; color: var(--text-muted);">Focus on Payment Method</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border);">
+              <td style="padding: 12px 10px;"><strong>Alt + N</strong></td>
+              <td style="padding: 12px 10px; color: var(--text-muted);">Focus on Invoice Notes</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border);">
+              <td style="padding: 12px 10px;"><strong>Alt + H</strong></td>
+              <td style="padding: 12px 10px; color: var(--text-muted);">Hold Current Bill</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border);">
+              <td style="padding: 12px 10px;"><strong>Alt + B</strong></td>
+              <td style="padding: 12px 10px; color: var(--text-muted);">View Held Bills</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border);">
+              <td style="padding: 12px 10px;"><strong>Alt + X</strong></td>
+              <td style="padding: 12px 10px; color: var(--text-muted);">Clear the entire cart instantly.</td>
             </tr>
             <tr style="border-bottom: 1px solid var(--border);">
               <td style="padding: 12px 10px;"><strong>Enter</strong> <small>(in Bill Summary)</small></td>
               <td style="padding: 12px 10px; color: var(--text-muted);">Generate Invoice (trigger checkout) when focused on Discount, Tax, or Paid Amount.</td>
-            </tr>
-            <tr style="border-bottom: 1px solid var(--border);">
-              <td style="padding: 12px 10px;"><strong>F8</strong></td>
-              <td style="padding: 12px 10px; color: var(--text-muted);">Generate Invoice from anywhere on the POS page.</td>
-            </tr>
-            <tr style="border-bottom: 1px solid var(--border);">
-              <td style="padding: 12px 10px;"><strong>Shift + Delete</strong> / <strong>F9</strong></td>
-              <td style="padding: 12px 10px; color: var(--text-muted);">Clear the entire cart instantly.</td>
             </tr>
             <tr style="border-bottom: 1px solid var(--border);">
               <td style="padding: 12px 10px;"><strong>Enter</strong> <small>(in Invoice Preview)</small></td>

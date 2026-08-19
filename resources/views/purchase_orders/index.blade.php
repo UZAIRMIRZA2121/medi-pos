@@ -12,7 +12,7 @@
           @if(request('search'))
             <a href="{{ route('purchase_orders.index') }}" class="btn btn-sm btn-ghost">Clear</a>
           @endif
-          <button type="button" class="btn btn-sm btn-primary" onclick="openCreatePOModal()" style="margin-left: 10px;">
+          <button type="button" class="btn btn-sm btn-primary" onclick="openSupplierOrderModal()" style="margin-left: 10px;">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-1" style="vertical-align:text-bottom"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg> Create New PO
           </button>
         </form>
@@ -91,57 +91,6 @@
   </div>
 </main>
 
-<!-- Create PO Modal (Select Supplier) -->
-<div class="modal-overlay hidden" id="createPOModal" style="z-index: 1000;">
-  <div class="modal" style="width: 400px; max-width: 95vw;">
-    <div class="modal-header">
-      <h3>Create Purchase Order</h3>
-      <button class="modal-close" onclick="closeCreatePOModal()">&times;</button>
-    </div>
-    <div class="modal-body" style="padding: 16px;">
-      <div class="form-group">
-        <label style="font-weight: 500; display: block; margin-bottom: 5px;">Select Supplier <span style="color:red">*</span></label>
-        <select id="createPOSupplierId" class="input w-full">
-          <option value="">-- Choose Supplier --</option>
-          @foreach($suppliers as $sup)
-            <option value="{{ $sup->id }}">{{ $sup->name }}</option>
-          @endforeach
-        </select>
-      </div>
-      <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
-        <button type="button" class="btn btn-ghost" onclick="closeCreatePOModal()">Cancel</button>
-        <button type="button" class="btn btn-primary" onclick="proceedToCreatePO()">Continue</button>
-      </div>
-    </div>
-  </div>
-</div>
 
-<script>
-  function openCreatePOModal() {
-      document.getElementById('createPOSupplierId').value = '';
-      document.getElementById('createPOModal').classList.remove('hidden');
-  }
-
-  function closeCreatePOModal() {
-      document.getElementById('createPOModal').classList.add('hidden');
-  }
-
-  function proceedToCreatePO() {
-      const supplierId = document.getElementById('createPOSupplierId').value;
-      if (!supplierId) {
-          if (typeof toast === 'function') toast('Please select a supplier first', 'warning');
-          else alert('Please select a supplier first');
-          return;
-      }
-      closeCreatePOModal();
-      
-      // Call the existing script.js function which loads supplier items and opens the actual order modal
-      if (typeof openSupplierOrderModal === 'function') {
-          openSupplierOrderModal(supplierId);
-      } else {
-          alert('Missing function: openSupplierOrderModal');
-      }
-  }
-</script>
 
 @endsection

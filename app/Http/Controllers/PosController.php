@@ -14,7 +14,7 @@ class PosController extends Controller
         if (!$activeShift) {
             return view('pos.open-shift');
         }
-        $settings = \App\Models\BusinessSetting::where('user_id', auth()->id())->first();
+        $settings = auth()->user()->businessSetting;
         return view('pos.billing', compact('settings', 'activeShift'));
     }
     
@@ -26,6 +26,7 @@ class PosController extends Controller
 
         $data = $request->validate([
             'customer_id' => 'nullable|exists:customers,id',
+            'customer_name' => 'nullable|string|max:255',
             'discount_percent' => 'numeric|min:0|max:100',
             'tax_percent' => 'numeric|min:0|max:100',
             'paid_amount' => 'numeric|min:0',
@@ -66,6 +67,31 @@ class PosController extends Controller
                     if ($med) {
                         $med->stock_quantity += $oldItem->quantity;
                         $med->save();
+
+                        // Restock Batch
+                        $restockQty = $oldItem->quantity;
+                        $activeBatch = \App\Models\MedicineBatch::where('medicine_id', $med->id)
+                            ->where('status', 'active')
+                            ->orderBy('expiry_date', 'asc')
+                            ->first();
+
+                        if ($activeBatch) {
+                            $activeBatch->increment('quantity', $restockQty);
+                        } else {
+                            $exhaustedBatch = \App\Models\MedicineBatch::where('medicine_id', $med->id)
+                                ->where('status', 'exhausted')
+                                ->orderBy('updated_at', 'desc')
+                                ->first();
+
+                            if ($exhaustedBatch) {
+                                $exhaustedBatch->increment('quantity', $restockQty);
+                                $exhaustedBatch->update(['status' => 'active']);
+                                $med->update([
+                                    'batch_number' => $exhaustedBatch->batch_number,
+                                    'expiry_date' => $exhaustedBatch->expiry_date
+                                ]);
+                            }
+                        }
                     }
                 }
                 $sale->items()->delete();
@@ -89,6 +115,43 @@ class PosController extends Controller
                 
                 $medicine->stock_quantity -= $item['quantity'];
                 $medicine->save();
+
+                // Deduct Batch
+                $qtyToDeduct = $item['quantity'];
+                $batches = \App\Models\MedicineBatch::where('medicine_id', $medicine->id)
+                    ->whereIn('status', ['active', 'queued'])
+                    ->orderByRaw("FIELD(status, 'active', 'queued')")
+                    ->orderBy('expiry_date', 'asc')
+                    ->get();
+                    
+                foreach ($batches as $batch) {
+                    if ($qtyToDeduct <= 0) break;
+                    
+                    if ($batch->quantity <= $qtyToDeduct) {
+                        $qtyToDeduct -= $batch->quantity;
+                        $batch->update(['quantity' => 0, 'status' => 'exhausted']);
+                    } else {
+                        $batch->decrement('quantity', $qtyToDeduct);
+                        $qtyToDeduct = 0;
+                    }
+                }
+                
+                $nextActiveBatch = \App\Models\MedicineBatch::where('medicine_id', $medicine->id)
+                    ->whereIn('status', ['active', 'queued'])
+                    ->where('quantity', '>', 0)
+                    ->orderByRaw("FIELD(status, 'active', 'queued')")
+                    ->orderBy('expiry_date', 'asc')
+                    ->first();
+                    
+                if ($nextActiveBatch) {
+                    $nextActiveBatch->update(['status' => 'active']);
+                    $medicine->update([
+                        'batch_number' => $nextActiveBatch->batch_number,
+                        'expiry_date' => $nextActiveBatch->expiry_date
+                    ]);
+                } else {
+                    $medicine->update(['batch_number' => null]);
+                }
                 
                 $custom_price = $item['unit_price'];
                 $item_subtotal = $item['quantity'] * $custom_price;
@@ -139,6 +202,7 @@ class PosController extends Controller
             
             $saleData = [
                 'customer_id' => $data['customer_id'] ?? null,
+                'customer_name' => !empty($data['customer_id']) ? null : ($data['customer_name'] ?? null),
                 'staff_id' => session('staff_id'),
                 'shift_id' => $activeShift->id,
                 'total_items' => $total_items,
@@ -300,7 +364,7 @@ class PosController extends Controller
             return response()->json([
                 'id' => $invoice_number,
                 'custId' => $sale->customer_id,
-                'custName' => $customer ? $customer->name : 'Walk-in Customer',
+                'custName' => $customer ? $customer->name : (!empty($data['customer_name']) ? $data['customer_name'] : 'Walk-in Customer'),
                 'items' => $items_details,
                 'subtotal' => $subtotal,
                 'discount' => $discount_percent,
