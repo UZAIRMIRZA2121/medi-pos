@@ -375,7 +375,7 @@ class PosController extends Controller
             }
 
             if ($settings && $settings->whatsapp_enabled) {
-                \App\Jobs\SendWhatsAppInvoiceJob::dispatchSync($sale, $settings);
+                \App\Jobs\SendWhatsAppInvoiceJob::dispatch($sale, $settings);
             }
             
             $customer = !empty($data['customer_id']) ? Customer::find($data['customer_id']) : null;
