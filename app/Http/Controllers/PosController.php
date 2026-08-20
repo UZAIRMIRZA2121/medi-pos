@@ -116,14 +116,25 @@ class PosController extends Controller
                 $medicine->stock_quantity -= $item['quantity'];
                 $medicine->save();
 
-                // Deduct Batch
-                $qtyToDeduct = $item['quantity'];
+                // Calculate old stock before deduction
                 $batches = \App\Models\MedicineBatch::where('medicine_id', $medicine->id)
                     ->whereIn('status', ['active', 'queued'])
                     ->orderByRaw("FIELD(status, 'active', 'queued')")
                     ->orderBy('expiry_date', 'asc')
                     ->get();
                     
+                $totalBatchQty = $batches->sum('quantity');
+                $oldStock = max(0, ($medicine->stock_quantity + $item['quantity']) - $totalBatchQty);
+
+                $qtyToDeduct = $item['quantity'];
+
+                // Deduct from old stock first
+                if ($oldStock > 0) {
+                    $deductedFromOld = min($oldStock, $qtyToDeduct);
+                    $qtyToDeduct -= $deductedFromOld;
+                }
+
+                // Deduct remaining from batches
                 foreach ($batches as $batch) {
                     if ($qtyToDeduct <= 0) break;
                     
@@ -136,6 +147,12 @@ class PosController extends Controller
                     }
                 }
                 
+                // Recalculate remaining old stock
+                $currentTotalBatchQty = \App\Models\MedicineBatch::where('medicine_id', $medicine->id)
+                    ->whereIn('status', ['active', 'queued'])
+                    ->sum('quantity');
+                $currentOldStock = max(0, $medicine->stock_quantity - $currentTotalBatchQty);
+                
                 $nextActiveBatch = \App\Models\MedicineBatch::where('medicine_id', $medicine->id)
                     ->whereIn('status', ['active', 'queued'])
                     ->where('quantity', '>', 0)
@@ -143,12 +160,15 @@ class PosController extends Controller
                     ->orderBy('expiry_date', 'asc')
                     ->first();
                     
-                if ($nextActiveBatch) {
+                if ($currentOldStock <= 0 && $nextActiveBatch) {
                     $nextActiveBatch->update(['status' => 'active']);
                     $medicine->update([
                         'batch_number' => $nextActiveBatch->batch_number,
                         'expiry_date' => $nextActiveBatch->expiry_date
                     ]);
+                } else if ($currentOldStock > 0) {
+                    // Old stock is active, so no batch number
+                    $medicine->update(['batch_number' => null]);
                 } else {
                     $medicine->update(['batch_number' => null]);
                 }

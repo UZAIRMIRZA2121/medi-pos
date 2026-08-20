@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class PurchaseOrderItem extends Model
 {
     protected $fillable = [
-        'purchase_order_id', 'medicine_id', 'quantity', 'purchase_price', 'subtotal', 'bonus_quantity'
+        'purchase_order_id', 'medicine_id', 'quantity', 'purchase_price', 'subtotal', 'bonus_quantity', 'batch_number', 'expiry_date'
     ];
 
     public function order() {

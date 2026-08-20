@@ -2667,6 +2667,20 @@ window.poSupplierChanged = function() {
 function openSupplierOrderModal(supplierId = null) {
   poCart = []; // Reset cart
   
+  const orderIdInput = document.getElementById('poOrderId');
+  if (orderIdInput) orderIdInput.value = '';
+  
+  const modalTitle = document.getElementById('poModalTitle');
+  if (modalTitle) modalTitle.textContent = 'Create Purchase Order';
+  
+  const submitBtn = document.getElementById('poSubmitBtn');
+  if (submitBtn) {
+      submitBtn.innerHTML = `
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2" style="margin-right:8px;vertical-align:text-bottom;"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+          <span>Place Order & Receive</span>
+      `;
+  }
+  
   populatePoSuppliers();
   
   if (supplierId) {
@@ -2882,6 +2896,8 @@ function addToPoCart(medId) {
       name: med.name,
       stock: med.stock,
       itemsPerPack: med.itemsPerPack || 1,
+      batch: '',
+      expiry_date: '',
       qty: 1,
       bonus: 0,
       price: purPrice,
@@ -2903,11 +2919,15 @@ function updatePoItem(id, field, value) {
   const item = poCart.find(c => c.id == id);
   if (!item) return;
   
-  const val = parseFloat(value);
-  if (isNaN(val) || val < 0) return; // Ignore invalid
-  
-  item[field] = val;
-  item.sub = item.qty * item.price;
+  if (field === 'batch' || field === 'expiry_date') {
+      item[field] = value;
+  } else {
+      const val = parseFloat(value);
+      if (isNaN(val) || val < 0) return; // Ignore invalid
+      
+      item[field] = val;
+      item.sub = item.qty * item.price;
+  }
   
   renderPoCart();
 }
@@ -2922,7 +2942,7 @@ function renderPoCart() {
   if (!tbody) return;
   
   if (poCart.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted" style="padding: 20px;">Search and add medicines to the order</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted" style="padding: 20px;">Search and add medicines to the order</td></tr>';
   } else {
     tbody.innerHTML = poCart.map((c, index) => {
       const remainingPacks = Math.floor(c.stock / c.itemsPerPack);
@@ -2932,6 +2952,12 @@ function renderPoCart() {
           <td style="font-weight: 500;">
             ${c.name}
             <div style="font-size: 0.8em; color: var(--text-muted)">Remaining: ${remainingPacks} Packs (${remainingTabs} tabs)</div>
+          </td>
+          <td>
+            <input type="text" class="input input-sm" placeholder="Batch" value="${c.batch || ''}" onchange="updatePoItem(${c.id}, 'batch', this.value)" style="width: 90px;">
+          </td>
+          <td>
+            <input type="date" class="input input-sm" value="${c.expiry_date || ''}" onchange="updatePoItem(${c.id}, 'expiry_date', this.value)" style="width: 110px;">
           </td>
           <td>
             <input type="number" class="input input-sm" min="1" value="${c.qty}" onchange="updatePoItem(${c.id}, 'qty', this.value)" style="width: 80px; text-align: center;">
@@ -3046,14 +3072,19 @@ async function saveSupplierOrder() {
 
   const paidAmount = document.getElementById('poPaidAmount').value;
 
+  const orderId = document.getElementById('poOrderId') ? document.getElementById('poOrderId').value : '';
+  
   // Format items for backend
   const items = poCart.map(c => ({
-    id: c.id,
+    id: orderId ? c.po_item_id : c.id,
+    medicine_id: c.id,
     name: c.name,
     qty: c.qty,
     bonus: c.bonus,
     purchase_price: c.price,
-    sale_price: c.sale_price
+    sale_price: c.sale_price,
+    batch: c.batch,
+    expiry_date: c.expiry_date
   }));
 
   const adjustLedgerCheckbox = document.getElementById('poAdjustLedger');
@@ -3066,8 +3097,16 @@ async function saveSupplierOrder() {
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
       }
       
-      const response = await fetch('/purchase-orders', {
-          method: 'POST',
+      let endpoint = '/purchase-orders';
+      let method = 'POST';
+      
+      if (orderId) {
+          endpoint = `/purchase-orders/${orderId}`;
+          method = 'PUT';
+      }
+      
+      const response = await fetch(endpoint, {
+          method: method,
           headers: {
               'Content-Type': 'application/json',
               'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
@@ -3514,46 +3553,50 @@ async function editPurchaseOrder(id) {
         
         const order = await response.json();
         
-        document.getElementById('editOrderId').value = id;
-        const tbody = document.getElementById('editOrderItemsTbody');
-        tbody.innerHTML = '';
+        document.getElementById('poOrderId').value = id;
+        document.getElementById('poModalTitle').textContent = 'Edit Purchase Order';
         
-        if (order.items && order.items.length > 0) {
-            order.items.forEach(item => {
-                const tr = document.createElement('tr');
-                const med = item.medicine || {};
-                const currentStock = med.stock_quantity || 0;
-                const isExpDisabled = currentStock > 0 ? 'readonly style="background-color:#f3f4f6"' : '';
-                
-                tr.innerHTML = `
-                    <td>
-                        <div class="font-medium">${med.name || 'Unknown Medicine'}</div>
-                        <input type="hidden" name="edit_med_id[]" value="${item.id}">
-                        <input type="hidden" name="edit_medicine_id[]" value="${med.id}">
-                    </td>
-                    <td>
-                        <input type="number" class="input edit-pur-price" name="edit_pur_price[]" min="0" step="0.01" value="${item.purchase_price || med.purchase_price || 0}" style="width: 100px;">
-                    </td>
-                    <td>
-                        <input type="number" class="input edit-sale-price" name="edit_sale_price[]" min="0" step="0.01" value="${med.pack_sale_price || 0}" style="width: 100px;">
-                    </td>
-                    <td>
-                        <input type="date" class="input edit-exp-date" name="edit_exp_date[]" value="${med.expiry_date || ''}" ${isExpDisabled}>
-                    </td>
-                    <td>
-                        <input type="number" class="input edit-order-qty" name="edit_med_qty[]" min="1" value="${item.quantity}" style="width: 80px; text-align: center;">
-                    </td>
-                    <td>
-                        <input type="number" class="input edit-order-bonus" name="edit_med_bonus[]" min="0" value="${item.bonus_quantity || 0}" style="width: 80px; text-align: center;">
-                    </td>
-                `;
-                tbody.appendChild(tr);
-            });
-        } else {
-            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-gray-500">No items found</td></tr>';
+        const btn = document.getElementById('poSubmitBtn');
+        if (btn) {
+            btn.innerHTML = `
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2" style="margin-right:8px;vertical-align:text-bottom;"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                <span>Save Changes</span>
+            `;
         }
         
-        document.getElementById('editPurchaseOrderModal').classList.remove('hidden');
+        populatePoSuppliers();
+        if (order.supplier_id) {
+            document.getElementById('poSupplierSelect').value = order.supplier_id;
+        }
+        
+        document.getElementById('poNotes').value = order.notes || '';
+        document.getElementById('poWithholdingTax').value = order.withholding_tax_amount || 0;
+        document.getElementById('poDiscount').value = order.discount_amount || 0;
+        document.getElementById('poPaidAmount').value = 0;
+        
+        poCart = [];
+        if (order.items && order.items.length > 0) {
+            order.items.forEach(item => {
+                const med = item.medicine || {};
+                poCart.push({
+                    id: med.id,
+                    po_item_id: item.id,
+                    name: med.name || 'Unknown',
+                    stock: med.stock_quantity || 0,
+                    itemsPerPack: med.items_per_pack || 1,
+                    batch: item.batch_number || '',
+                    expiry_date: item.expiry_date || med.expiry_date || '',
+                    qty: parseFloat(item.quantity) || 1,
+                    bonus: parseFloat(item.bonus_quantity) || 0,
+                    price: parseFloat(item.purchase_price) || 0,
+                    sale_price: parseFloat(med.pack_sale_price) || 0,
+                    sub: parseFloat(item.subtotal) || 0
+                });
+            });
+        }
+        
+        renderPoCart();
+        document.getElementById('supplierOrderModal').classList.remove('hidden');
     } catch (error) {
         console.error(error);
         toast('Error loading order for edit', 'error');
@@ -3573,6 +3616,7 @@ async function savePurchaseOrderEdit() {
         const purPriceInput = tr.querySelector('.edit-pur-price');
         const salePriceInput = tr.querySelector('.edit-sale-price');
         const expDateInput = tr.querySelector('.edit-exp-date');
+        const batchNoInput = tr.querySelector('.edit-batch-no');
         
         if (idInput && qtyInput) {
             items.push({ 
@@ -3582,7 +3626,8 @@ async function savePurchaseOrderEdit() {
                 bonus: bonusInput ? bonusInput.value : 0,
                 purchase_price: purPriceInput ? purPriceInput.value : null,
                 sale_price: salePriceInput ? salePriceInput.value : null,
-                expiry_date: expDateInput ? expDateInput.value : null
+                expiry_date: expDateInput ? expDateInput.value : null,
+                batch: batchNoInput ? batchNoInput.value : null
             });
         }
     });

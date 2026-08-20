@@ -167,10 +167,11 @@
 <div class="modal-overlay hidden" id="supplierOrderModal" style="z-index: 1050;">
   <div class="modal" style="max-width: 900px; width: 95%;">
     <div class="modal-header">
-      <h3>Create Purchase Order</h3>
+      <h3 id="poModalTitle">Create Purchase Order</h3>
       <button class="modal-close" onclick="document.getElementById('supplierOrderModal').classList.add('hidden');">&times;</button>
     </div>
     <div class="modal-body" style="padding: 15px; background: #f8fafc;">
+      <input type="hidden" id="poOrderId" value="">
       
       <!-- Top Section: Supplier & Search -->
       <div style="display: flex; gap: 15px; margin-bottom: 15px; background: #fff; padding: 15px; border-radius: 8px; border: 1px solid var(--border);">
@@ -200,6 +201,8 @@
             <thead style="position: sticky; top: 0; background: #f1f5f9; z-index: 10;">
               <tr>
                 <th>Medicine</th>
+                <th style="width: 100px;">Batch No</th>
+                <th style="width: 110px;">Expiry Date</th>
                 <th style="width: 100px;">Qty (Packs)</th>
                 <th style="width: 100px;">Bonus</th>
                 <th style="width: 110px;">Pur. Price</th>
@@ -266,9 +269,9 @@
     </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="document.getElementById('supplierOrderModal').classList.add('hidden');">Cancel</button>
-      <button class="btn btn-primary" onclick="saveSupplierOrder()">
+      <button id="poSubmitBtn" class="btn btn-primary" onclick="saveSupplierOrder()">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-2" style="margin-right:8px;vertical-align:text-bottom;"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
-        Place Order & Receive
+        <span>Place Order & Receive</span>
       </button>
     </div>
   </div>
@@ -298,40 +301,6 @@
     </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="document.getElementById('purchaseOrderDetailsModal').classList.add('hidden');">Close</button>
-    </div>
-  </div>
-</div>
-
-<!-- Edit Purchase Order Modal -->
-<div id="editPurchaseOrderModal" class="modal-overlay hidden">
-  <div class="modal" style="max-width: 900px;">
-    <div class="modal-header">
-      <h3 class="modal-title">Edit Purchase Order</h3>
-      <button class="action-btn del" style="font-size: 1.2rem; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: none; cursor: pointer; border-radius: 8px; background: #fee2e2; color: #ef4444;" onclick="document.getElementById('editPurchaseOrderModal').classList.add('hidden');">&times;</button>
-    </div>
-    <div class="modal-body">
-      <input type="hidden" id="editOrderId" value="">
-      <div class="table-responsive">
-        <table class="table w-full">
-          <thead>
-            <tr>
-              <th>Medicine</th>
-              <th>Pur. Price</th>
-              <th>Sale Price</th>
-              <th>Expiry Date</th>
-              <th>Quantity (Packs)</th>
-              <th>Bonus (Packs)</th>
-            </tr>
-          </thead>
-          <tbody id="editOrderItemsTbody">
-            <!-- Items populated dynamically -->
-          </tbody>
-        </table>
-      </div>
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-ghost" onclick="document.getElementById('editPurchaseOrderModal').classList.add('hidden');">Cancel</button>
-      <button class="btn btn-primary" onclick="savePurchaseOrderEdit()">Save Changes</button>
     </div>
   </div>
 </div>

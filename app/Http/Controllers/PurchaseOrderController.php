@@ -172,13 +172,19 @@ class PurchaseOrderController extends Controller
                     $totalAmount += $subtotal;
 
                     $bonusQty = isset($item['bonus']) ? (int)$item['bonus'] : 0;
+                    
+                    $batchNumber = !empty($item['batch']) ? $item['batch'] : $order->order_number . '-' . $medicine->id . rand(100, 999);
+                    $expiryDate = !empty($item['expiry_date']) ? $item['expiry_date'] : $medicine->expiry_date;
+                    
                     $poItem = \App\Models\PurchaseOrderItem::create([
                         'purchase_order_id' => $order->id,
                         'medicine_id' => $medicine->id,
                         'quantity' => $item['qty'],
                         'bonus_quantity' => $bonusQty,
                         'purchase_price' => $price,
-                        'subtotal' => $subtotal
+                        'subtotal' => $subtotal,
+                        'batch_number' => $batchNumber,
+                        'expiry_date' => $expiryDate
                     ]);
 
                     // Update prices on medicine
@@ -197,6 +203,9 @@ class PurchaseOrderController extends Controller
                             $medUpdate['sale_price'] = $salePrice;
                         }
                     }
+                    if ($medicine->stock_quantity <= 0 && !empty($item['expiry_date'])) {
+                        $medUpdate['expiry_date'] = $item['expiry_date'];
+                    }
                     $medicine->update($medUpdate);
 
                     // --- RECEIVE LOGIC (Stock & Batches) ---
@@ -207,12 +216,32 @@ class PurchaseOrderController extends Controller
                         $medicine->increment('pack_stock_quantity', $item['qty'] + $bonusQty);
                     }
 
+                    $totalBatchQty = \App\Models\MedicineBatch::where('medicine_id', $medicine->id)
+                        ->whereIn('status', ['active', 'queued'])
+                        ->sum('quantity');
+                        
+                    $oldStockQuantity = max(0, $medicine->stock_quantity - $units - $totalBatchQty);
+
+                    $existingActiveBatch = \App\Models\MedicineBatch::where('medicine_id', $medicine->id)
+                        ->where('status', 'active')
+                        ->where('quantity', '>', 0)
+                        ->exists();
+
+                    $batchStatus = ($existingActiveBatch || $oldStockQuantity > 0) ? 'queued' : 'active';
+                    
+                    if ($batchStatus === 'active') {
+                        $medicine->update([
+                            'batch_number' => $batchNumber,
+                            'expiry_date' => $expiryDate
+                        ]);
+                    }
+
                     \App\Models\MedicineBatch::create([
                         'medicine_id' => $medicine->id,
-                        'batch_number' => $order->order_number . '-' . $poItem->id,
-                        'expiry_date' => $medicine->expiry_date,
+                        'batch_number' => $batchNumber,
+                        'expiry_date' => $expiryDate,
                         'quantity' => $units,
-                        'status' => 'active'
+                        'status' => $batchStatus
                     ]);
                 }
             }
@@ -281,86 +310,235 @@ class PurchaseOrderController extends Controller
     public function update(Request $request, $id) {
         $order = \App\Models\PurchaseOrder::where('user_id', auth()->id())->findOrFail($id);
         
-        if ($order->status !== 'pending') {
-            return response()->json(['success' => false, 'message' => 'Cannot edit processed orders.']);
-        }
-        
         $request->validate([
             'items' => 'required|array',
             'items.*.id' => 'required|exists:purchase_order_items,id',
-            'items.*.qty' => 'required|integer|min:1',
+            'items.*.qty' => 'required|numeric|min:0.01',
             'items.*.purchase_price' => 'nullable|numeric|min:0',
             'items.*.sale_price' => 'nullable|numeric|min:0',
             'items.*.expiry_date' => 'nullable|date'
         ]);
         
-        $totalAmount = 0;
-        
-        foreach ($request->items as $itemData) {
-            $item = \App\Models\PurchaseOrderItem::with('medicine')->where('purchase_order_id', $order->id)->find($itemData['id']);
-            if ($item) {
-                $purchasePrice = isset($itemData['purchase_price']) && $itemData['purchase_price'] !== null ? $itemData['purchase_price'] : $item->purchase_price;
-                
-                $subtotal = $purchasePrice * $itemData['qty'];
-                $totalAmount += $subtotal;
-                
-                $item->update([
-                    'quantity' => $itemData['qty'],
-                    'bonus_quantity' => isset($itemData['bonus']) ? (int)$itemData['bonus'] : $item->bonus_quantity,
-                    'purchase_price' => $purchasePrice,
-                    'subtotal' => $subtotal
-                ]);
+        \Illuminate\Support\Facades\DB::beginTransaction();
+        try {
+            $totalAmount = 0;
+            
+            foreach ($request->items as $itemData) {
+                $item = \App\Models\PurchaseOrderItem::with('medicine')->where('purchase_order_id', $order->id)->find($itemData['id']);
+                if ($item) {
+                    $oldQty = $item->quantity;
+                    $newQty = $itemData['qty'];
+                    $oldBonusQty = $item->bonus_quantity;
+                    $bonusQty = isset($itemData['bonus']) ? (int)$itemData['bonus'] : $item->bonus_quantity;
+                    
+                    $purchasePrice = isset($itemData['purchase_price']) && $itemData['purchase_price'] !== null ? $itemData['purchase_price'] : $item->purchase_price;
+                    
+                    $subtotal = $purchasePrice * $itemData['qty'];
+                    $totalAmount += $subtotal;
+                    
+                    $newBatchNum = isset($itemData['batch']) ? $itemData['batch'] : $item->batch_number;
+                    $newExpiryDate = isset($itemData['expiry_date']) ? $itemData['expiry_date'] : $item->expiry_date;
+                    
+                    $item->update([
+                        'quantity' => $newQty,
+                        'bonus_quantity' => $bonusQty,
+                        'purchase_price' => $purchasePrice,
+                        'subtotal' => $subtotal,
+                        'batch_number' => $newBatchNum,
+                        'expiry_date' => $newExpiryDate
+                    ]);
 
-                if ($item->medicine) {
-                    $medUpdate = [];
-                    if (isset($itemData['purchase_price']) && $itemData['purchase_price'] !== null) {
-                        $medUpdate['pack_purchase_price'] = $itemData['purchase_price'];
-                        if ($item->medicine->items_per_pack > 0) {
-                            $medUpdate['purchase_price'] = $itemData['purchase_price'] / $item->medicine->items_per_pack;
-                        } else {
-                            $medUpdate['purchase_price'] = $itemData['purchase_price'];
+                    if ($item->medicine) {
+                        $medUpdate = [];
+                        if (isset($itemData['purchase_price']) && $itemData['purchase_price'] !== null) {
+                            $medUpdate['pack_purchase_price'] = $itemData['purchase_price'];
+                            if ($item->medicine->items_per_pack > 0) {
+                                $medUpdate['purchase_price'] = $itemData['purchase_price'] / $item->medicine->items_per_pack;
+                            } else {
+                                $medUpdate['purchase_price'] = $itemData['purchase_price'];
+                            }
                         }
-                    }
-                    if (isset($itemData['sale_price']) && $itemData['sale_price'] !== null) {
-                        $medUpdate['pack_sale_price'] = $itemData['sale_price'];
-                        if ($item->medicine->items_per_pack > 0) {
-                            $medUpdate['sale_price'] = $itemData['sale_price'] / $item->medicine->items_per_pack;
-                        } else {
-                            $medUpdate['sale_price'] = $itemData['sale_price'];
+                        if (isset($itemData['sale_price']) && $itemData['sale_price'] !== null) {
+                            $medUpdate['pack_sale_price'] = $itemData['sale_price'];
+                            if ($item->medicine->items_per_pack > 0) {
+                                $medUpdate['sale_price'] = $itemData['sale_price'] / $item->medicine->items_per_pack;
+                            } else {
+                                $medUpdate['sale_price'] = $itemData['sale_price'];
+                            }
                         }
-                    }
-                    if (isset($itemData['expiry_date']) && $itemData['expiry_date'] !== null) {
-                        if ($item->medicine->stock_quantity <= 0) {
-                            $medUpdate['expiry_date'] = $itemData['expiry_date'];
+                        if (isset($itemData['expiry_date']) && $itemData['expiry_date'] !== null) {
+                            if ($item->medicine->stock_quantity <= 0) {
+                                $medUpdate['expiry_date'] = $itemData['expiry_date'];
+                            }
                         }
-                    }
-                    if (!empty($medUpdate)) {
-                        $item->medicine->update($medUpdate);
+                        if (!empty($medUpdate)) {
+                            $item->medicine->update($medUpdate);
+                        }
+                        
+                        // Stock adjustment if received
+                        if ($order->status === 'received') {
+                            $qtyDiff = $newQty - $oldQty;
+                            $bonusDiff = $bonusQty - $oldBonusQty;
+                            $unitsDiff = ($qtyDiff + $bonusDiff) * ($item->medicine->items_per_pack ?: 1);
+                            
+                            if ($unitsDiff !== 0) {
+                                if ($unitsDiff > 0) {
+                                    $item->medicine->increment('stock_quantity', $unitsDiff);
+                                    if ($item->medicine->pack_stock_quantity !== null) {
+                                        $item->medicine->increment('pack_stock_quantity', $qtyDiff + $bonusDiff);
+                                    }
+                                } else {
+                                    $item->medicine->decrement('stock_quantity', abs($unitsDiff));
+                                    if ($item->medicine->pack_stock_quantity !== null) {
+                                        $item->medicine->decrement('pack_stock_quantity', abs($qtyDiff + $bonusDiff));
+                                    }
+                                }
+                            }
+                            
+                            // Update batch
+                            $oldBatchNum = $item->getOriginal('batch_number') ?: $order->order_number . '-' . $item->id;
+                            $batch = \App\Models\MedicineBatch::where('batch_number', $oldBatchNum)->first();
+                            if ($batch) {
+                                $batchUpdate = [];
+                                if ($unitsDiff !== 0) {
+                                    $batchUpdate['quantity'] = \Illuminate\Support\Facades\DB::raw('quantity + ' . $unitsDiff);
+                                }
+                                if ($newBatchNum !== $oldBatchNum) {
+                                    $batchUpdate['batch_number'] = $newBatchNum;
+                                }
+                                if ($newExpiryDate !== $batch->expiry_date) {
+                                    $batchUpdate['expiry_date'] = $newExpiryDate;
+                                }
+                                if (!empty($batchUpdate)) {
+                                    $batch->update($batchUpdate);
+                                }
+                            }
+                        }
                     }
                 }
             }
+            
+            $oldNetTotal = $order->net_total;
+            $netTotal = $totalAmount - $order->withholding_tax_amount - $order->discount_amount;
+            
+            $order->update([
+                'total_amount' => $totalAmount,
+                'net_total' => $netTotal
+            ]);
+            
+            if ($order->status === 'received' && $order->supplier_id && $oldNetTotal != $netTotal) {
+                $activeShiftId = \App\Models\Shift::where('status', 'open')->where('staff_id', session('staff_id'))->value('id');
+                $lastLedger = \App\Models\SupplierLedger::where('supplier_id', $order->supplier_id)
+                    ->orderBy('id', 'desc')->first();
+                $prevBalance = $lastLedger ? $lastLedger->balance : 0;
+                
+                $diff = $netTotal - $oldNetTotal;
+                $newBalance = $prevBalance + $diff;
+                
+                \App\Models\SupplierLedger::create([
+                    'supplier_id' => $order->supplier_id,
+                    'shift_id' => $activeShiftId,
+                    'date' => date('Y-m-d'),
+                    'type' => $diff > 0 ? 'purchase' : 'reversal',
+                    'reference_id' => $order->order_number,
+                    'credit' => $diff > 0 ? $diff : 0,
+                    'debit' => $diff < 0 ? abs($diff) : 0,
+                    'balance' => $newBalance,
+                    'notes' => 'Adjustment for Edited PO ' . $order->order_number
+                ]);
+            }
+            
+            \Illuminate\Support\Facades\DB::commit();
+            return response()->json(['success' => true, 'message' => 'Purchase order updated successfully.']);
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\DB::rollBack();
+            return response()->json(['success' => false, 'message' => 'Failed to update order: ' . $e->getMessage()], 500);
         }
-        
-        $netTotal = $totalAmount - $order->withholding_tax_amount - $order->discount_amount;
-        $order->update([
-            'total_amount' => $totalAmount,
-            'net_total' => $netTotal
-        ]);
-        
-        return response()->json(['success' => true, 'message' => 'Purchase order updated successfully.']);
     }
     public function destroy($id)
     {
-        $order = \App\Models\PurchaseOrder::where('user_id', auth()->id())
+        $order = \App\Models\PurchaseOrder::with(['items.medicine'])->where('user_id', auth()->id())
             ->findOrFail($id);
 
         if ($order->status == 'received') {
-            return response()->json(['success' => false, 'message' => 'Cannot delete received orders'], 400);
+            \Illuminate\Support\Facades\DB::beginTransaction();
+            try {
+                foreach ($order->items as $item) {
+                    if ($item->medicine) {
+                        $units = ($item->quantity + $item->bonus_quantity) * ($item->medicine->items_per_pack ?: 1);
+                        $item->medicine->decrement('stock_quantity', $units);
+                        
+                        if ($item->medicine->pack_stock_quantity !== null) {
+                            $item->medicine->decrement('pack_stock_quantity', $item->quantity + $item->bonus_quantity);
+                        }
+                    }
+                    $batchNum = $item->batch_number ?: $order->order_number . '-' . $item->id;
+                    \App\Models\MedicineBatch::where('batch_number', $batchNum)->delete();
+                }
+
+                // Revert Supplier Ledger if applicable
+                if ($order->supplier_id) {
+                    $activeShiftId = \App\Models\Shift::where('status', 'open')->where('staff_id', session('staff_id'))->value('id');
+                    $lastLedger = \App\Models\SupplierLedger::where('supplier_id', $order->supplier_id)
+                        ->orderBy('id', 'desc')->first();
+                    $prevBalance = $lastLedger ? $lastLedger->balance : 0;
+                    
+                    $purchaseLedger = \App\Models\SupplierLedger::where('supplier_id', $order->supplier_id)
+                        ->where('reference_id', $order->order_number)
+                        ->where('type', 'purchase')
+                        ->first();
+                        
+                    $paymentLedger = \App\Models\SupplierLedger::where('supplier_id', $order->supplier_id)
+                        ->where('reference_id', $order->order_number)
+                        ->where('type', 'payment')
+                        ->first();
+                        
+                    $newBalance = $prevBalance;
+                    
+                    if ($purchaseLedger) {
+                        $newBalance -= $purchaseLedger->credit;
+                        \App\Models\SupplierLedger::create([
+                            'supplier_id' => $order->supplier_id,
+                            'shift_id' => $activeShiftId,
+                            'date' => date('Y-m-d'),
+                            'type' => 'reversal',
+                            'reference_id' => $order->order_number,
+                            'credit' => 0,
+                            'debit' => $purchaseLedger->credit,
+                            'balance' => $newBalance,
+                            'notes' => 'Reversal of Deleted PO ' . $order->order_number
+                        ]);
+                    }
+                    
+                    if ($paymentLedger) {
+                        $newBalance += $paymentLedger->debit;
+                        \App\Models\SupplierLedger::create([
+                            'supplier_id' => $order->supplier_id,
+                            'shift_id' => $activeShiftId,
+                            'date' => date('Y-m-d'),
+                            'type' => 'reversal',
+                            'reference_id' => $order->order_number,
+                            'credit' => $paymentLedger->debit,
+                            'debit' => 0,
+                            'balance' => $newBalance,
+                            'notes' => 'Reversal of Advance Payment for Deleted PO ' . $order->order_number
+                        ]);
+                    }
+                }
+
+                $order->items()->delete();
+                $order->delete();
+                
+                \Illuminate\Support\Facades\DB::commit();
+                return response()->json(['success' => true, 'message' => 'Purchase order and stock reversed successfully']);
+            } catch (\Exception $e) {
+                \Illuminate\Support\Facades\DB::rollBack();
+                return response()->json(['success' => false, 'message' => 'Failed to delete order: ' . $e->getMessage()], 500);
+            }
+        } else {
+            $order->items()->delete();
+            $order->delete();
+            return response()->json(['success' => true, 'message' => 'Purchase order deleted successfully']);
         }
-
-        $order->items()->delete();
-        $order->delete();
-
-        return response()->json(['success' => true, 'message' => 'Purchase order deleted successfully']);
     }
 }
