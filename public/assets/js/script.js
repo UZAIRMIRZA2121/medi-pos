@@ -892,9 +892,6 @@ function renderInvoices() {
         <button class="action-btn view" onclick="viewInvoice('${i.id}')" title="View">${VIEW_SVG}</button>
         ${!isRefunded ? `<button class="action-btn" style="color:var(--warning)" onclick="openRefundModal('${i.id}')" title="Refund">${REFUND_SVG}</button>` : ''}
         ${!isRefunded ? `<button class="action-btn edit" style="color:var(--primary)" onclick="loadInvoiceToPOS('${i.id}', true)" title="Edit">${EDIT_SVG}</button>` : ''}
-        ${!isRefunded ? `<button class="action-btn" style="color:#0ea5e9" onclick="loadInvoiceToPOS('${i.id}')" title="Open in POS">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
-        </button>` : ''}
         <button class="action-btn del" onclick="deleteInvoice('${i.id}')" title="Delete">${DEL_SVG}</button>
       </td>
     </tr>`;
@@ -905,6 +902,56 @@ function renderInvoices() {
 function viewInvoice(invId) {
   const inv = store.get('invoices').find(i => i.id == invId);
   if (inv) showInvoiceModal(inv);
+}
+
+async function loadInvoiceToPOS(invId, isEditMode = false) {
+  try {
+    toast('Loading invoice to POS...', 'info');
+    const response = await fetch('/api/sales');
+    const sales = await response.json();
+    const invoice = sales.find(s => s.id == invId);
+    if (!invoice) {
+      toast('Invoice not found', 'error');
+      return;
+    }
+    
+    // Map items to cart format
+    const cart = invoice.items.map(item => ({
+      medId: parseInt(item.medicine_id, 10),
+      name: item.name,
+      qty: parseInt(item.qty, 10),
+      price: parseFloat(item.price),
+      sub: parseFloat(item.sub)
+    }));
+    
+    // Save to store
+    store.set('cart', cart);
+    
+    const netPaid = parseFloat(invoice.paid) - parseFloat(invoice.ret || 0);
+
+    // Save POS settings to apply after navigation
+    sessionStorage.setItem('loadInvoiceData', JSON.stringify({
+      customerId: invoice.custId || '',
+      discount: invoice.discount || 0,
+      tax: invoice.tax || 0,
+      paid: netPaid,
+      paymentMethod: invoice.payment || 'cash',
+      notes: invoice.notes || ''
+    }));
+    
+    if (isEditMode) {
+      sessionStorage.setItem('editInvoiceId', invId);
+      sessionStorage.setItem('editInvoicePaid', netPaid);
+    } else {
+      sessionStorage.removeItem('editInvoiceId');
+      sessionStorage.removeItem('editInvoicePaid');
+    }
+    
+    navigate('pos');
+  } catch (e) {
+    toast('Failed to load invoice', 'error');
+    console.error(e);
+  }
 }
 
 function deleteInvoice(invId) {
@@ -1330,9 +1377,6 @@ function renderSales() {
           <td>${fmtDateTime(i.date)}</td>
           <td>
             <button class="action-btn view" onclick="viewInvoice('${i.id}')" title="View">${VIEW_SVG}</button>
-            ${!isRefunded ? `<button class="action-btn" style="color:#0ea5e9" onclick="loadInvoiceToPOS('${i.id}')" title="Open in POS">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
-            </button>` : ''}
           </td>
         </tr>`;
       }

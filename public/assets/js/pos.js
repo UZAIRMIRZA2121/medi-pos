@@ -38,7 +38,7 @@ function renderPOS() {
           if (loadData.customerId) document.getElementById('posCustomer').value = loadData.customerId;
           if (loadData.discount) document.getElementById('posDiscount').value = loadData.discount;
           if (loadData.tax) document.getElementById('posTax').value = loadData.tax;
-          if (loadData.paymentMethod) document.getElementById('posPayment').value = loadData.paymentMethod;
+          if (loadData.paymentMethod) document.getElementById('posPayment').value = loadData.paymentMethod.toLowerCase();
           if (loadData.notes) document.getElementById('posNotes').value = loadData.notes;
           if (loadData.paid !== undefined) document.getElementById('posPaid').value = loadData.paid;
       } catch (e) {}
@@ -76,55 +76,6 @@ function renderPOS() {
   renderCart();
 }
 
-async function loadInvoiceToPOS(invId, isEditMode = false) {
-  try {
-    toast('Loading invoice to POS...', 'info');
-    const response = await fetch('/api/sales');
-    const sales = await response.json();
-    const invoice = sales.find(s => s.id == invId);
-    if (!invoice) {
-      toast('Invoice not found', 'error');
-      return;
-    }
-    
-    // Map items to cart format
-    const cart = invoice.items.map(item => ({
-      medId: parseInt(item.medicine_id, 10),
-      name: item.name,
-      qty: parseInt(item.qty, 10),
-      price: parseFloat(item.price),
-      sub: parseFloat(item.sub)
-    }));
-    
-    // Save to store
-    store.set('cart', cart);
-    
-    const netPaid = parseFloat(invoice.paid) - parseFloat(invoice.ret || 0);
-
-    // Save POS settings to apply after navigation
-    sessionStorage.setItem('loadInvoiceData', JSON.stringify({
-      customerId: invoice.customer_id || invoice.custId,
-      discount: invoice.discount_percent || invoice.discount || 0,
-      tax: invoice.tax_percent || invoice.tax || 0,
-      paid: netPaid,
-      paymentMethod: invoice.payment_method || 'Cash',
-      notes: invoice.notes || ''
-    }));
-    
-    if (isEditMode) {
-      sessionStorage.setItem('editInvoiceId', invId);
-      sessionStorage.setItem('editInvoicePaid', netPaid);
-    } else {
-      sessionStorage.removeItem('editInvoiceId');
-      sessionStorage.removeItem('editInvoicePaid');
-    }
-    
-    navigate('pos');
-  } catch (e) {
-    toast('Failed to load invoice', 'error');
-    console.error(e);
-  }
-}
 
 // State for POS filters
 let posFilter = { q: '', catId: '', view: 'grid' };
