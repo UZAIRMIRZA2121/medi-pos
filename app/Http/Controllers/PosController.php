@@ -103,7 +103,8 @@ class PosController extends Controller
             $items_details = [];
             
             foreach ($data['items'] as $item) {
-                $medicine = Medicine::find($item['medicine_id']);
+                // Use lockForUpdate to prevent race conditions during concurrent checkouts
+                $medicine = Medicine::lockForUpdate()->find($item['medicine_id']);
                 if (!$medicine) {
                     $name = $item['name'] ?? 'ID ' . $item['medicine_id'];
                     throw new \Exception("Medicine '{$name}' is no longer available. Please remove it from the cart.");

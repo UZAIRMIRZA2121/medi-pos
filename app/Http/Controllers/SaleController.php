@@ -9,7 +9,7 @@ class SaleController extends Controller
     public function invoices() { return view('sales.invoices'); }
     
     public function apiIndex() {
-        $sales = Sale::with(['customer', 'staff', 'items.medicine'])->orderBy('id', 'desc')->get();
+        $sales = Sale::with(['customer', 'staff', 'items.medicine'])->orderBy('id', 'desc')->limit(500)->get();
         
         $formatted = $sales->map(function($sale) {
             $items = $sale->items->map(function($item) {

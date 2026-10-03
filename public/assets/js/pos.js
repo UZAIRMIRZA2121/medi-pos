@@ -1268,8 +1268,12 @@ function renderCartSummary() {
   }
 }
 
+let isCheckoutProcessing = false;
 async function checkout() {
+  if (isCheckoutProcessing) return;
   if (!cart.length) { toast('Cart is empty!', 'warning'); return; }
+  
+  isCheckoutProcessing = true;
 
   const discount = parseFloat(document.getElementById('posDiscount').value || 0);
   const tax = parseFloat(document.getElementById('posTax').value || 0);
@@ -1335,12 +1339,14 @@ async function checkout() {
 
       btn.innerHTML = origText;
       btn.disabled = false;
+      isCheckoutProcessing = false;
 
   } catch(e) {
       toast(e.message, 'danger');
       const btn = document.getElementById('checkoutBtn');
       btn.innerHTML = 'Generate Invoice';
       btn.disabled = false;
+      isCheckoutProcessing = false;
   }
 }
 
