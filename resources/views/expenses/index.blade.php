@@ -4,9 +4,42 @@
 <main class="page-content">
     <div class="page" id="page-expenses">
       <div class="card">
-        <div class="card-header" style="display:flex; justify-content:space-between; align-items:center;">
+        <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom: none; padding-bottom: 10px;">
           <h3>Expenses</h3>
-          <button class="btn btn-primary btn-sm" onclick="document.getElementById('addExpenseModal').style.display='flex'">+ Add Expense</button>
+          <div>
+              <button class="btn btn-primary btn-sm" onclick="document.getElementById('addExpenseModal').style.display='flex'">+ Add Expense</button>
+          </div>
+        </div>
+        
+        <div style="padding: 0 15px 15px 15px;">
+            <form action="{{ route('expenses.index') }}" method="GET" style="display:flex; align-items:center; flex-wrap:wrap; gap:10px;">
+                
+                <!-- Date Range -->
+                <div style="display:flex; align-items:center; background:#f4f6f8; padding:6px 10px; border-radius:6px; border:1px solid #e1e5eb;">
+                    <input type="date" name="start_date" value="{{ $start_date }}" style="border:none; background:transparent; outline:none; color:#495057; font-size:13px;">
+                    <span style="margin:0 8px; color:#adb5bd;">-</span>
+                    <input type="date" name="end_date" value="{{ $end_date }}" style="border:none; background:transparent; outline:none; color:#495057; font-size:13px;">
+                </div>
+
+                <!-- Quick Filters -->
+                <div style="display:flex; gap:6px;">
+                    <button type="submit" name="quick_filter" value="today" class="btn btn-sm" style="background:#f1f3f5; border:none; color:#495057; border-radius:6px; font-weight:500;">Today</button>
+                    <button type="submit" name="quick_filter" value="this_week" class="btn btn-sm" style="background:#f1f3f5; border:none; color:#495057; border-radius:6px; font-weight:500;">This Week</button>
+                    <button type="submit" name="quick_filter" value="this_month" class="btn btn-sm" style="background:#f1f3f5; border:none; color:#495057; border-radius:6px; font-weight:500;">This Month</button>
+                    <button type="submit" name="quick_filter" value="last_month" class="btn btn-sm" style="background:#f1f3f5; border:none; color:#495057; border-radius:6px; font-weight:500;">Last Month</button>
+                    <button type="submit" name="quick_filter" value="all" class="btn btn-sm" style="background:#f1f3f5; border:none; color:#495057; border-radius:6px; font-weight:500;">All History</button>
+                </div>
+
+                <div style="flex-grow:1;"></div>
+
+                <!-- Right Side Actions -->
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Search name..." style="padding:6px 12px; border:1px solid #ced4da; border-radius:6px; font-size:13px; width:200px;">
+                    <button type="submit" class="btn btn-primary btn-sm" style="border-radius:6px; padding:6px 12px; font-weight:500;">Filter</button>
+                    <a href="{{ route('expenses.index', ['clear' => 1]) }}" class="btn btn-sm" style="background:#fff; border:1px solid #ced4da; color:#495057; border-radius:6px; font-weight:500;">Clear</a>
+                    <button type="button" class="btn btn-primary btn-sm" style="border-radius:6px; padding:6px 12px;" onclick="printExpenses()">Print Summary</button>
+                </div>
+            </form>
         </div>
         
         @if(session('success'))
@@ -86,6 +119,9 @@
                 @endif
             </tbody>
           </table>
+        </div>
+        <div style="padding: 15px;">
+            {{ $expenses->links('pagination::bootstrap-5') }}
         </div>
       </div>
     </div>
@@ -175,6 +211,60 @@ function editExpense(btn) {
     document.getElementById('edit_status').value = btn.getAttribute('data-status');
     document.getElementById('editExpenseForm').action = "/expenses/" + btn.getAttribute('data-id');
     document.getElementById('editExpenseModal').style.display = 'flex';
+}
+
+function printExpenses() {
+    let printContent = `
+        <div style="width: 80mm; font-family: monospace; font-size: 12px; color: #000;">
+            <h3 style="text-align: center; margin: 0 0 5px 0;">Expenses Report</h3>
+            <p style="text-align: center; margin: 0 0 10px 0; font-size: 10px;">
+                {{ $start_date ? \Carbon\Carbon::parse($start_date)->format('Y-m-d') : 'All time' }} to 
+                {{ $end_date ? \Carbon\Carbon::parse($end_date)->format('Y-m-d') : 'All time' }}
+            </p>
+            <div style="border-bottom: 1px dashed #000; margin-bottom: 5px;"></div>
+            <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
+                <thead>
+                    <tr>
+                        <th style="text-align: left; border-bottom: 1px dashed #000; padding-bottom: 3px;">Date</th>
+                        <th style="text-align: left; border-bottom: 1px dashed #000; padding-bottom: 3px;">Name</th>
+                        <th style="text-align: right; border-bottom: 1px dashed #000; padding-bottom: 3px;">Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+    `;
+
+    @foreach($expenses as $expense)
+        printContent += `
+            <tr>
+                <td style="padding: 3px 0; border-bottom: 1px dotted #ccc;">{{ $expense->created_at ? $expense->created_at->format('d/m/Y h:i A') : '-' }}</td>
+                <td style="padding: 3px 0; border-bottom: 1px dotted #ccc;">{{ Str::limit($expense->name, 20) }}</td>
+                <td style="padding: 3px 0; text-align: right; border-bottom: 1px dotted #ccc;">{{ number_format($expense->amount, 2) }}</td>
+            </tr>
+        `;
+    @endforeach
+
+    printContent += `
+                </tbody>
+            </table>
+            <div style="border-top: 1px dashed #000; margin-top: 5px; padding-top: 5px; text-align: right; font-weight: bold;">
+                Total: PKR {{ number_format($expenses->sum('amount'), 2) }}
+            </div>
+            <div style="text-align: center; margin-top: 15px; font-size: 10px;">
+                Printed on: {{ now()->format('Y-m-d H:i') }}
+            </div>
+        </div>
+    `;
+
+    let printWindow = window.open('', '', 'width=400,height=600');
+    printWindow.document.write('<html><head><title>Print Expenses</title></head><body style="margin:0; padding:10px;">');
+    printWindow.document.write(printContent);
+    printWindow.document.write('</body></html>');
+    printWindow.document.close();
+    
+    setTimeout(() => {
+        printWindow.print();
+        printWindow.close();
+    }, 250);
 }
 
 function toggleExpenseStatus(id, checkbox) {
