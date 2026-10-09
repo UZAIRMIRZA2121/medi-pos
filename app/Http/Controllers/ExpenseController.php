@@ -55,9 +55,14 @@ class ExpenseController extends Controller
         }
 
         $per_page = $request->input('per_page', 10);
+        
+        $total_expense = (clone $query)->sum('amount');
+        $pending_expense = (clone $query)->where('status', 'pending')->sum('amount');
+        $paid_expense = (clone $query)->where('status', 'paid')->sum('amount');
+
         $expenses = $query->latest()->paginate($per_page)->appends($request->all());
 
-        return view('expenses.index', compact('expenses', 'start_date', 'end_date', 'quick_filter'));
+        return view('expenses.index', compact('expenses', 'start_date', 'end_date', 'quick_filter', 'total_expense', 'pending_expense', 'paid_expense'));
     }
 
     public function store(Request $request)
@@ -92,7 +97,7 @@ class ExpenseController extends Controller
             return response()->json(['success' => true, 'message' => 'Expense created successfully.']);
         }
 
-        return redirect()->route('expenses.index')->with('success', 'Expense created successfully.');
+        return redirect()->back()->with('success', 'Expense created successfully.');
     }
 
     public function update(Request $request, Expense $expense)
@@ -126,7 +131,7 @@ class ExpenseController extends Controller
 
         $expense->update($data);
 
-        return redirect()->route('expenses.index')->with('success', 'Expense updated successfully.');
+        return redirect()->back()->with('success', 'Expense updated successfully.');
     }
 
     public function destroy(Expense $expense)
@@ -141,7 +146,7 @@ class ExpenseController extends Controller
 
         $expense->delete();
 
-        return redirect()->route('expenses.index')->with('success', 'Expense deleted successfully.');
+        return redirect()->back()->with('success', 'Expense deleted successfully.');
     }
 
     public function updateStatus(Request $request, Expense $expense)
@@ -160,11 +165,19 @@ class ExpenseController extends Controller
         }
         
         $expense->save();
+        
+        $query = Expense::where('store_id', \Illuminate\Support\Facades\Auth::id());
+        $total_expense = (clone $query)->sum('amount');
+        $pending_expense = (clone $query)->where('status', 'pending')->sum('amount');
+        $paid_expense = (clone $query)->where('status', 'paid')->sum('amount');
 
         return response()->json([
             'success' => true, 
             'message' => 'Status updated',
-            'paid_at' => $expense->paid_at ? $expense->paid_at->format('Y-m-d H:i') : '-'
+            'paid_at' => $expense->paid_at ? $expense->paid_at->format('Y-m-d H:i') : '-',
+            'total_expense' => number_format($total_expense, 2),
+            'pending_expense' => number_format($pending_expense, 2),
+            'paid_expense' => number_format($paid_expense, 2)
         ]);
     }
     public function apiIndex()

@@ -3,6 +3,40 @@
 @section('content')
 <main class="page-content">
     <div class="page" id="page-expenses">
+      
+      <!-- Summary Cards -->
+      <div class="stat-grid" style="grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); margin-bottom: 20px;">
+        <div class="card" style="padding: 20px; display: flex; align-items: center; gap: 16px;">
+          <div style="background: rgba(99,102,241,0.1); color: var(--primary); padding: 16px; border-radius: 12px; display: flex; align-items: center; justify-content: center; width: 56px; height: 56px;">
+            <i class="fa fa-wallet" style="font-size: 24px;"></i>
+          </div>
+          <div>
+            <h3 id="totalExpenseBox" data-value="{{ $total_expense }}" style="font-size: 24px; font-weight: 700; margin: 0;">PKR {{ number_format($total_expense, 2) }}</h3>
+            <span style="color: var(--text-muted); font-size: 14px;">Total Expense</span>
+          </div>
+        </div>
+
+        <div class="card" style="padding: 20px; display: flex; align-items: center; gap: 16px;">
+          <div style="background: rgba(239,68,68,0.1); color: #EF4444; padding: 16px; border-radius: 12px; display: flex; align-items: center; justify-content: center; width: 56px; height: 56px;">
+            <i class="fa fa-clock" style="font-size: 24px;"></i>
+          </div>
+          <div>
+            <h3 id="pendingExpenseBox" data-value="{{ $pending_expense }}" style="font-size: 24px; font-weight: 700; margin: 0;">PKR {{ number_format($pending_expense, 2) }}</h3>
+            <span style="color: var(--text-muted); font-size: 14px;">Pending Expense</span>
+          </div>
+        </div>
+
+        <div class="card" style="padding: 20px; display: flex; align-items: center; gap: 16px;">
+          <div style="background: rgba(16,185,129,0.1); color: #10b981; padding: 16px; border-radius: 12px; display: flex; align-items: center; justify-content: center; width: 56px; height: 56px;">
+            <i class="fa fa-check-circle" style="font-size: 24px;"></i>
+          </div>
+          <div>
+            <h3 id="paidExpenseBox" data-value="{{ $paid_expense }}" style="font-size: 24px; font-weight: 700; margin: 0;">PKR {{ number_format($paid_expense, 2) }}</h3>
+            <span style="color: var(--text-muted); font-size: 14px;">Paid Expense</span>
+          </div>
+        </div>
+      </div>
+
       <div class="card">
         <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom: none; padding-bottom: 10px;">
           <h3>Expenses</h3>
@@ -88,7 +122,7 @@
                     <td>{{ $expense->desc }}</td>
                     <td>
                         <label class="switch">
-                          <input type="checkbox" onchange="toggleExpenseStatus({{ $expense->id }}, this)" {{ $expense->status === 'paid' ? 'checked' : '' }}>
+                          <input type="checkbox" data-amount="{{ $expense->amount }}" onchange="toggleExpenseStatus({{ $expense->id }}, this)" {{ $expense->status === 'paid' ? 'checked' : '' }}>
                           <span class="slider round"></span>
                         </label>
                         <span id="status-text-{{ $expense->id }}" style="margin-left: 8px; font-size: 12px; font-weight: 500; color: {{ $expense->status === 'paid' ? '#28a745' : '#ffc107' }}; vertical-align: super;">
@@ -197,12 +231,14 @@
                     <label style="display:block; margin-bottom:5px; font-weight:500;">Receipt Image</label>
                     <input type="file" name="img" accept="image/*" class="input input-sm" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:4px; box-sizing:border-box;">
                 </div>
-                <div style="margin-bottom:15px;">
-                    <label style="display:block; margin-bottom:5px; font-weight:500;">Status</label>
-                    <select name="status" class="input input-sm" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:4px; box-sizing:border-box;" required>
-                        <option value="pending">Pending</option>
-                        <option value="paid">Paid</option>
-                    </select>
+                <div style="margin-bottom:15px; display: flex; align-items: center; gap: 10px;">
+                    <label style="margin-bottom:0; font-weight:500;">Status</label>
+                    <label class="switch">
+                        <input type="checkbox" checked onchange="document.getElementById('add_status').value = this.checked ? 'paid' : 'pending'; document.getElementById('add_status_text').textContent = this.checked ? 'Paid' : 'Pending'; document.getElementById('add_status_text').style.color = this.checked ? '#28a745' : '#ffc107';">
+                        <span class="slider round"></span>
+                    </label>
+                    <span id="add_status_text" style="font-size: 12px; font-weight: 500; color: #28a745; margin-bottom: 2px;">Paid</span>
+                    <input type="hidden" name="status" id="add_status" value="paid">
                 </div>
                 <div style="display:flex; justify-content:flex-end; gap:10px;">
                     <button type="button" class="btn btn-sm btn-secondary" onclick="document.getElementById('addExpenseModal').style.display='none'">Cancel</button>
@@ -235,12 +271,14 @@
                     <label style="display:block; margin-bottom:5px; font-weight:500;">Receipt Image (Leave blank to keep existing)</label>
                     <input type="file" name="img" accept="image/*" class="input input-sm" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:4px; box-sizing:border-box;">
                 </div>
-                <div style="margin-bottom:15px;">
-                    <label style="display:block; margin-bottom:5px; font-weight:500;">Status</label>
-                    <select name="status" id="edit_status" class="input input-sm" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:4px; box-sizing:border-box;" required>
-                        <option value="pending">Pending</option>
-                        <option value="paid">Paid</option>
-                    </select>
+                <div style="margin-bottom:15px; display: flex; align-items: center; gap: 10px;">
+                    <label style="margin-bottom:0; font-weight:500;">Status</label>
+                    <label class="switch">
+                        <input type="checkbox" id="edit_status_toggle" onchange="document.getElementById('edit_status').value = this.checked ? 'paid' : 'pending'; document.getElementById('edit_status_text').textContent = this.checked ? 'Paid' : 'Pending'; document.getElementById('edit_status_text').style.color = this.checked ? '#28a745' : '#ffc107';">
+                        <span class="slider round"></span>
+                    </label>
+                    <span id="edit_status_text" style="font-size: 12px; font-weight: 500; margin-bottom: 2px;"></span>
+                    <input type="hidden" name="status" id="edit_status">
                 </div>
                 <div style="display:flex; justify-content:flex-end; gap:10px;">
                     <button type="button" class="btn btn-sm btn-secondary" onclick="document.getElementById('editExpenseModal').style.display='none'">Cancel</button>
@@ -257,7 +295,12 @@ function editExpense(btn) {
     document.getElementById('edit_name').value = btn.getAttribute('data-name');
     document.getElementById('edit_amount').value = btn.getAttribute('data-amount');
     document.getElementById('edit_desc').value = btn.getAttribute('data-desc');
-    document.getElementById('edit_status').value = btn.getAttribute('data-status');
+    
+    const status = btn.getAttribute('data-status');
+    document.getElementById('edit_status').value = status;
+    document.getElementById('edit_status_toggle').checked = (status === 'paid');
+    document.getElementById('edit_status_text').textContent = status === 'paid' ? 'Paid' : 'Pending';
+    document.getElementById('edit_status_text').style.color = status === 'paid' ? '#28a745' : '#ffc107';
     document.getElementById('editExpenseForm').action = "/expenses/" + btn.getAttribute('data-id');
     document.getElementById('editExpenseModal').style.display = 'flex';
 }
@@ -319,6 +362,12 @@ function printExpenses() {
 function toggleExpenseStatus(id, checkbox) {
     const status = checkbox.checked ? 'paid' : 'pending';
     const textSpan = document.getElementById('status-text-' + id);
+    let amount = parseFloat(checkbox.getAttribute('data-amount')) || 0;
+    
+    // Remove formatting commas if it happened to be formatted in DB
+    if (typeof checkbox.getAttribute('data-amount') === 'string') {
+        amount = parseFloat(checkbox.getAttribute('data-amount').replace(/,/g, '')) || amount;
+    }
     
     fetch(`/expenses/${id}/status`, {
         method: 'PATCH',
@@ -338,6 +387,29 @@ function toggleExpenseStatus(id, checkbox) {
             if(editBtn) editBtn.setAttribute('data-status', status);
             
             document.getElementById('paid-at-' + id).textContent = data.paid_at;
+            
+            let pendingBox = document.getElementById('pendingExpenseBox');
+            let paidBox = document.getElementById('paidExpenseBox');
+            
+            if (pendingBox && paidBox) {
+                let currentPending = parseFloat(pendingBox.getAttribute('data-value')) || 0;
+                let currentPaid = parseFloat(paidBox.getAttribute('data-value')) || 0;
+                
+                if (status === 'paid') {
+                    currentPending -= amount;
+                    currentPaid += amount;
+                } else {
+                    currentPending += amount;
+                    currentPaid -= amount;
+                }
+                
+                // Update data attributes for future clicks
+                pendingBox.setAttribute('data-value', currentPending);
+                paidBox.setAttribute('data-value', currentPaid);
+                
+                pendingBox.textContent = 'PKR ' + currentPending.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+                paidBox.textContent = 'PKR ' + currentPaid.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            }
         } else {
             checkbox.checked = !checkbox.checked;
             alert('Failed to update status');
