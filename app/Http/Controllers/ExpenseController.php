@@ -54,7 +54,8 @@ class ExpenseController extends Controller
             $query->where('name', 'like', '%' . $request->search . '%');
         }
 
-        $expenses = $query->latest()->paginate(10)->appends($request->all());
+        $per_page = $request->input('per_page', 10);
+        $expenses = $query->latest()->paginate($per_page)->appends($request->all());
 
         return view('expenses.index', compact('expenses', 'start_date', 'end_date', 'quick_filter'));
     }

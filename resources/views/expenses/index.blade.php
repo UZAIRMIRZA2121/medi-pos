@@ -120,8 +120,57 @@
             </tbody>
           </table>
         </div>
-        <div style="padding: 15px;">
-            {{ $expenses->links('pagination::bootstrap-5') }}
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 15px;">
+            <div>
+                <select class="input input-sm" onchange="window.location.href=this.value" style="width: auto;">
+                    <option value="{{ request()->fullUrlWithQuery(['per_page' => 10]) }}" {{ request('per_page', 10) == 10 ? 'selected' : '' }}>10 per page</option>
+                    <option value="{{ request()->fullUrlWithQuery(['per_page' => 25]) }}" {{ request('per_page') == 25 ? 'selected' : '' }}>25 per page</option>
+                    <option value="{{ request()->fullUrlWithQuery(['per_page' => 50]) }}" {{ request('per_page') == 50 ? 'selected' : '' }}>50 per page</option>
+                    <option value="{{ request()->fullUrlWithQuery(['per_page' => 100]) }}" {{ request('per_page') == 100 ? 'selected' : '' }}>100 per page</option>
+                </select>
+            </div>
+            <div class="pagination-controls" style="display: flex; gap: 5px;">
+                @if ($expenses->onFirstPage())
+                    <button class="btn btn-sm btn-outline" disabled style="opacity: 0.5; cursor: not-allowed;">Prev</button>
+                @else
+                    <button class="btn btn-sm btn-outline" onclick="window.location.href='{{ $expenses->previousPageUrl() }}'">Prev</button>
+                @endif
+                
+                @if ($expenses->lastPage() > 1)
+                    @php
+                        $start = max(1, $expenses->currentPage() - 2);
+                        $end = min($expenses->lastPage(), $expenses->currentPage() + 2);
+                    @endphp
+                    
+                    @if($start > 1)
+                        <button class="btn btn-sm btn-outline" onclick="window.location.href='{{ $expenses->url(1) }}'">1</button>
+                        @if($start > 2)
+                            <button class="btn btn-sm btn-outline" disabled style="border: none;">...</button>
+                        @endif
+                    @endif
+
+                    @for ($i = $start; $i <= $end; $i++)
+                        @if ($i == $expenses->currentPage())
+                            <button class="btn btn-sm btn-primary">{{ $i }}</button>
+                        @else
+                            <button class="btn btn-sm btn-outline" onclick="window.location.href='{{ $expenses->url($i) }}'">{{ $i }}</button>
+                        @endif
+                    @endfor
+
+                    @if($end < $expenses->lastPage())
+                        @if($end < $expenses->lastPage() - 1)
+                            <button class="btn btn-sm btn-outline" disabled style="border: none;">...</button>
+                        @endif
+                        <button class="btn btn-sm btn-outline" onclick="window.location.href='{{ $expenses->url($expenses->lastPage()) }}'">{{ $expenses->lastPage() }}</button>
+                    @endif
+                @endif
+
+                @if ($expenses->hasMorePages())
+                    <button class="btn btn-sm btn-outline" onclick="window.location.href='{{ $expenses->nextPageUrl() }}'">Next</button>
+                @else
+                    <button class="btn btn-sm btn-outline" disabled style="opacity: 0.5; cursor: not-allowed;">Next</button>
+                @endif
+            </div>
         </div>
       </div>
     </div>
