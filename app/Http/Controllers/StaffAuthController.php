@@ -81,12 +81,16 @@ class StaffAuthController extends Controller
             $newSessionId = session()->getId();
             \Log::info('New session ID generated: ' . $newSessionId);
 
-            // Nullify the OTP so it can't be reused, and set NEW session ID
-            $staff->update([
-                'otp' => null,
+            // Set NEW session ID. On the live server, nullify the OTP so it can't be reused.
+            // On local (desktop) installs, keep the OTP so staff can log in multiple times with it.
+            $staffUpdate = [
                 'session_id' => $newSessionId,
                 'last_active_at' => now()
-            ]);
+            ];
+            if (!app()->environment('local')) {
+                $staffUpdate['otp'] = null;
+            }
+            $staff->update($staffUpdate);
 
             // Store staff context in session
             session([

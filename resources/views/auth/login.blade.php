@@ -81,7 +81,7 @@
     </div>
 
     <!-- SweetAlert2 for Confirmation -->
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="{{ asset('assets/vendor/sweetalert2/sweetalert2.all.min.js') }}"></script>
     <script>
         function confirmOfflineRestore(input) {
             if (input.files && input.files[0]) {

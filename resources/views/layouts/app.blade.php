@@ -7,11 +7,10 @@
 <title>MediPos POS — Medical Store Management</title>
 <link rel="manifest" href="{{ asset('manifest.json') }}">
 <meta name="theme-color" content="#ffffff">
-<link rel="preconnect" href="https://fonts.googleapis.com"/>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="{{ asset('assets/vendor/fonts/dm-sans-mono.css') }}"/>
 <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
 <link rel="stylesheet" href="{{ asset('assets/css/style.css') }}?v={{ filemtime(public_path('assets/css/style.css')) }}">
-<link href="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/css/tom-select.css" rel="stylesheet">
+<link href="{{ asset('assets/vendor/tom-select/tom-select.css') }}" rel="stylesheet">
 <script>
     if (localStorage.getItem('sidebar-collapsed') === 'true') {
         document.documentElement.classList.add('sidebar-collapsed-html'); // To style body if needed early
@@ -180,9 +179,9 @@ body.pos-fullscreen .whatsapp-float-btn svg {
 }
 </style>
 
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script src="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/js/tom-select.complete.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+<script src="{{ asset('assets/vendor/sweetalert2/sweetalert2.all.min.js') }}"></script>
+<script src="{{ asset('assets/vendor/tom-select/tom-select.complete.min.js') }}"></script>
+    <script src="{{ asset('assets/vendor/jsbarcode/JsBarcode.all.min.js') }}"></script>
     <!-- Core JS -->
     <script src="{{ asset('assets/js/script.js') }}?v={{ time() }}"></script>
     @stack('scripts')

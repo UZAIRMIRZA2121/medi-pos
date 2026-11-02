@@ -8,8 +8,7 @@
     <title>{{ config('app.name', 'MediPos POS') }} - Authentication</title>
 
     <!-- Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com"/>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+    <link rel="stylesheet" href="{{ asset('assets/vendor/fonts/dm-sans-mono.css') }}"/>
 
     <!-- PWA -->
     <link rel="manifest" href="{{ asset('manifest.json') }}">
