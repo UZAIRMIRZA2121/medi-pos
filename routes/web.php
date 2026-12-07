@@ -13,6 +13,11 @@ use App\Http\Controllers\ProfileController;
 
 use App\Http\Controllers\StaffAuthController;
     
+// License activation (reachable while the app is locked)
+Route::get('/license', [App\Http\Controllers\LicenseController::class, 'show'])->name('license.show');
+Route::post('/license/activate', [App\Http\Controllers\LicenseController::class, 'activate'])->name('license.activate')->middleware('throttle:10,1');
+Route::post('/license/check', [App\Http\Controllers\LicenseController::class, 'checkOnline'])->name('license.check')->middleware('throttle:6,1');
+
 Route::get('/fix-cache', function() {
     \Illuminate\Support\Facades\Artisan::call('route:clear');
     \Illuminate\Support\Facades\Artisan::call('config:clear');

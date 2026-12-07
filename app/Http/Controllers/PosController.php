@@ -19,6 +19,8 @@ class PosController extends Controller
     }
     
     public function checkout(Request $request) {
+        \App\Services\License\Checks\SaleSeal::verify();
+
         $activeShift = \App\Models\Shift::where('status', 'open')->where('staff_id', session('staff_id'))->first();
         if (!$activeShift) {
             return response()->json(['message' => 'No active shift found. Please open a shift first.'], 422);

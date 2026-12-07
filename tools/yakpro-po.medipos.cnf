@@ -1,0 +1,38 @@
+<?php
+// YAK Pro - Php Obfuscator: Config File
+// YAK Pro config for MediPOS release builds (used by tools/build-release.ps1).
+// Only local variable names, labels, control flow and string literals are
+// scrambled. Class, method, property, constant, function and namespace names
+// stay intact so Laravel's container, routing and the rest of the app still
+// find them.
+
+$conf->t_ignore_pre_defined_classes     = 'all';
+$conf->parser_mode                      = 'HOST_VERSION';
+$conf->scramble_mode                    = 'identifier';
+$conf->scramble_length                  = 8;
+$conf->t_obfuscate_php_extension        = array('php');
+
+$conf->obfuscate_constant_name          = false;
+$conf->obfuscate_variable_name          = true;
+$conf->obfuscate_function_name          = false;
+$conf->obfuscate_class_name             = false;
+$conf->obfuscate_interface_name         = false;
+$conf->obfuscate_trait_name             = false;
+$conf->obfuscate_class_constant_name    = false;
+$conf->obfuscate_property_name          = false;
+$conf->obfuscate_method_name            = false;
+$conf->obfuscate_namespace_name         = false;
+$conf->obfuscate_label_name             = true;
+$conf->obfuscate_if_statement           = true;
+$conf->obfuscate_loop_statement         = true;
+$conf->obfuscate_string_literal         = true;
+
+$conf->shuffle_stmts                    = true;
+$conf->shuffle_stmts_min_chunk_size     = 1;
+$conf->shuffle_stmts_chunk_mode         = 'fixed';
+
+$conf->strip_indentation                = true;
+$conf->abort_on_error                   = true;
+$conf->confirm                          = false;
+$conf->silent                           = true;
+$conf->user_comment                     = 'MediPOS licensed component. Copying or modifying is not permitted.';

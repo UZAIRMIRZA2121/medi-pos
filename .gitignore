@@ -22,3 +22,14 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# MediPOS licensing (never commit private keys, issued licenses or build output)
+*.key
+/tools/license-generator/keys/
+/tools/license-generator/issued/
+/tools/yakpro-po/
+/app/Services/License/manifest.json
+/storage/app/license.lic
+/storage/app/license.lic.bak
+/storage/app/license.state
+/dist/

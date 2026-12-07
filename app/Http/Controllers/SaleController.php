@@ -5,10 +5,13 @@ use App\Models\Sale;
 
 class SaleController extends Controller
 {
-    public function index() { return view('sales.index'); }
-    public function invoices() { return view('sales.invoices'); }
+    use \App\Services\License\Checks\GuardsLicense;
+
+    public function index() { \App\Services\License\Checks\ReportSeal::verify(); return view('sales.index'); }
+    public function invoices() { $this->guardLicense(); return view('sales.invoices'); }
     
     public function apiIndex() {
+        $this->guardLicense();
         $sales = Sale::with(['customer', 'staff', 'items.medicine'])->orderBy('id', 'desc')->limit(500)->get();
         
         $formatted = $sales->map(function($sale) {
@@ -53,6 +56,7 @@ class SaleController extends Controller
         return response()->json($formatted);
     }
     public function refund(Request $request, $id) {
+        \App\Services\License\Checks\SaleSeal::verify();
         $sale = Sale::where('invoice_number', $id)->firstOrFail();
         $type = $request->input('type');
         
@@ -261,6 +265,7 @@ class SaleController extends Controller
         }
     }
     public function editInvoice(Request $request, $id) {
+        \App\Services\License\Checks\SaleSeal::verify();
         $sale = Sale::where('invoice_number', $id)->firstOrFail();
         $activeShift = \App\Models\Shift::where('status', 'open')->where('staff_id', session('staff_id'))->first();
 

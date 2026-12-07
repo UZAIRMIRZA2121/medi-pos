@@ -84,6 +84,77 @@ class SyncController extends Controller
     }
 
     /**
+     * Online license re-validation for offline client installs.
+     * Records a check-in (to trace copied installs) and reports whether the
+     * license was revoked with `php artisan license:cloud revoke`.
+     */
+    public function licenseCheck(Request $request)
+    {
+        $data = $request->validate([
+            'license_id' => 'required|string|max:64',
+            'customer_code' => 'required|string|max:64',
+            'machine_id' => 'nullable|string|max:64',
+            'store_user_id' => 'nullable|integer',
+            'issued_at' => 'nullable|string|max:40',
+            'app_version' => 'nullable|string|max:32',
+        ]);
+        $code = strtoupper($data['customer_code']);
+        $machine = $data['machine_id'] ?? 'unknown';
+        $now = now();
+
+        $existing = DB::table('license_checkins')
+            ->where('license_id', $data['license_id'])
+            ->where('machine_id', $machine)
+            ->first();
+        $row = [
+            'customer_code' => $code,
+            'store_user_id' => $data['store_user_id'] ?? null,
+            'ip' => $request->ip(),
+            'app_version' => $data['app_version'] ?? null,
+            'last_seen_at' => $now,
+            'updated_at' => $now,
+        ];
+        if ($existing) {
+            DB::table('license_checkins')->where('id', $existing->id)->update($row + ['hits' => $existing->hits + 1]);
+        } else {
+            DB::table('license_checkins')->insert($row + [
+                'license_id' => $data['license_id'],
+                'machine_id' => $machine,
+                'hits' => 1,
+                'created_at' => $now,
+            ]);
+        }
+
+        $issuedAt = !empty($data['issued_at']) ? \Illuminate\Support\Carbon::parse($data['issued_at']) : null;
+        $revocation = DB::table('license_revocations')
+            ->whereNull('restored_at')
+            ->where('customer_code', $code)
+            ->where(function ($q) use ($data, $issuedAt) {
+                $q->where('license_id', $data['license_id'])
+                  ->orWhere(function ($q) use ($issuedAt) {
+                      $q->whereNull('license_id');
+                      if ($issuedAt) {
+                          $q->where('created_at', '>=', $issuedAt);
+                      }
+                  });
+            })
+            ->first();
+
+        if ($revocation) {
+            return response()->json([
+                'license_status' => 'revoked',
+                'message' => $revocation->reason ?: 'License revoked.',
+                'server_time' => $now->toIso8601String(),
+            ]);
+        }
+
+        return response()->json([
+            'license_status' => 'active',
+            'server_time' => $now->toIso8601String(),
+        ]);
+    }
+
+    /**
      * Send cloud changes down to the local database
      */
     public function pull(Request $request)

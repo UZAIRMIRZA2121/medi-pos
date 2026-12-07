@@ -16,6 +16,10 @@ class StaffAuthController extends Controller
 
     public function login(Request $request)
     {
+        if (\Illuminate\Support\Facades\Gate::denies('license.active')) {
+            throw new \App\Services\License\LicenseException(app(\App\Services\License\LicenseManager::class)->status()->code);
+        }
+
         \Log::info('Staff login attempt:', ['email' => $request->email, 'otp' => $request->otp]);
         
         $request->validate([

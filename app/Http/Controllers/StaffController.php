@@ -28,6 +28,12 @@ class StaffController extends Controller
 
     public function store(Request $request)
     {
+        $license = app(\App\Services\License\LicenseManager::class);
+        $maxStaff = $license->enforced() ? $license->maxStaff() : null;
+        if ($maxStaff !== null && $maxStaff > 0 && \App\Models\Staff::count() >= $maxStaff) {
+            return response()->json(['message' => "Your license allows {$maxStaff} staff members. / License mein sirf {$maxStaff} staff ki ijazat hai."], 422);
+        }
+
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:staff,email',

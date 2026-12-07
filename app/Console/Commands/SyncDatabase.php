@@ -31,6 +31,14 @@ class SyncDatabase extends Command
      
         $this->info("Starting sync process...");
 
+        $license = app(\App\Services\License\LicenseManager::class);
+        if ($license->enforced() && !$license->status()->ok()) {
+            $this->error('License is not valid: ' . $license->status()->message() . ' Sync skipped.');
+            return 1;
+        }
+        // Online license re-validation piggybacks on every sync.
+        $license->checkOnline(false);
+
         // Determine if there is internet
         if (!$this->checkInternet()) {
             $this->error("No internet connection detected. Skipping sync.");
@@ -111,6 +119,11 @@ class SyncDatabase extends Command
             }
 
             $records = $query->get();
+            // Protected settings go to the cloud as plaintext; rows that cannot
+            // be decrypted on this machine are never sent.
+            $records = $records->map(function ($row) use ($table) {
+                return \App\Services\License\SettingsVault::exportRow($table, $row);
+            })->filter()->values();
             if ($records->isNotEmpty()) {
                 $payload[$table] = $records;
             }
@@ -224,6 +237,7 @@ class SyncDatabase extends Command
                                 // Important: We cast it to array because it comes back as array from JSON
                                 $recordArr = (array) $record;
                                 $recordArr['last_synced_at'] = now(); // mark as synced
+                                $recordArr = \App\Services\License\SettingsVault::importRow($table, $recordArr);
 
                                 if (in_array($table, ['business_settings', 'print_settings'])) {
                                     $exists = DB::table($table)->where('user_id', $recordArr['user_id'])->exists();

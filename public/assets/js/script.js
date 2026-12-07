@@ -542,6 +542,7 @@ function buildInvoiceHTML(inv) {
       <div style="margin-top: 12px; padding-top: 10px; border-top: 1px dashed #000; font-size: 11px; color: #000; text-align: center;">
         Developed with <span style="font-size: 12px;">&hearts;</span> by <strong style="font-size: 12px;">MUtech-Studio</strong><br>
        <strong style="font-size: 13px;">0308-6452242</strong>
+       ${window.printSettings?.license_code ? `<div style="font-size:8px; color:#666; margin-top:2px;">Lic: ${window.printSettings.license_code}</div>` : ''}
        ${(inv.payment && inv.payment.toLowerCase().includes('online')) && window.printSettings?.qr_code ? `
        <div style="margin-top: 15px; text-align: center;">
            <div style="font-weight: bold; font-size: 14px; margin-bottom: 5px; color: #000;">Scan to pay</div>

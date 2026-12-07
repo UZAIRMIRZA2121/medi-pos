@@ -43,6 +43,10 @@
     </div>
     
     @include('partials.modals')
+
+    @if (!empty($licenseWatermark))
+        <div class="license-watermark" style="position:fixed; right:8px; bottom:4px; font-size:10px; color:#9ca3af; opacity:.7; z-index:1; pointer-events:none;">Licensed: {{ $licenseWatermark }}</div>
+    @endif
     
 <div class="toast-container" id="toastContainer"></div>
 
@@ -63,7 +67,8 @@
         footer: @json($printSetting->footer ?? "*** Thank You! ***\nGet well soon. Visit again."),
         logo: @json($printSetting->logo ?? null),
         qr_code: @json($businessSetting->payment_qr_code ?? null),
-        dosage_card_lang: @json($printSetting->dosage_card_lang ?? 'urdu')
+        dosage_card_lang: @json($printSetting->dosage_card_lang ?? 'urdu'),
+        license_code: @json($licenseWatermark ?? null)
     };
 
     window.businessSettings = {
