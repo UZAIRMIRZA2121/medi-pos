@@ -74,17 +74,18 @@
           <h3>Sales History</h3>
           <div class="header-actions" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
             <div style="display: flex; gap: 5px; align-items: center; background: var(--bg); padding: 4px; border-radius: var(--radius-md); border: 1px solid var(--border);">
-              <input type="datetime-local" class="input input-sm" id="salesStartDate" onchange="salesCurrentPage=1; renderSales()" title="Start Date & Time" style="border: none; background: transparent; padding: 4px 8px;" />
+              <input type="datetime-local" class="input input-sm" id="salesStartDate" onchange="salesCurrentPage=1; loadSalesRange()" title="Start Date & Time" style="border: none; background: transparent; padding: 4px 8px;" />
               <span style="color: var(--text-muted)">-</span>
-              <input type="datetime-local" class="input input-sm" id="salesEndDate" onchange="salesCurrentPage=1; renderSales()" title="End Date & Time" style="border: none; background: transparent; padding: 4px 8px;" />
+              <input type="datetime-local" class="input input-sm" id="salesEndDate" onchange="salesCurrentPage=1; loadSalesRange()" title="End Date & Time" style="border: none; background: transparent; padding: 4px 8px;" />
             </div>
             <div style="display: flex; gap: 5px;">
               <button class="btn btn-sm btn-outline" onclick="setSalesDateRange('today')">Today</button>
               <button class="btn btn-sm btn-outline" onclick="setSalesDateRange('thisWeek')">This Week</button>
               <button class="btn btn-sm btn-outline" onclick="setSalesDateRange('thisMonth')">This Month</button>
               <button class="btn btn-sm btn-outline" onclick="setSalesDateRange('lastMonth')">Last Month</button>
+              <button class="btn btn-sm btn-outline" id="salesAllTimeBtn" onclick="setSalesDateRange('allTime')">All Time</button>
             </div>
-            <input type="text" class="input input-sm" id="salesSearch" oninput="salesCurrentPage=1; renderSales()" placeholder="Search customer..." style="width: 200px;"/>
+            <input type="text" class="input input-sm" id="salesSearch" oninput="salesCurrentPage=1; onSalesSearchInput()" placeholder="Search invoice or customer..." style="width: 200px;"/>
             <button class="btn btn-sm btn-ghost" onclick="exportSalesCSV()">Export CSV</button>
             <button class="btn btn-sm btn-primary" onclick="printSalesSummary()"><i class="fa fa-print" style="margin-right: 5px;"></i> Print Summary</button>
           </div>
