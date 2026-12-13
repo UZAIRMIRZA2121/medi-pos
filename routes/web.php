@@ -18,6 +18,9 @@ Route::get('/license', [App\Http\Controllers\LicenseController::class, 'show'])-
 Route::post('/license/activate', [App\Http\Controllers\LicenseController::class, 'activate'])->name('license.activate')->middleware('throttle:10,1');
 Route::post('/license/check', [App\Http\Controllers\LicenseController::class, 'checkOnline'])->name('license.check')->middleware('throttle:6,1');
 
+// Restore a backup from the login page: only on a desktop (SQLite) install with no users yet.
+Route::post('/backup/restore-offline', [App\Http\Controllers\BackupController::class, 'restoreOffline'])->name('backup.restore-offline')->middleware('throttle:5,1');
+
 Route::get('/fix-cache', function() {
     \Illuminate\Support\Facades\Artisan::call('route:clear');
     \Illuminate\Support\Facades\Artisan::call('config:clear');

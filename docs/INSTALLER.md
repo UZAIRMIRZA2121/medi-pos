@@ -77,10 +77,37 @@ client ko dein. Woh purane ke upar install karega:
 | App start nahi hoti | `C:\MediPOS\storage\logs\launcher.log` aur `laravel-*.log` dekhein. |
 | Server band karna hai | Start Menu se **Stop MediPOS**. |
 
-## Purane XAMPP clients
+## Purane XAMPP clients (MySQL `.sql` backup -> SQLite)
 
-Purane clients ka data MySQL mein hai, jab ke installer wala version SQLite
-istemal karta hai. Un ka data abhi khud-ba-khud SQLite mein nahi jata, is ke liye
-MySQL se SQLite mein data le jaane ka alag tool banana hoga. Tab tak purane
-clients XAMPP par hi rahein aur installer sirf naye clients ko dein. MySQL ka
-`.sql` backup SQLite wale version mein restore nahi hota (app aisi file rok deti hai).
+Live server MySQL par hi chalta hai. Desktop installer wala version SQLite
+istemal karta hai. Purane XAMPP client ka data naye PC par aise le jayein:
+
+1. Purane PC par phpMyAdmin kholein, MediPOS ki database chunein, **Export**,
+   format **SQL**, **Go**. Ya MediPOS mein **Settings -> Backup -> Download**.
+   Dono se `.sql` file milti hai.
+2. Naye PC par `MediPOS-Setup-x.y.z.exe` chalayein aur license activate karein.
+3. Login page par **Move your data to this PC** ke neeche
+   **Upload & Restore Backup** dabayein aur `.sql` file chunein.
+   Yeh box sirf tab dikhta hai jab is install mein abhi koi account na ho.
+   Koi bhi account ban jaye to yeh box ghayab ho jata hai, taake login page se
+   koi kisi dukaan ka data na badal sake. Live (MySQL) par yeh box kabhi nahi dikhta.
+4. Import ke baad purane email aur password se login karein.
+
+Login ke baad bhi **Settings -> Backup -> Restore** mein `.sql` file de sakte hain.
+
+Import kaise kaam karta hai:
+
+- File mein jo records hain woh SQLite mein aa jate hain. Jo records pehle se is PC
+  par hain woh rehte hain; jis record ki ID file mein bhi hai woh file wale se badal
+  jata hai.
+- Waqt (created_at waghera) Pakistan ke time mein theek ho jata hai.
+- File ka koi purana column jo naye version mein nahi, chhor diya jata hai aur
+  message mein bata diya jata hai.
+- File adhoori ya kharab ho to kuch bhi nahi badalta.
+- MediPOS ka apna `.sqlite` backup poori database badal deta hai.
+
+Badi file ke liye command bhi hai (Command Prompt mein):
+
+```
+C:\MediPOS\php\php.exe C:\MediPOS\artisan medipos:import-sql "D:\backup.sql"
+```
