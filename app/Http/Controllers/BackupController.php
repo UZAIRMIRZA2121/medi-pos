@@ -74,6 +74,9 @@ class BackupController extends Controller
         if (config('database.default') === 'sqlite') {
             $dbPath = config('database.connections.sqlite.database');
             $file = $request->file('backup_file');
+            if (! $this->isSqliteFile($file->getRealPath())) {
+                return back()->with('error', 'This is not a MediPOS SQLite backup (.sqlite). MySQL .sql backups cannot be restored here.');
+            }
             File::copy($file->getRealPath(), $dbPath);
             return back()->with('success', 'Database restored successfully! Existing records were replaced.');
         }
@@ -159,6 +162,9 @@ class BackupController extends Controller
         if (config('database.default') === 'sqlite') {
             $dbPath = config('database.connections.sqlite.database');
             $file = $request->file('backup_file');
+            if (! $this->isSqliteFile($file->getRealPath())) {
+                return redirect('/login')->withErrors(['email' => 'This is not a MediPOS SQLite backup (.sqlite). MySQL .sql backups cannot be restored here.']);
+            }
             File::copy($file->getRealPath(), $dbPath);
             return redirect('/login')->with('status', 'Database restored successfully! You can now login.');
         }
@@ -203,5 +209,18 @@ class BackupController extends Controller
         }
 
         return redirect('/login')->withErrors(['email' => 'Could not restore backup. Make sure mysql is installed and accessible.']);
+    }
+
+    /** A real SQLite database file starts with this 16-byte header. */
+    private function isSqliteFile(string $path): bool
+    {
+        $handle = @fopen($path, 'rb');
+        if (! $handle) {
+            return false;
+        }
+        $header = fread($handle, 16);
+        fclose($handle);
+
+        return $header === "SQLite format 3\0";
     }
 }

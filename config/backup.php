@@ -14,10 +14,15 @@ return [
                 /*
                  * The list of directories and files that will be included in the backup.
                  */
-                'include' => [
+                'include' => array_filter([
                     storage_path('app/public'),
                     base_path('.env'),
-                ],
+                    // Desktop installs (no XAMPP) use SQLite and have no sqlite3.exe to
+                    // dump it, so the database file itself is backed up instead.
+                    env('DB_CONNECTION', 'mysql') === 'sqlite'
+                        ? env('DB_DATABASE', database_path('database.sqlite'))
+                        : null,
+                ]),
 
                 /*
                  * These directories and files will be excluded from the backup.
@@ -77,7 +82,7 @@ return [
              *
              * For a complete list of available customization options, see https://github.com/spatie/db-dumper
              */
-            'databases' => [
+            'databases' => env('DB_CONNECTION', 'mysql') === 'sqlite' ? [] : [
                 env('DB_CONNECTION', 'mysql'),
             ],
         ],
@@ -151,10 +156,12 @@ return [
             /*
              * The disk names on which the backups will be stored.
              */
-            'disks' => [
+            // The Bunny cloud copy is only used when its keys are set in .env
+            // (desktop installs without them still keep the local backup).
+            'disks' => array_values(array_filter([
                 'local',
-                'bunny',
-            ],
+                env('BUNNY_API_KEY') ? 'bunny' : null,
+            ])),
         ],
 
         /*
@@ -257,7 +264,7 @@ return [
     'monitor_backups' => [
         [
             'name' => env('APP_NAME', 'laravel-backup'),
-            'disks' => ['local', 'bunny'],
+            'disks' => array_values(array_filter(['local', env('BUNNY_API_KEY') ? 'bunny' : null])),
             'health_checks' => [
                 \Spatie\Backup\Tasks\Monitor\HealthChecks\MaximumAgeInDays::class => 1,
                 \Spatie\Backup\Tasks\Monitor\HealthChecks\MaximumStorageInMegabytes::class => 5000,

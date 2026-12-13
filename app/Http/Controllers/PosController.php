@@ -122,7 +122,7 @@ class PosController extends Controller
                 // Calculate old stock before deduction
                 $batches = \App\Models\MedicineBatch::where('medicine_id', $medicine->id)
                     ->whereIn('status', ['active', 'queued'])
-                    ->orderByRaw("FIELD(status, 'active', 'queued')")
+                    ->orderByRaw("CASE status WHEN 'active' THEN 0 ELSE 1 END")
                     ->orderBy('expiry_date', 'asc')
                     ->get();
                     
@@ -159,7 +159,7 @@ class PosController extends Controller
                 $nextActiveBatch = \App\Models\MedicineBatch::where('medicine_id', $medicine->id)
                     ->whereIn('status', ['active', 'queued'])
                     ->where('quantity', '>', 0)
-                    ->orderByRaw("FIELD(status, 'active', 'queued')")
+                    ->orderByRaw("CASE status WHEN 'active' THEN 0 ELSE 1 END")
                     ->orderBy('expiry_date', 'asc')
                     ->first();
                     

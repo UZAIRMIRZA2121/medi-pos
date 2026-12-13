@@ -123,11 +123,17 @@ $excludeDirs = @(
     (Join-Path $Root '.git'), (Join-Path $Root '.claude'), (Join-Path $Root '.idea'), (Join-Path $Root '.vscode'),
     (Join-Path $Root 'tools'), (Join-Path $Root 'tests'), (Join-Path $Root 'dist'), (Join-Path $Root 'node_modules'),
     (Join-Path $Root 'storage'), (Join-Path $Root 'bootstrap\cache'), (Join-Path $Root '.phpunit.cache'),
-    (Join-Path $Root 'public\hot'), (Join-Path $Root 'public\storage')
+    (Join-Path $Root 'public\hot'), (Join-Path $Root 'public\storage'),
+    # Owner docs (licensing internals) and AI-assistant rules are not for clients.
+    (Join-Path $Root 'docs'), (Join-Path $Root '.agents')
 )
 $excludeFiles = @(
+    # In a git worktree .git is a file (with a path on the owner's PC), not a folder.
+    (Join-Path $Root '.git'),
     '.env', '.env.backup', '.env.production', '.phpunit.result.cache', 'phpunit.xml',
     '*.key', '*.lic', '*.lic.bak', 'license.state',
+    # Never ship the owner's own database to a client.
+    '*.sqlite', '*.sqlite-journal', '*.sqlite-wal', '*.sqlite-shm',
     (Join-Path $Root 'app\Services\License\manifest.json')
 )
 $rc = Start-Process -FilePath robocopy.exe -NoNewWindow -Wait -PassThru -ArgumentList (
@@ -135,6 +141,12 @@ $rc = Start-Process -FilePath robocopy.exe -NoNewWindow -Wait -PassThru -Argumen
     ($excludeDirs | ForEach-Object { "`"$_`"" }) + @('/XF') + ($excludeFiles | ForEach-Object { "`"$_`"" })
 )
 if ($rc.ExitCode -ge 8) { Fail "robocopy failed with exit code $($rc.ExitCode)" }
+
+# Old debug scripts in public\ run mysqldump / mysql on any request: never ship them.
+Get-ChildItem -Path (Join-Path $Dist 'public') -Filter 'test*.php' -File | ForEach-Object {
+    Write-Host "    left out public\$($_.Name) (debug script)"
+    Remove-Item -Force $_.FullName
+}
 
 # Empty runtime folders.
 foreach ($dir in @('storage\app\public', 'storage\app\private', 'storage\framework\cache\data', 'storage\framework\sessions',
