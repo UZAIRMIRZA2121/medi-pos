@@ -24,8 +24,9 @@ class ExpenseController extends Controller
                     $end_date = now()->format('Y-m-d');
                     break;
                 case 'this_week':
-                    $start_date = now()->startOfWeek()->format('Y-m-d');
-                    $end_date = now()->endOfWeek()->format('Y-m-d');
+                    // Shop week runs Saturday to Friday, same as Sales History.
+                    $start_date = now()->startOfWeek(\Carbon\Carbon::SATURDAY)->format('Y-m-d');
+                    $end_date = now()->endOfWeek(\Carbon\Carbon::FRIDAY)->format('Y-m-d');
                     break;
                 case 'this_month':
                     $start_date = now()->startOfMonth()->format('Y-m-d');
