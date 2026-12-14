@@ -12,6 +12,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // License gate on every web and API request (also added by LicenseServiceProvider).
+        $middleware->web(append: [\App\Http\Middleware\EnsureLicensed::class]);
+        $middleware->api(append: [\App\Http\Middleware\EnsureLicensed::class]);
+
         $middleware->alias([
             'role' => \App\Http\Middleware\CheckRole::class,
             'subscription.active' => \App\Http\Middleware\CheckActiveSubscription::class,

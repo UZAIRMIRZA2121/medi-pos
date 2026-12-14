@@ -59,6 +59,8 @@ class ShiftController extends Controller
 
     public function close(Request $request)
     {
+        \App\Services\License\Checks\ShiftSeal::verify();
+
         $request->validate([
             'closing_balance' => 'required|numeric|min:0',
             'notes' => 'nullable|string',

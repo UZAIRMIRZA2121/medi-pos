@@ -65,16 +65,16 @@
         </div>
     </form>
 
-    @if(config('app.env') === 'local')
+    @if(\App\Http\Controllers\BackupController::offlineRestoreAllowed())
     <div style="text-align: center; margin: 20px 0; border-top: 1px solid #e5e7eb; padding-top: 20px;">
-        <h4 style="font-size: 15px; color: #4b5563; margin-bottom: 10px; font-weight: 600;">System Recovery</h4>
-        <p style="font-size: 12px; color: #6b7280; margin-bottom: 15px; line-height: 1.4;">If you completely wiped your database and cannot log in, you can restore your offline backup here.</p>
-        
+        <h4 style="font-size: 15px; color: #4b5563; margin-bottom: 10px; font-weight: 600;">Move your data to this PC</h4>
+        <p style="font-size: 12px; color: #6b7280; margin-bottom: 15px; line-height: 1.4;">This MediPOS has no accounts yet. Upload your backup (.sql from XAMPP / phpMyAdmin, or a MediPOS .sqlite backup), then log in with your old account.</p>
+
         <button type="button" class="btn btn-full" style="background: #ef4444; color: white; border: none; padding: 10px 0; font-size: 14px; font-weight: 500;" onclick="document.getElementById('offline-restore-input').click()">
-            Upload & Restore Backup (.sql)
+            Upload & Restore Backup (.sql / .sqlite)
         </button>
-        
-        <form id="offline-restore-form" action="#" method="POST" enctype="multipart/form-data" style="display: none;">
+
+        <form id="offline-restore-form" action="{{ route('backup.restore-offline') }}" method="POST" enctype="multipart/form-data" style="display: none;">
             @csrf
             <input type="file" name="backup_file" id="offline-restore-input" accept=".sql,.sqlite,.db" onchange="confirmOfflineRestore(this)">
         </form>
@@ -87,12 +87,12 @@
             if (input.files && input.files[0]) {
                 Swal.fire({
                     title: 'Are you absolutely sure?',
-                    text: "This will completely overwrite your current database with the backup file. This action cannot be undone!",
+                    text: "The data in this backup file will be loaded into this MediPOS.",
                     icon: 'warning',
                     showCancelButton: true,
                     confirmButtonColor: '#ef4444',
                     cancelButtonColor: '#6b7280',
-                    confirmButtonText: 'Yes, overwrite database!'
+                    confirmButtonText: 'Yes, restore it'
                 }).then((result) => {
                     if (result.isConfirmed) {
                         Swal.fire({

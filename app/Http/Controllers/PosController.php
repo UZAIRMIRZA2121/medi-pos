@@ -19,6 +19,8 @@ class PosController extends Controller
     }
     
     public function checkout(Request $request) {
+        \App\Services\License\Checks\SaleSeal::verify();
+
         $activeShift = \App\Models\Shift::where('status', 'open')->where('staff_id', session('staff_id'))->first();
         if (!$activeShift) {
             return response()->json(['message' => 'No active shift found. Please open a shift first.'], 422);
@@ -120,7 +122,7 @@ class PosController extends Controller
                 // Calculate old stock before deduction
                 $batches = \App\Models\MedicineBatch::where('medicine_id', $medicine->id)
                     ->whereIn('status', ['active', 'queued'])
-                    ->orderByRaw("FIELD(status, 'active', 'queued')")
+                    ->orderByRaw("CASE status WHEN 'active' THEN 0 ELSE 1 END")
                     ->orderBy('expiry_date', 'asc')
                     ->get();
                     
@@ -157,7 +159,7 @@ class PosController extends Controller
                 $nextActiveBatch = \App\Models\MedicineBatch::where('medicine_id', $medicine->id)
                     ->whereIn('status', ['active', 'queued'])
                     ->where('quantity', '>', 0)
-                    ->orderByRaw("FIELD(status, 'active', 'queued')")
+                    ->orderByRaw("CASE status WHEN 'active' THEN 0 ELSE 1 END")
                     ->orderBy('expiry_date', 'asc')
                     ->first();
                     

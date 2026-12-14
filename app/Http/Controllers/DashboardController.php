@@ -12,6 +12,8 @@ class DashboardController extends Controller
 {
     public function index(Request $request)
     {
+        \App\Services\License\Checks\ReportSeal::verify();
+
         $settings = \App\Models\BusinessSetting::where('user_id', auth()->id())->first();
         $dayOpening = $settings->day_opening ?? 1;
 

@@ -28,6 +28,12 @@ class BusinessSetting extends Model
         'whatsapp_access_token',
     ];
 
+    // Secrets are encrypted with the license runtime key (see SettingsVault).
+    protected $casts = [
+        'fbr_token' => \App\Services\License\LicensedString::class,
+        'whatsapp_access_token' => \App\Services\License\LicensedString::class,
+    ];
+
     public function user()
     {
         return $this->belongsTo(User::class);

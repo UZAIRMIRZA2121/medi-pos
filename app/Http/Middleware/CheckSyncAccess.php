@@ -37,7 +37,6 @@ class CheckSyncAccess
                     $response = Http::timeout(5)->post($cloudApiUrl . '/sync/check-access', [
                         'user_id' => $user->id
                     ]);
-                    dd('cache hit' , $response->json());
                     if ($response->successful()) {
                         $data = $response->json();
                         

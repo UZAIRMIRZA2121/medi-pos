@@ -181,6 +181,9 @@
         <div style="margin-top: 8px; font-size: 11px;">
             Developed with &hearts; by <strong>MUtech-Studio</strong><br>
             <strong>0308-6452242</strong>
+            @if (!empty($licenseWatermark))
+                <div style="font-size: 7px; color: #666;">Lic: {{ $licenseWatermark }}</div>
+            @endif
         </div>
     </div>
 </body>
