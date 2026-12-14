@@ -6,7 +6,73 @@ use Illuminate\Http\Request;
 class MedicineController extends Controller
 {
     public function index() { return view('medicines.index'); }
-    public function apiIndex() { return response()->json(Medicine::with(["category", "supplier", "alternatives"])->get()); }
+    /**
+     * Same JSON as Medicine::with(['category', 'supplier', 'alternatives'])->get(),
+     * built from plain rows. Serialising thousands of Eloquent models (and a Carbon
+     * object per timestamp) took seconds; this takes a fraction of that.
+     * toBase() keeps every global scope (store tenant + soft deletes).
+     */
+    public function apiIndex() {
+        $appTz = new \DateTimeZone(config('app.timezone'));
+        $utc = new \DateTimeZone('UTC');
+        // Matches Eloquent's date serialisation (toJSON -> ISO-8601 in UTC with microseconds).
+        $dateCols = ['created_at', 'updated_at', 'deleted_at'];
+        $toArray = function ($row, array $cols) use ($appTz, $utc) {
+            $arr = (array) $row;
+            foreach ($cols as $col) {
+                if (isset($arr[$col])) {
+                    $arr[$col] = (new \DateTime($arr[$col], $appTz))->setTimezone($utc)->format('Y-m-d\TH:i:s.u\Z');
+                }
+            }
+            return $arr;
+        };
+
+        $medicines = Medicine::query()->toBase()->get();
+        $medicineIds = $medicines->pluck('id')->all();
+
+        $categories = [];
+        $categoryIds = $medicines->pluck('category_id')->filter()->unique()->values()->all();
+        foreach (array_chunk($categoryIds, 2000) as $ids) {
+            foreach (\App\Models\Category::query()->whereIn('id', $ids)->toBase()->get() as $row) {
+                $categories[$row->id] = $toArray($row, $dateCols);
+            }
+        }
+
+        $suppliers = [];
+        $supplierIds = $medicines->pluck('supplier_id')->filter()->unique()->values()->all();
+        foreach (array_chunk($supplierIds, 2000) as $ids) {
+            foreach (\App\Models\Supplier::query()->whereIn('id', $ids)->toBase()->get() as $row) {
+                $suppliers[$row->id] = $toArray($row, ['created_at', 'updated_at']);
+            }
+        }
+
+        // Alternatives: same query and row order as the belongsToMany eager load.
+        $alternatives = [];
+        foreach (array_chunk($medicineIds, 2000) as $ids) {
+            $rows = Medicine::query()
+                ->join('medicine_alternatives', 'medicines.id', '=', 'medicine_alternatives.alternative_id')
+                ->whereIn('medicine_alternatives.medicine_id', $ids)
+                ->select('medicines.*', 'medicine_alternatives.medicine_id as pivot_medicine_id', 'medicine_alternatives.alternative_id as pivot_alternative_id')
+                ->toBase()->get();
+            foreach ($rows as $row) {
+                $alt = $toArray($row, $dateCols);
+                unset($alt['pivot_medicine_id'], $alt['pivot_alternative_id']);
+                $alt['pivot'] = ['medicine_id' => $row->pivot_medicine_id, 'alternative_id' => $row->pivot_alternative_id];
+                $alternatives[$row->pivot_medicine_id][] = $alt;
+            }
+        }
+
+        $result = [];
+        foreach ($medicines as $row) {
+            $med = $toArray($row, $dateCols);
+            $med['category'] = $categories[$row->category_id] ?? null;
+            $med['supplier'] = $suppliers[$row->supplier_id] ?? null;
+            $med['alternatives'] = $alternatives[$row->id] ?? [];
+            $result[] = $med;
+        }
+
+        return response()->json($result);
+    }
     public function store(Request $request) {
         $data = $request->validate([
             "category_id" => "required|exists:categories,id",

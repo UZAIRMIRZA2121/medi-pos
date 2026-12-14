@@ -10,30 +10,96 @@ class SaleController extends Controller
     public function index() { \App\Services\License\Checks\ReportSeal::verify(); return view('sales.index'); }
     public function invoices() { $this->guardLicense(); return view('sales.invoices'); }
     
-    public function apiIndex() {
+    public function apiIndex(Request $request) {
         $this->guardLicense();
-        $sales = Sale::with(['customer', 'staff', 'items.medicine'])->orderBy('id', 'desc')->limit(500)->get();
-        
-        $formatted = $sales->map(function($sale) {
-            $items = $sale->items->map(function($item) {
-                return [
+        // Plain query-builder rows (no Eloquent models) keep this fast for stores
+        // with thousands of invoices. toBase() still applies the store tenant scope.
+        $query = Sale::query()
+            ->leftJoin('customers', 'customers.id', '=', 'sales.customer_id')
+            ->leftJoin('staff', 'staff.id', '=', 'sales.staff_id')
+            ->select('sales.*', 'customers.name as rel_customer_name', 'staff.name as rel_staff_name')
+            ->orderBy('sales.id', 'desc');
+
+        // When a date range or search is requested, return every matching sale
+        // (the 500-row cap would otherwise hide older invoices for busy stores).
+        $from = $request->query('from');
+        $to = $request->query('to');
+        $search = trim((string) $request->query('q', ''));
+        $tz = config('app.timezone');
+        if ($from || $to) {
+            try {
+                if ($from) $query->where('sales.created_at', '>=', \Carbon\Carbon::parse($from)->setTimezone($tz));
+                if ($to) $query->where('sales.created_at', '<=', \Carbon\Carbon::parse($to)->setTimezone($tz));
+            } catch (\Exception $e) {
+                return response()->json(['message' => 'Invalid date range'], 422);
+            }
+        }
+        if ($search !== '') {
+            // Same rule as the page's own filter: invoice number, or the displayed
+            // customer name (linked customer, else typed name, else "Walk-in Customer").
+            $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $search) . '%';
+            $matchesWalkIn = stripos('Walk-in Customer', $search) !== false;
+            $query->where(function ($w) use ($like, $matchesWalkIn) {
+                $w->where('sales.invoice_number', 'like', $like)
+                  ->orWhere('customers.name', 'like', $like)
+                  ->orWhere(function ($x) use ($like) {
+                      $x->whereNull('customers.id')->where('sales.customer_name', 'like', $like);
+                  });
+                if ($matchesWalkIn) {
+                    $w->orWhere(function ($x) {
+                        $x->whereNull('customers.id')->where(function ($y) {
+                            $y->whereNull('sales.customer_name')->orWhere('sales.customer_name', '');
+                        });
+                    });
+                }
+            });
+        }
+        if (!$from && !$to && $search === '') {
+            $query->limit(500);
+        }
+
+        $sales = $query->toBase()->get();
+
+        // Load all items for these sales in a few queries, grouped by sale.
+        $itemsBySale = [];
+        foreach (array_chunk($sales->pluck('id')->all(), 2000) as $saleIds) {
+            // Deleted medicines keep their name on old invoices; medicines from
+            // another store are never exposed.
+            $rows = \DB::table('sale_items')
+                ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
+                ->leftJoin('medicines', function ($join) {
+                    $join->on('medicines.id', '=', 'sale_items.medicine_id')
+                         ->on('medicines.user_id', '=', 'sales.user_id');
+                })
+                ->whereIn('sale_items.sale_id', $saleIds)
+                ->orderBy('sale_items.id')
+                ->get(['sale_items.sale_id', 'sale_items.medicine_id', 'sale_items.unit_price', 'sale_items.quantity',
+                       'sale_items.subtotal', 'sale_items.dosage', 'medicines.name as medicine_name']);
+            foreach ($rows as $item) {
+                $itemsBySale[$item->sale_id][] = [
                     'medicine_id' => $item->medicine_id,
-                    'name' => $item->medicine ? $item->medicine->name : 'Unknown Medicine',
+                    'name' => $item->medicine_name ?? 'Unknown Medicine',
                     'price' => $item->unit_price,
                     'qty' => $item->quantity,
                     'sub' => $item->subtotal,
                     'dosage' => $item->dosage
                 ];
-            });
-            
+            }
+        }
+
+        // Plain DateTime with reused zones is ~10x faster than Carbon::parse per row.
+        $appTz = new \DateTimeZone($tz);
+        $utc = new \DateTimeZone('UTC');
+
+        $formatted = $sales->map(function ($sale) use ($itemsBySale, $appTz, $utc) {
             $discAmt = $sale->subtotal * ($sale->discount_percent / 100);
             $taxAmt = ($sale->subtotal - $discAmt) * ($sale->tax_percent / 100);
-            
+
             return [
                 'id' => $sale->invoice_number,
                 'custId' => $sale->customer_id,
-                'custName' => $sale->customer ? $sale->customer->name : (!empty($sale->customer_name) ? $sale->customer_name : 'Walk-in Customer'),
-                'items' => $items,
+                'custName' => $sale->rel_customer_name ?? (!empty($sale->customer_name) ? $sale->customer_name : 'Walk-in Customer'),
+                'items' => $itemsBySale[$sale->id] ?? [],
                 'subtotal' => (float)$sale->subtotal,
                 'discount' => (float)$sale->discount_percent,
                 'tax' => (float)$sale->tax_percent,
@@ -47,12 +113,12 @@ class SaleController extends Controller
                 'status' => $sale->status,
                 'profit' => (float)$sale->profit,
                 'notes' => $sale->notes,
-                'date' => $sale->created_at->toISOString(),
-                'cashier' => $sale->staff ? $sale->staff->name : 'Admin',
+                'date' => (new \DateTime($sale->created_at, $appTz))->setTimezone($utc)->format('Y-m-d\TH:i:s.u\Z'),
+                'cashier' => $sale->rel_staff_name ?? 'Admin',
                 'fbr_invoice_number' => $sale->fbr_invoice_number
             ];
         });
-        
+
         return response()->json($formatted);
     }
     public function refund(Request $request, $id) {

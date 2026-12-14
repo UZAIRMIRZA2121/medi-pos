@@ -179,11 +179,11 @@ async function syncData() {
         if (document.getElementById('page-suppliers')) renderSuppliers();
         if (document.getElementById('page-customers')) renderCustomers();
         if (document.getElementById('page-alerts')) renderAlerts();
-        if (document.getElementById('page-sales')) renderSales();
-        if (document.getElementById('page-invoices')) renderInvoices();
+        if (document.getElementById('page-sales')) loadSalesRange();
+        if (document.getElementById('page-invoices')) loadInvoiceRange();
         if (document.getElementById('page-pos')) renderPOS();
         if (document.getElementById('page-staff')) renderStaff();
-        
+
         initialSyncComplete = true;
 
     } catch(e) {
@@ -806,9 +806,123 @@ function setInvoiceDateRange(type) {
   if (document.getElementById('invoiceStartDate')) {
     document.getElementById('invoiceStartDate').value = formatYMD(start);
     document.getElementById('invoiceEndDate').value = formatYMD(end);
-    renderInvoices();
+    invoicesCurrentPage = 1;
+    loadInvoiceRange();
   }
 }
+
+// ---- Shared helpers for the Sales History and Invoice History pages ----
+
+// /api/sales without a range only returns the latest 500 invoices, so fetch the
+// selected range from the server and merge it into the in-memory invoice list.
+// (Memory only: serialising thousands of invoices into localStorage blocks the
+// page and usually exceeds the browser's quota anyway.)
+async function fetchInvoiceRange(fromDate, toDate) {
+  const params = new URLSearchParams();
+  if (fromDate) params.set('from', fromDate.toISOString());
+  if (toDate) params.set('to', toDate.toISOString());
+  mergeInvoices(await api('/api/sales?' + params.toString()));
+}
+
+function mergeInvoices(newInvoices) {
+  const byId = new Map((store.get('invoices') || []).map(i => [i.id, i]));
+  newInvoices.forEach(i => byId.set(i.id, i));
+  memoryStore['mp_invoices'] = Array.from(byId.values());
+}
+
+// "2026-09-01" from an <input type="date"> as local midnight (new Date(str) would be UTC).
+function parseLocalDate(str, endOfDay = false) {
+  if (!str) return null;
+  const [y, m, d] = str.split('-').map(Number);
+  return endOfDay ? new Date(y, m - 1, d, 23, 59, 59, 999) : new Date(y, m - 1, d, 0, 0, 0, 0);
+}
+
+// Prev / 1 … 3 4 5 … N / Next buttons. onPage is the name of a global function taking a page number.
+function buildPaginationHtml(current, totalPages, onPage) {
+  if (totalPages <= 1) return '';
+  const btn = (page, label, active = false) =>
+    `<button class="btn btn-sm ${active ? 'btn-primary' : 'btn-outline-primary'}" onclick="${onPage}(${page})">${label}</button>`;
+  const dots = '<span style="padding: 5px;">...</span>';
+  let html = `<button class="btn btn-sm ${current === 1 ? 'btn-outline-gray' : 'btn-outline-primary'}" ${current === 1 ? 'disabled' : ''} onclick="${onPage}(${current - 1})">Prev</button>`;
+  const startPage = Math.max(1, current - 2);
+  const endPage = Math.min(totalPages, current + 2);
+  if (startPage > 1) { html += btn(1, 1); if (startPage > 2) html += dots; }
+  for (let p = startPage; p <= endPage; p++) html += btn(p, p, p === current);
+  if (endPage < totalPages) { if (endPage < totalPages - 1) html += dots; html += btn(totalPages, totalPages); }
+  html += `<button class="btn btn-sm ${current === totalPages ? 'btn-outline-gray' : 'btn-outline-primary'}" ${current === totalPages ? 'disabled' : ''} onclick="${onPage}(${current + 1})">Next</button>`;
+  return html;
+}
+
+// After a refund, reload whichever invoice list is on screen (keeps the selected range).
+function refreshInvoicePages() {
+  if (document.getElementById('page-invoices')) loadInvoiceRange();
+  if (document.getElementById('page-sales')) loadSalesRange();
+}
+
+let invoicesCurrentPage = 1;
+let invoiceRangeReqId = 0;
+
+function goToInvoicesPage(page) {
+  invoicesCurrentPage = page;
+  renderInvoices();
+}
+
+async function loadInvoiceRange() {
+  if (!document.getElementById('invoicesTbody')) return;
+  const startStr = document.getElementById('invoiceStartDate')?.value;
+  const endStr = document.getElementById('invoiceEndDate')?.value;
+  renderInvoices();
+  if (!startStr && !endStr) return;
+
+  const reqId = ++invoiceRangeReqId;
+  try {
+    await fetchInvoiceRange(parseLocalDate(startStr), parseLocalDate(endStr, true));
+    if (reqId !== invoiceRangeReqId) return; // a newer range was requested
+    renderInvoices();
+  } catch (e) {
+    console.error('Failed to load invoices for range', e);
+    toast('Could not load invoices for the selected dates: ' + (e.message || e), 'danger');
+  }
+}
+
+// With no dates selected only the latest 500 invoices are loaded, so a search
+// also asks the server to look through every invoice (after a short typing pause).
+// With dates selected the whole range is already loaded, so it filters locally.
+function createAllInvoiceSearch({ searchId, startId, endId, render, allLoaded = () => false }) {
+  const state = { pending: false };
+  let timer = null;
+  let reqId = 0;
+  state.onInput = () => {
+    clearTimeout(timer);
+    reqId++; // ignore any search still in flight
+    const q = (document.getElementById(searchId)?.value || '').trim();
+    const hasDates = document.getElementById(startId)?.value || document.getElementById(endId)?.value;
+    state.pending = !hasDates && !allLoaded() && q.length >= 2;
+    render();
+    if (!state.pending) return;
+
+    timer = setTimeout(async () => {
+      const myReq = ++reqId;
+      try {
+        const results = await api('/api/sales?q=' + encodeURIComponent(q));
+        if (myReq !== reqId) return; // the search text changed meanwhile
+        mergeInvoices(results);
+      } catch (e) {
+        if (myReq !== reqId) return;
+        console.error('Invoice search failed', e);
+        toast('Could not search all invoices: ' + (e.message || e), 'danger');
+      }
+      state.pending = false;
+      render();
+    }, 350);
+  };
+  return state;
+}
+
+const invoicePageSearch = createAllInvoiceSearch({ searchId: 'invoiceSearch', startId: 'invoiceStartDate', endId: 'invoiceEndDate', render: () => renderInvoices() });
+const salesPageSearch = createAllInvoiceSearch({ searchId: 'salesSearch', startId: 'salesStartDate', endId: 'salesEndDate', render: () => renderSales(), allLoaded: () => salesAllTime });
+function onInvoiceSearchInput() { invoicePageSearch.onInput(); }
+function onSalesSearchInput() { salesPageSearch.onInput(); }
 
 let currentInvoiceFilter = 'all';
 
@@ -826,19 +940,19 @@ function setInvoiceFilter(status) {
     activeBtn.classList.remove('btn-outline');
     activeBtn.classList.add('btn-primary');
   }
-  
+
+  invoicesCurrentPage = 1;
   renderInvoices();
 }
 
 function renderInvoices() {
+  if (!document.getElementById('invoicesTbody')) return;
   const q = (document.getElementById('invoiceSearch')?.value || '').toLowerCase();
   const startStr = document.getElementById('invoiceStartDate')?.value;
   const endStr = document.getElementById('invoiceEndDate')?.value;
-  
-  const startD = startStr ? new Date(startStr) : null;
-  if (startD) startD.setHours(0, 0, 0, 0);
-  const endD = endStr ? new Date(endStr) : null;
-  if (endD) endD.setHours(23, 59, 59, 999);
+
+  const startD = parseLocalDate(startStr);
+  const endD = parseLocalDate(endStr, true);
 
   const list = store.get('invoices').filter(i => {
     const iDate = new Date(i.date);
@@ -862,8 +976,18 @@ function renderInvoices() {
     return matchDate && matchText && matchFilter;
   }).sort((a, b) => new Date(b.date) - new Date(a.date));
 
-  document.getElementById('invoicesTbody').innerHTML = list.length ?
-    list.map(i => {
+  const perPageSelect = document.getElementById('invoicesPerPage');
+  const perPage = perPageSelect ? parseInt(perPageSelect.value) : 25;
+  const totalPages = Math.ceil(list.length / perPage);
+  if (invoicesCurrentPage > totalPages) invoicesCurrentPage = Math.max(1, totalPages);
+  if (invoicesCurrentPage < 1) invoicesCurrentPage = 1;
+  const pageList = list.slice((invoicesCurrentPage - 1) * perPage, invoicesCurrentPage * perPage);
+
+  const paginationContainer = document.getElementById('invoicesPagination');
+  if (paginationContainer) paginationContainer.innerHTML = buildPaginationHtml(invoicesCurrentPage, totalPages, 'goToInvoicesPage');
+
+  document.getElementById('invoicesTbody').innerHTML = pageList.length ?
+    pageList.map(i => {
       let statusBadge = '';
       if (i.status === 'refunded' || i.items.length === 0 || parseFloat(i.grand) === 0) {
           statusBadge = '<span class="badge badge-gray" style="background:#475569;color:white;">Refunded</span>';
@@ -897,7 +1021,7 @@ function renderInvoices() {
       </td>
     </tr>`;
     }).join('') :
-    '<tr><td colspan="10" class="empty-cell">No invoices found</td></tr>';
+    `<tr><td colspan="10" class="empty-cell">${invoicePageSearch.pending ? 'Searching all invoices...' : 'No invoices found'}</td></tr>`;
 }
 
 function viewInvoice(invId) {
@@ -910,7 +1034,8 @@ async function loadInvoiceToPOS(invId, isEditMode = false) {
     toast('Loading invoice to POS...', 'info');
     const response = await fetch('/api/sales');
     const sales = await response.json();
-    const invoice = sales.find(s => s.id == invId);
+    // /api/sales returns only the latest 500; older invoices come from the loaded date range.
+    const invoice = sales.find(s => s.id == invId) || store.get('invoices').find(s => s.id == invId);
     if (!invoice) {
       toast('Invoice not found', 'error');
       return;
@@ -1085,7 +1210,7 @@ async function saveRefundChanges() {
           document.getElementById('refundModal').classList.add('hidden');
           api('/api/sales').then(res => {
             store.set('invoices', res);
-            renderInvoices();
+            refreshInvoicePages();
           });
         } else {
           toast(data.message || 'Refund failed', 'error');
@@ -1125,7 +1250,7 @@ async function completeFullRefund() {
           document.getElementById('refundModal').classList.add('hidden');
           api('/api/sales').then(res => {
             store.set('invoices', res);
-            renderInvoices();
+            refreshInvoicePages();
           });
         } else {
           toast(data.message || 'Refund failed', 'error');
@@ -1203,16 +1328,37 @@ function goToSalesPage(page) {
   renderSales();
 }
 
+// "All Time": no dates, but load every invoice instead of only the latest 500.
+let salesAllTime = false;
+function setSalesAllTime(on) {
+  salesAllTime = on;
+  const btn = document.getElementById('salesAllTimeBtn');
+  if (btn) {
+    btn.classList.toggle('btn-primary', on);
+    btn.classList.toggle('btn-outline', !on);
+  }
+}
+
 function setSalesDateRange(type) {
+  if (type === 'allTime') {
+    document.getElementById('salesStartDate').value = '';
+    document.getElementById('salesEndDate').value = '';
+    setSalesAllTime(true);
+    salesCurrentPage = 1;
+    loadSalesRange();
+    return;
+  }
+  setSalesAllTime(false);
   const d = new Date();
   let start, end;
   if (type === 'today') {
     start = new Date(); start.setHours(0,0,0,0);
     end = new Date(); end.setHours(23,59,59,999);
   } else if (type === 'thisWeek') {
-    const day = d.getDay() || 7; 
-    start = new Date(d.getFullYear(), d.getMonth(), d.getDate() - day + 1); start.setHours(0,0,0,0);
-    end = new Date(d.getFullYear(), d.getMonth(), start.getDate() + 6); end.setHours(23,59,59,999);
+    // Week runs Saturday to Friday (getDay: Sat=6 -> 0 days back, Sun=0 -> 1, ..., Fri=5 -> 6)
+    const daysSinceSaturday = (d.getDay() + 1) % 7;
+    start = new Date(d.getFullYear(), d.getMonth(), d.getDate() - daysSinceSaturday); start.setHours(0,0,0,0);
+    end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6); end.setHours(23,59,59,999);
   } else if (type === 'thisMonth') {
     start = new Date(d.getFullYear(), d.getMonth(), 1); start.setHours(0,0,0,0);
     end = new Date(d.getFullYear(), d.getMonth() + 1, 0); end.setHours(23,59,59,999);
@@ -1234,7 +1380,33 @@ function setSalesDateRange(type) {
     document.getElementById('salesStartDate').value = formatYMDHM(start);
     document.getElementById('salesEndDate').value = formatYMDHM(end);
     salesCurrentPage = 1;
+    loadSalesRange();
+  }
+}
+
+let salesRangeReqId = 0;
+async function loadSalesRange() {
+  if (!document.getElementById('salesTbody')) return;
+  const startStr = document.getElementById('salesStartDate')?.value;
+  const endStr = document.getElementById('salesEndDate')?.value;
+  if (startStr || endStr) setSalesAllTime(false); // a date was picked by hand
+  renderSales();
+  if (!startStr && !endStr && !salesAllTime) return;
+
+  const reqId = ++salesRangeReqId;
+  try {
+    if (salesAllTime) {
+      toast('Loading all sales...', 'info');
+      await fetchInvoiceRange(new Date(0), null); // from 1970: every invoice
+    } else {
+      // datetime-local values ("2026-09-01T00:00") are parsed as local time.
+      await fetchInvoiceRange(startStr ? new Date(startStr) : null, endStr ? new Date(endStr) : null);
+    }
+    if (reqId !== salesRangeReqId) return; // a newer range was requested
     renderSales();
+  } catch (e) {
+    console.error('Failed to load sales for range', e);
+    toast('Could not load sales for the selected dates: ' + (e.message || e), 'danger');
   }
 }
 
@@ -1382,37 +1554,11 @@ function renderSales() {
         </tr>`;
       }
     }).join('') :
-    '<tr><td colspan="12" class="empty-cell">No records found</td></tr>';
+    `<tr><td colspan="12" class="empty-cell">${salesPageSearch.pending ? 'Searching all invoices...' : 'No records found'}</td></tr>`;
 
   const paginationContainer = document.getElementById('salesPagination');
   if (paginationContainer) {
-      if (totalPages > 1) {
-          let html = '';
-          html += `<button class="btn btn-sm ${salesCurrentPage === 1 ? 'btn-outline-gray' : 'btn-outline-primary'}" ${salesCurrentPage === 1 ? 'disabled' : ''} onclick="goToSalesPage(${salesCurrentPage - 1})">Prev</button>`;
-          
-          let startPage = Math.max(1, salesCurrentPage - 2);
-          let endPage = Math.min(totalPages, salesCurrentPage + 2);
-          
-          if (startPage > 1) {
-              html += `<button class="btn btn-sm btn-outline-primary" onclick="goToSalesPage(1)">1</button>`;
-              if (startPage > 2) html += `<span style="padding: 5px;">...</span>`;
-          }
-          
-          for (let i = startPage; i <= endPage; i++) {
-              html += `<button class="btn btn-sm ${i === salesCurrentPage ? 'btn-primary' : 'btn-outline-primary'}" onclick="goToSalesPage(${i})">${i}</button>`;
-          }
-          
-          if (endPage < totalPages) {
-              if (endPage < totalPages - 1) html += `<span style="padding: 5px;">...</span>`;
-              html += `<button class="btn btn-sm btn-outline-primary" onclick="goToSalesPage(${totalPages})">${totalPages}</button>`;
-          }
-          
-          html += `<button class="btn btn-sm ${salesCurrentPage === totalPages ? 'btn-outline-gray' : 'btn-outline-primary'}" ${salesCurrentPage === totalPages ? 'disabled' : ''} onclick="goToSalesPage(${salesCurrentPage + 1})">Next</button>`;
-          
-          paginationContainer.innerHTML = html;
-      } else {
-          paginationContainer.innerHTML = '';
-      }
+      paginationContainer.innerHTML = buildPaginationHtml(salesCurrentPage, totalPages, 'goToSalesPage');
   }
 }
 
