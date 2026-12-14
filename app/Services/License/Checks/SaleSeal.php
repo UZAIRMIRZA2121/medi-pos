@@ -6,7 +6,6 @@ use App\Services\License\LicenseCrypto;
 use App\Services\License\LicenseException;
 use App\Services\License\LicenseManager;
 use App\Services\License\LicenseStatus;
-use App\Services\License\PublicKey;
 
 /**
  * Sale save check: re-reads and verifies the license file itself instead of
@@ -21,7 +20,7 @@ final class SaleSeal
             return;
         }
         $raw = @file_get_contents($manager->licensePath());
-        $decoded = LicenseCrypto::decodeLicense($raw === false ? '' : $raw, PublicKey::bytes());
+        $decoded = LicenseManager::decodeTrusted($raw === false ? '' : $raw);
         $payload = $decoded[1];
         if ($decoded[0] !== 'ok') {
             throw new LicenseException($decoded[0] === 'bad_signature' ? LicenseStatus::BAD_SIGNATURE : LicenseStatus::MISSING);

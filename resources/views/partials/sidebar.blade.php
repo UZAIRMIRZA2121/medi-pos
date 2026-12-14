@@ -75,6 +75,14 @@
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
             <span>Payments</span>
         </a>
+        <a href="{{ route('admin.licenses.index') }}" class="nav-item {{ request()->routeIs('admin.licenses.*') ? 'active' : '' }}">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span>Licenses</span>
+            @php($pendingLicenses = \Illuminate\Support\Facades\Schema::hasTable('license_requests') ? \App\Models\LicenseRequest::where('status', 'pending')->count() : 0)
+            @if($pendingLicenses)
+                <span style="margin-left:auto; background:#ef4444; color:#fff; border-radius:10px; padding:0 7px; font-size:11px;">{{ $pendingLicenses }}</span>
+            @endif
+        </a>
         <a href="{{ route('admin.packages.index') }}" class="nav-item {{ request()->routeIs('admin.packages.*') ? 'active' : '' }}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
         Packages

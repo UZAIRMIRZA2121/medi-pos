@@ -19,6 +19,11 @@
     button.secondary { background: #e5e7eb; color: #111827; }
     textarea { width: 100%; box-sizing: border-box; min-height: 120px; font-family: Consolas, monospace; font-size: 12px; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; }
     label { font-weight: 600; font-size: 14px; display: block; margin: 14px 0 6px; }
+    input[type=text], input[type=tel] { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+    .box { border: 1px solid #e5e7eb; border-radius: 8px; padding: 4px 16px 16px; margin: 18px 0; }
+    .box h2 { font-size: 16px; margin: 14px 0 2px; }
+    details summary { cursor: pointer; font-weight: 600; font-size: 14px; margin-top: 8px; }
     table { font-size: 14px; border-collapse: collapse; margin-top: 8px; }
     td { padding: 3px 12px 3px 0; }
 </style>
@@ -58,6 +63,44 @@
         </table>
     @endif
 
+    @if (!$status->ok() || $licenseRequest)
+    <div class="box">
+        <h2>1. Online license mangwayein</h2>
+        @if ($licenseRequest && ($licenseRequest['status'] ?? '') === 'pending')
+            <div class="status info">
+                <strong>{{ $licenseRequest['shop_name'] }}</strong> ki request admin ke paas hai
+                (bheji: {{ date('d M Y H:i', (int) $licenseRequest['sent_at']) }}).
+                Approve hote hi license khud lag jayega. Yeh page khula rakhein ya "Check karein" dabayein.
+            </div>
+            <div style="display:flex; gap:8px;">
+                <form method="POST" action="{{ route('license.fetch') }}">@csrf<button type="submit">Check karein</button></form>
+                <form method="POST" action="{{ route('license.request.cancel') }}">@csrf<button type="submit" class="secondary">Nayi request bhejein</button></form>
+            </div>
+            <script>setTimeout(function () { location.reload(); }, 30000);</script>
+        @else
+            @if ($licenseRequest && in_array($licenseRequest['status'] ?? '', ['rejected', 'invalid'], true))
+                <div class="status bad">Pichli request: {{ ($licenseRequest['status'] ?? '') === 'rejected' ? 'mana kar di gayi.' : 'license nahi laga.' }}
+                    {{ $licenseRequest['message'] ?? '' }}</div>
+            @endif
+            <div class="muted">Dukaan ki tafseel bhejein. MediPOS admin approve karega aur license is PC par khud lag jayega (internet zaroori).</div>
+            <form method="POST" action="{{ route('license.request') }}">
+                @csrf
+                <div class="grid">
+                    <div><label for="shop_name">Dukaan ka naam *</label><input type="text" id="shop_name" name="shop_name" value="{{ old('shop_name', $licenseRequest['shop_name'] ?? '') }}" required maxlength="120"></div>
+                    <div><label for="phone">Phone / WhatsApp *</label><input type="tel" id="phone" name="phone" value="{{ old('phone', $licenseRequest['phone'] ?? '') }}" required maxlength="32"></div>
+                    <div><label for="contact_name">Aap ka naam</label><input type="text" id="contact_name" name="contact_name" value="{{ old('contact_name') }}" maxlength="120"></div>
+                    <div><label for="city">Shehar</label><input type="text" id="city" name="city" value="{{ old('city') }}" maxlength="100"></div>
+                </div>
+                <label for="note">Note (optional)</label>
+                <input type="text" id="note" name="note" value="{{ old('note') }}" maxlength="1000">
+                <div style="margin-top:14px;"><button type="submit">Request bhejein</button></div>
+            </form>
+        @endif
+    </div>
+    @endif
+
+    <details @if ($status->ok() || $errors->has('license_file') || old('license_text')) open @endif>
+    <summary>{{ $status->ok() ? 'License file lagayein' : '2. Ya license file (.lic) lagayein' }}</summary>
     <form method="POST" action="{{ route('license.activate') }}" enctype="multipart/form-data">
         @csrf
         <label for="license_file">License file (.lic) upload karein</label>
@@ -71,6 +114,7 @@
             @endif
         </div>
     </form>
+    </details>
 
     @if ($payload && !empty($payload['check_url']))
         <form method="POST" action="{{ route('license.check') }}" style="margin-top:14px;">

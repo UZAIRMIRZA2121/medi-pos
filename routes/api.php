@@ -53,3 +53,7 @@ Route::get('/updater/download', function (Illuminate\Http\Request $request) {
     
     return response()->download($path);
 });
+
+// License requests from client PCs (live server only; 404 on client builds).
+Route::post('/license/request', [\App\Http\Controllers\Api\LicenseRequestController::class, 'store'])->middleware('throttle:10,1');
+Route::post('/license/request-status', [\App\Http\Controllers\Api\LicenseRequestController::class, 'status'])->middleware('throttle:30,1');

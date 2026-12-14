@@ -5,6 +5,10 @@
  *
  * Usage (from the project root):
  *   php tools/license-generator/license.php keygen [--patch] [--force]
+ *   php tools/license-generator/license.php keygen-issuer [--patch] [--force]
+ *         Online issuer key for the live server's admin panel. Writes
+ *         %USERPROFILE%\.medipos-license\issuer.key: upload that file to the
+ *         live server OUTSIDE public_html and set LICENSE_ISSUER_KEY in its .env.
  *   php tools/license-generator/license.php issue --machine=XXXXX-XXXXX-XXXXX-XXXXX
  *         --customer-name="Al Shifa Pharmacy" --customer-code=ALSHIFA01
  *         [--store-user-id=12] [--days=365 | --expires=2027-12-31 | --expires=never]
@@ -83,17 +87,17 @@ function public_key_file()
     return __DIR__ . '/../../app/Services/License/PublicKey.php';
 }
 
-function patch_public_key($publicKey)
+function patch_public_key($publicKey, $const = 'PARTS', $marker = 'license-public-key')
 {
     $file = public_key_file();
     $src = file_get_contents($file);
     $b64 = base64_encode($publicKey);
     $parts = str_split($b64, 11);
-    $const = '    const PARTS = array(' . implode(', ', array_map(function ($p) {
+    $const = '    const ' . $const . ' = array(' . implode(', ', array_map(function ($p) {
         return "'" . $p . "'";
     }, $parts)) . ');';
     $new = preg_replace(
-        '#(// @license-public-key-start\R).*?(\R\s*// @license-public-key-end)#s',
+        '#(// @' . $marker . '-start\R).*?(\R\s*// @' . $marker . '-end)#s',
         '${1}' . str_replace('$', '\$', $const) . '${2}',
         $src,
         1,
@@ -135,6 +139,29 @@ switch ($command) {
             echo "Patched app/Services/License/PublicKey.php with the new public key.\n";
         } else {
             echo "Run again with --patch (or copy the public key into PublicKey.php) so the app trusts it.\n";
+        }
+        exit(0);
+
+    case 'keygen-issuer':
+        $path = (!empty($opts['key']) && $opts['key'] !== true) ? $opts['key']
+            : (getenv('MEDIPOS_ISSUER_KEY') ?: home_dir() . DIRECTORY_SEPARATOR . '.medipos-license' . DIRECTORY_SEPARATOR . 'issuer.key');
+        if (is_file($path) && empty($opts['force'])) {
+            fail("{$path} already exists. A new issuer key makes every license issued by the admin panel invalid. Use --force only if you really mean it.");
+        }
+        if (!is_dir(dirname($path))) {
+            mkdir(dirname($path), 0700, true);
+        }
+        $pair = sodium_crypto_sign_keypair();
+        file_put_contents($path, base64_encode(sodium_crypto_sign_secretkey($pair)) . "\n");
+        @chmod($path, 0600);
+        $pk = sodium_crypto_sign_publickey($pair);
+        echo "Issuer key written to: {$path}\n";
+        echo "Upload it to the live server OUTSIDE public_html (e.g. /home/<user>/medipos-license/issuer.key)\n";
+        echo "and set LICENSE_ISSUER_KEY=<that path> in the live .env. Never copy it to a client PC.\n";
+        echo 'Issuer public key (base64): ' . base64_encode($pk) . "\n";
+        if (!empty($opts['patch'])) {
+            patch_public_key($pk, 'ISSUER_PARTS', 'license-issuer-key');
+            echo "Patched app/Services/License/PublicKey.php (ISSUER_PARTS). Deploy it to the live server and rebuild the installer.\n";
         }
         exit(0);
 
@@ -263,6 +290,6 @@ switch ($command) {
         exit(0);
 
     default:
-        echo "Commands: keygen, public-key, issue, inspect, sign-manifest. See the header of this file or docs/LICENSING.md.\n";
+        echo "Commands: keygen, keygen-issuer, public-key, issue, inspect, sign-manifest. See the header of this file or docs/LICENSING.md.\n";
         exit($command === 'help' ? 0 : 1);
 }

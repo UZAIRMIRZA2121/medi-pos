@@ -103,6 +103,12 @@ $pubFromKey = (& $Php (Join-Path $Root 'tools\license-generator\license.php') pu
 $pubInApp = (& $Php -r "require '$($Root.Replace('\','/'))/app/Services/License/PublicKey.php'; echo base64_encode(App\Services\License\PublicKey::bytes());").Trim()
 if ($pubFromKey -ne $pubInApp) { Fail "PublicKey.php does not match $KeyPath. Run: php tools\license-generator\license.php public-key --patch" }
 
+# Online issuer key (admin panel approvals). Without it clients can only use .lic files from the owner PC.
+$issuerInApp = (& $Php -r "require '$($Root.Replace('\','/'))/app/Services/License/PublicKey.php'; echo strlen(App\Services\License\PublicKey::issuerBytes());").Trim()
+if ($issuerInApp -ne '32') {
+    Write-Warning "PublicKey.php has no online issuer key: licenses approved in the admin panel will not work on this build. Run: php tools\license-generator\license.php keygen-issuer --patch"
+}
+
 if (-not $YakProPath) { $YakProPath = Join-Path $Root 'tools\yakpro-po\yakpro-po.php' }
 if (-not (Test-Path $YakProPath)) {
     $yakDir = Split-Path $YakProPath -Parent

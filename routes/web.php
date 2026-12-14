@@ -17,6 +17,9 @@ use App\Http\Controllers\StaffAuthController;
 Route::get('/license', [App\Http\Controllers\LicenseController::class, 'show'])->name('license.show');
 Route::post('/license/activate', [App\Http\Controllers\LicenseController::class, 'activate'])->name('license.activate')->middleware('throttle:10,1');
 Route::post('/license/check', [App\Http\Controllers\LicenseController::class, 'checkOnline'])->name('license.check')->middleware('throttle:6,1');
+Route::post('/license/request', [App\Http\Controllers\LicenseController::class, 'requestLicense'])->name('license.request')->middleware('throttle:5,1');
+Route::post('/license/fetch', [App\Http\Controllers\LicenseController::class, 'fetchLicense'])->name('license.fetch')->middleware('throttle:10,1');
+Route::post('/license/request/cancel', [App\Http\Controllers\LicenseController::class, 'cancelRequest'])->name('license.request.cancel');
 
 // Restore a backup from the login page: only on a desktop (SQLite) install with no users yet.
 Route::post('/backup/restore-offline', [App\Http\Controllers\BackupController::class, 'restoreOffline'])->name('backup.restore-offline')->middleware('throttle:5,1');
@@ -280,6 +283,16 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 
     Route::get('/wallets', [App\Http\Controllers\Admin\SellerWalletController::class, 'index'])->name('wallets.index');
     Route::post('/wallets/{wallet}/mark-paid', [App\Http\Controllers\Admin\SellerWalletController::class, 'markAsPaid'])->name('wallets.mark-paid');
+
+    // Client licenses: requests from client PCs, issued licenses, online check-ins
+    Route::get('/licenses', [App\Http\Controllers\Admin\LicenseAdminController::class, 'index'])->name('licenses.index');
+    Route::post('/licenses/issue', [App\Http\Controllers\Admin\LicenseAdminController::class, 'issue'])->name('licenses.issue');
+    Route::post('/licenses/seen', [App\Http\Controllers\Admin\LicenseAdminController::class, 'toggleSeen'])->name('licenses.seen');
+    Route::post('/licenses/requests/{licenseRequest}/approve', [App\Http\Controllers\Admin\LicenseAdminController::class, 'approve'])->name('licenses.approve');
+    Route::post('/licenses/requests/{licenseRequest}/reject', [App\Http\Controllers\Admin\LicenseAdminController::class, 'reject'])->name('licenses.reject');
+    Route::post('/licenses/{issuedLicense}/revoke', [App\Http\Controllers\Admin\LicenseAdminController::class, 'revoke'])->name('licenses.revoke');
+    Route::post('/licenses/{issuedLicense}/restore', [App\Http\Controllers\Admin\LicenseAdminController::class, 'restore'])->name('licenses.restore');
+    Route::get('/licenses/{issuedLicense}/download', [App\Http\Controllers\Admin\LicenseAdminController::class, 'download'])->name('licenses.download');
 
 });
 

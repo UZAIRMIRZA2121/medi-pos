@@ -97,6 +97,7 @@ class SyncController extends Controller
             'store_user_id' => 'nullable|integer',
             'issued_at' => 'nullable|string|max:40',
             'app_version' => 'nullable|string|max:32',
+            'signer' => 'nullable|string|max:16',
         ]);
         $code = strtoupper($data['customer_code']);
         $machine = $data['machine_id'] ?? 'unknown';
@@ -144,6 +145,28 @@ class SyncController extends Controller
             return response()->json([
                 'license_status' => 'revoked',
                 'message' => $revocation->reason ?: 'License revoked.',
+                'server_time' => $now->toIso8601String(),
+            ]);
+        }
+
+        // Licenses known to this server (admin panel). A license signed with
+        // the online issuer key must be one of them: anything else was not
+        // issued here (e.g. made with a stolen issuer key) and is refused.
+        $issued = \App\Models\IssuedLicense::where('license_id', $data['license_id'])->first();
+        if ($issued && !$issued->isActive()) {
+            return response()->json([
+                'license_status' => 'revoked',
+                'message' => $issued->revoke_reason ?: 'License revoked.',
+                'server_time' => $now->toIso8601String(),
+            ]);
+        }
+        $issuedHere = $issued
+            && strtoupper($issued->customer_code) === $code
+            && \App\Services\License\LicenseCrypto::normalizeMachineId($issued->machine_id) === \App\Services\License\LicenseCrypto::normalizeMachineId($machine);
+        if (($data['signer'] ?? 'master') === 'online' && !$issuedHere) {
+            return response()->json([
+                'license_status' => 'revoked',
+                'message' => 'This license is not registered with MediPOS.',
                 'server_time' => $now->toIso8601String(),
             ]);
         }

@@ -21,6 +21,71 @@ Yeh guide offline clients (jin ke PC par XAMPP ke saath MediPOS install hota hai
 
 ---
 
+## 1A. Asaan tareeqa: Online request + Admin Panel (live server par)
+
+Ab license dene ka asaan tareeqa yeh hai. Command line ya WhatsApp par file bhejne ki zaroorat nahi:
+
+1. Client MediPOS install karta hai. Activation page par **"Online license mangwayein"**
+   mein dukaan ka naam aur phone likh kar **Request bhejein** dabata hai.
+   Request Machine ID ke saath live server par chali jati hai.
+2. Aap live par admin account se login karein: **Admin -> Licenses**.
+   Sidebar mein pending requests ki ginti dikhti hai.
+3. Request ke neeche customer name, customer code, store account (sync ke liye),
+   muddat (1 saal waghera) aur "Offline days" bhar kar **Approve** dabayein.
+   Mana karna ho to wajah likh kar **Reject**.
+4. Client ka activation page har 30 second khud check karta hai, ya woh **Check karein**
+   dabaye. License khud download ho kar lag jata hai.
+5. Baad mein **Issued licenses** mein kisi bhi license ko **Deactivate** ya dobara
+   **Activate** kar sakte hain. Client agle online check par (internet ho to kuch
+   ghanton mein, ya "Check online now" dabane par foran) band ya chalu ho jata hai.
+6. Jis client ke paas internet nahi: us ki Machine ID WhatsApp par lein,
+   **Issue a license by Machine ID** se license banayein, **.lic** download kar ke bhejein.
+
+### Do keys
+| Key | Kahan | Kya karti hai |
+|---|---|---|
+| Master `private.key` | Sirf aap ka PC (`%USERPROFILE%\.medipos-license\`) | Har qisam ka license (offline bhi) aur release build ka integrity manifest sign karti hai |
+| Online `issuer.key` | Live server, `public_html` se **bahar** | Admin panel ke Approve se license sign karti hai |
+
+Online key se bane license par app khud sakht shartein lagati hai, chahe license mein kuch bhi likha ho:
+- online check **sirf** MediPOS ke apne server se hota hai (`.env` badal kar koi naqli server nahi laga sakta);
+- zyada se zyada **14 din** offline chal sakta hai;
+- live server sirf unhi licenses ko "active" kehta hai jo us ke **Issued licenses** mein hain.
+
+Is liye agar kabhi cPanel hack ho kar `issuer.key` chori ho jaye, tab bhi us se bane naqli
+license zyada se zyada 14 din chalenge, phir lock. Aisa ho to: nayi online key banayein
+(neeche), live par lagayein aur naya installer dein. Master key is se mehfooz rehti hai.
+
+### Live server par ek dafa ka setup
+Online key is PC par ban chuki hai: `%USERPROFILE%\.medipos-license\issuer.key`,
+aur us ki public key `app/Services/License/PublicKey.php` (`ISSUER_PARTS`) mein lag chuki hai.
+
+1. cPanel **File Manager** mein home folder (jaise `/home/<user>/`) ke andar, `public_html` se
+   **bahar**, folder `medipos-license` banayein aur `issuer.key` us mein upload karein.
+   Permissions `600`.
+2. Live `.env` mein:
+   ```
+   LICENSE_ISSUER_KEY=/home/<user>/medipos-license/issuer.key
+   ```
+3. cPanel -> **Select PHP Version** -> Extensions mein `sodium` on ho.
+4. Code deploy kar ke `php artisan migrate --force` aur `php artisan optimize:clear`.
+5. **Admin -> Licenses** kholein. Upar koi peeli warning na ho to sab theek hai.
+   Warning ho to wahi batati hai ke kya kami hai.
+
+`issuer.key` ka backup bhi `private.key` ke saath USB par rakhein. Nayi online key sirf leak ki
+soorat mein banayein (is se panel se diye gaye saare license band ho jayenge):
+
+```powershell
+php tools\license-generator\license.php keygen-issuer --patch --force
+```
+
+### Purane tareeqe wale license
+Aap ke PC par `license.php issue` se bane license (master key) pehle jaise chalte hain.
+Agar un mein online check ho to woh panel mein **"Seen online, not issued here"** mein
+nazar aate hain, aur wahan se bhi Deactivate ho sakte hain.
+
+---
+
 ## 2. Pehli dafa: keys banana (sirf ek baar)
 
 Private key ban chuki hai aur yahan hai:

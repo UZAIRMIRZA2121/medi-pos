@@ -16,8 +16,10 @@ XAMPP, MySQL, Composer ya koi aur cheez install nahi karni.
 4. MediPOS shortcut kholne par app Edge ki window mein khulti hai (address bar
    ke baghair, bilkul desktop app ki tarah). Edge na ho to Chrome, aur woh bhi na
    ho to default browser.
-5. Pehli dafa license activation page aata hai. Client Machine ID bhejta hai, aap
-   `.lic` file bana kar dete ho (dekhein `docs/LICENSING.md`).
+5. Pehli dafa license activation page aata hai. Client wahin se **online request**
+   bhejta hai, aap live admin panel (**Admin -> Licenses**) mein Approve karte ho aur
+   license khud lag jata hai. Internet na ho to Machine ID le kar panel se `.lic` file
+   bana kar dein (dekhein `docs/LICENSING.md`, section 1A).
 6. **Window band karne par server khud band ho jata hai.** Sync aur backup
    (scheduler) sirf tab chalte hain jab app khuli ho.
 

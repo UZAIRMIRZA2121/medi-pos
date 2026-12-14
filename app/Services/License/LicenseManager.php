@@ -24,6 +24,10 @@ class LicenseManager
     /** Seconds between online checks after a success / after a failed attempt. */
     const ONLINE_INTERVAL = 21600;
     const ONLINE_RETRY = 1800;
+    /** Longest time a license signed by the online issuer key may stay offline. */
+    const ONLINE_MAX_GRACE_DAYS = 14;
+    const SIGNER_MASTER = 'master';
+    const SIGNER_ONLINE = 'online';
 
     private $machine;
     private $memo = null;
@@ -149,7 +153,7 @@ class LicenseManager
      */
     public function install($text)
     {
-        list($result, $payload) = LicenseCrypto::decodeLicense($text, PublicKey::bytes());
+        list($result, $payload) = self::decodeTrusted($text);
         if ($result !== 'ok') {
             return new LicenseStatus($result === 'bad_signature' ? LicenseStatus::BAD_SIGNATURE : LicenseStatus::MALFORMED);
         }
@@ -218,6 +222,7 @@ class LicenseManager
                 'issued_at' => $payload['issued_at'] ?? null,
                 'machine_id' => $this->machineId(),
                 'app_version' => config('app.version', env('APP_VERSION')),
+                'signer' => $payload['_signer'] ?? self::SIGNER_MASTER,
             ));
         } catch (\Throwable $e) {
             return 'failed';
@@ -261,7 +266,7 @@ class LicenseManager
         if ($text === false || trim($text) === '') {
             return new LicenseStatus(LicenseStatus::MISSING);
         }
-        list($result, $payload) = LicenseCrypto::decodeLicense($text, PublicKey::bytes());
+        list($result, $payload) = self::decodeTrusted($text);
         if ($result === 'bad_signature') {
             return new LicenseStatus(LicenseStatus::BAD_SIGNATURE);
         }
@@ -314,6 +319,42 @@ class LicenseManager
         return new LicenseStatus(LicenseStatus::OK, $payload);
     }
 
+    /**
+     * Verify a license with the master key, then the online issuer key.
+     *
+     * A license signed by the online issuer key (live server, admin approval)
+     * always checks online with MediPOS's own server and may stay offline for
+     * at most ONLINE_MAX_GRACE_DAYS, whatever its payload says. So even a
+     * stolen issuer key only makes licenses the server can refuse ("not
+     * registered") and that lock within days.
+     *
+     * @return array{0: string, 1: array|null} like LicenseCrypto::decodeLicense,
+     *               with payload['_signer'] = 'master' or 'online'
+     */
+    public static function decodeTrusted($text)
+    {
+        list($result, $payload) = LicenseCrypto::decodeLicense($text, PublicKey::bytes());
+        if ($result === 'ok') {
+            $payload['_signer'] = self::SIGNER_MASTER;
+
+            return array($result, $payload);
+        }
+        $issuer = PublicKey::issuerBytes();
+        if ($result !== 'bad_signature' || $issuer === '') {
+            return array($result, $payload);
+        }
+        list($result, $payload) = LicenseCrypto::decodeLicense($text, $issuer);
+        if ($result !== 'ok') {
+            return array($result, $payload);
+        }
+        $grace = (int) ($payload['grace_days'] ?? self::ONLINE_MAX_GRACE_DAYS);
+        $payload['grace_days'] = min(max($grace, 1), self::ONLINE_MAX_GRACE_DAYS);
+        $payload['check_url'] = LicenseServer::checkUrl();
+        $payload['_signer'] = self::SIGNER_ONLINE;
+
+        return array($result, $payload);
+    }
+
     /** '' when intact (or no manifest required), otherwise the failing file. */
     public function integrityFailure()
     {
@@ -340,7 +381,7 @@ class LicenseManager
         if ($text === false) {
             return null;
         }
-        list($result, $payload) = LicenseCrypto::decodeLicense($text, PublicKey::bytes());
+        list($result, $payload) = self::decodeTrusted($text);
 
         return ($result === 'ok' && $this->machineMatches($payload)) ? $payload : null;
     }

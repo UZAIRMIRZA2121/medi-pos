@@ -12,6 +12,7 @@ class Integrity
     const REQUIRED = array(
         'app/Services/License/LicenseManager.php',
         'app/Services/License/PublicKey.php',
+        'app/Services/License/LicenseServer.php',
         'app/Services/License/Edition.php',
         'app/Http/Middleware/EnsureLicensed.php',
         'app/Providers/LicenseServiceProvider.php',
