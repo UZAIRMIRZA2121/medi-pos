@@ -160,6 +160,9 @@ Route::middleware(['auth', 'role:store', 'subscription.active'])->group(function
 
     Route::get('/settings/backup/download', [App\Http\Controllers\BackupController::class, 'download'])->name('settings.backup.download')->middleware('privilege:settings_store');
     Route::post('/settings/backup/restore', [App\Http\Controllers\BackupController::class, 'restore'])->name('settings.backup.restore')->middleware('privilege:settings_store');
+    Route::post('/settings/backup/auto', [App\Http\Controllers\BackupController::class, 'saveAuto'])->name('settings.backup.auto')->middleware('privilege:settings_store');
+    Route::post('/settings/backup/now', [App\Http\Controllers\BackupController::class, 'backupNow'])->name('settings.backup.now')->middleware('privilege:settings_store');
+    Route::post('/settings/backup/pick-folder', [App\Http\Controllers\BackupController::class, 'pickFolder'])->name('settings.backup.pick-folder')->middleware('privilege:settings_store');
 });
 
 Route::middleware(['auth', 'subscription.active'])->group(function () {

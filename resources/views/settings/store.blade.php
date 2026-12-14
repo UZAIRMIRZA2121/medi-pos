@@ -1,6 +1,11 @@
 @extends('layouts.app')
 
 @section('content')
+@php
+    // Backup tab: every desktop (SQLite) install, and local development. Hidden on the live server.
+    $showBackupTab = config('app.env') === 'local' || config('database.default') === 'sqlite';
+    $autoBackup = app(\App\Services\Backup\AutoBackup::class);
+@endphp
 <main class="page-content">
   <div class="page" id="page-store-settings">
     
@@ -11,7 +16,12 @@
             <button class="tab-btn" onclick="switchTab('package')" id="btn-package" style="padding: 10px 15px; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; font-weight: 500; color: #64748b; font-size: 14px;">My Package</button>
             @if(config('app.env') === 'local')
             <button class="tab-btn" onclick="switchTab('update')" id="btn-update" style="padding: 10px 15px; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; font-weight: 500; color: #64748b; font-size: 14px;">Software Update</button>
-            <button class="tab-btn" onclick="switchTab('backup')" id="btn-backup" style="padding: 10px 15px; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; font-weight: 500; color: #64748b; font-size: 14px;">Database Backup</button>
+            @endif
+            @if($showBackupTab)
+            <button class="tab-btn" onclick="switchTab('backup')" id="btn-backup" style="padding: 10px 15px; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; font-weight: 500; color: #64748b; font-size: 14px; display: inline-flex; align-items: center; gap: 6px;">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+                Backup
+            </button>
             @endif
         </div>
     </div>
@@ -20,7 +30,7 @@
     <div id="tab-store" class="tab-content" style="display: block;">
         <div class="card" style="max-width: 800px; margin: 0 auto;">
           <div class="card-body" style="padding: 20px;">
-            @if(session('success') && !session('invoice_success'))
+            @if(session('success') && !session('invoice_success') && !session('settings_tab'))
               <div class="alert alert-success" style="padding: 10px; background: #d1fae5; color: #065f46; border-radius: 6px; margin-bottom: 20px;">
                 {{ session('success') }}
               </div>
@@ -191,48 +201,10 @@
         </div>
     </div>
     
+    @if($showBackupTab)
+        @include('settings.partials.backup-tab')
+    @endif
     @if(config('app.env') === 'local')
-    <!-- Backup Settings Tab -->
-    <div id="tab-backup" class="tab-content" style="display: none;">
-        <div class="card" style="max-width: 600px; margin: 0 auto;">
-            <div class="card-header" style="border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 20px;">
-                <h3 style="font-size: 18px; font-weight: 600; color: #1e293b;">Database Backup</h3>
-                <p style="font-size: 13px; color: #64748b; margin-top: 5px;">Download a full .sql or .sqlite backup of your entire database.</p>
-            </div>
-            <div class="card-body" style="padding: 20px;">
-                @if(session('error'))
-                    <div style="background: #fee2e2; color: #b91c1c; padding: 10px; border-radius: 4px; margin-bottom: 15px;">
-                        {{ session('error') }}
-                    </div>
-                @endif
-                <div style="text-align: center; padding: 30px 10px;">
-                    <div style="display: flex; justify-content: center; gap: 40px; flex-wrap: wrap;">
-                        
-                        <!-- Download Section -->
-                        <div style="flex: 1; min-width: 250px; background: #f8fafc; padding: 25px; border-radius: 8px; border: 1px solid #e2e8f0;">
-                            <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="#0066cc" stroke-width="1.5" style="margin-bottom: 15px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                            <br>
-                            <a href="{{ route('settings.backup.download') }}" class="btn btn-primary" style="padding: 10px 20px; font-size: 14px;">Download Full Backup (.sql / .sqlite)</a>
-                            <p style="font-size: 12px; color: #64748b; margin-top: 15px;">Generate a backup file containing your data up to exactly this moment.</p>
-                        </div>
-                        
-                        <!-- Upload Section -->
-                        <div style="flex: 1; min-width: 250px; background: #fef2f2; padding: 25px; border-radius: 8px; border: 1px solid #fca5a5;">
-                            <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="#dc2626" stroke-width="1.5" style="margin-bottom: 15px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                            <br>
-                            <form id="restore-form" action="{{ route('settings.backup.restore') }}" method="POST" enctype="multipart/form-data">
-                                @csrf
-                                <input type="file" name="backup_file" accept=".sql,.sqlite,.db" id="backup_file" style="display: none;" onchange="confirmRestore(this)">
-                                <button type="button" class="btn btn-danger" style="padding: 10px 20px; font-size: 14px;" onclick="document.getElementById('backup_file').click()">Upload & Restore (.sql / .sqlite)</button>
-                            </form>
-                                <p style="font-size: 12px; color: #3b82f6; margin-top: 15px;"><strong>Smart Sync:</strong> Restoring will safely merge data without deleting your existing records.</p>
-                        </div>
-
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
     <!-- Software Update Tab -->
     <div id="tab-update" class="tab-content" style="display: none;">
         <div class="card" style="max-width: 600px; margin: 0 auto;">
@@ -380,7 +352,9 @@
         if (input.files && input.files[0]) {
             Swal.fire({
                 title: 'Smart Sync Confirmation',
-                text: "This will merge your backup data with your current database. Records that are in the backup will be restored to their backed-up state. Records that are NOT in the backup will be kept safe. Do you want to proceed?",
+                text: (/\.sql$/i.test(input.files[0].name) || {{ config('database.default') === 'sqlite' ? 'false' : 'true' }})
+                    ? "This will merge your backup data with your current database. Records that are in the backup will be restored to their backed-up state. Records that are NOT in the backup will be kept safe. Do you want to proceed?"
+                    : "A .sqlite backup REPLACES all current data with the data in the backup file. Do you want to proceed?",
                 icon: 'info',
                 showCancelButton: true,
                 confirmButtonColor: '#3b82f6',
@@ -754,6 +728,9 @@ document.addEventListener('DOMContentLoaded', function() {
 // Optional: check if we should show invoice tab after submit
 @if(session('invoice_success'))
     switchTab('invoice');
+@endif
+@if(session('settings_tab') === 'backup' && $showBackupTab)
+    switchTab('backup');
 @endif
 </script>
 @endsection

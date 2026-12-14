@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Backup\AutoBackup;
 use App\Services\Backup\MysqlDumpImporter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
@@ -13,14 +14,13 @@ class BackupController extends Controller
     public function download()
     {
         if (config('database.default') === 'sqlite') {
-            $dbPath = config('database.connections.sqlite.database');
-            if (File::exists($dbPath)) {
-                $filename = "backup_medipos_" . date('Y-m-d_H-i-s') . ".sqlite";
-                $storagePath = storage_path('app/' . $filename);
-                File::copy($dbPath, $storagePath);
-                return Response::download($storagePath)->deleteFileAfterSend(true);
+            $storagePath = storage_path('app/backup_medipos_' . date('Y-m-d_H-i-s') . '.sqlite');
+            try {
+                AutoBackup::snapshot($storagePath);
+            } catch (\Throwable $e) {
+                return back()->with('error', 'Could not create the backup: ' . $e->getMessage())->with('settings_tab', 'backup');
             }
-            return back()->with('error', 'Could not find SQLite database.');
+            return Response::download($storagePath)->deleteFileAfterSend(true);
         }
 
         $dbName = config('database.connections.mysql.database');
@@ -76,7 +76,7 @@ class BackupController extends Controller
         if (config('database.default') === 'sqlite') {
             [$ok, $message] = $this->restoreIntoSqlite($request->file('backup_file')->getRealPath());
 
-            return back()->with($ok ? 'success' : 'error', $message);
+            return back()->with($ok ? 'success' : 'error', $message)->with('settings_tab', 'backup');
         }
 
         $dbName = config('database.connections.mysql.database');
@@ -149,6 +149,76 @@ class BackupController extends Controller
         }
 
         return back()->with('error', 'Could not sync backup. Make sure mysql is installed and accessible.');
+    }
+
+    /** Store Settings -> Backup: automatic backup interval and folder (desktop app). */
+    public function saveAuto(Request $request, AutoBackup $backup)
+    {
+        abort_unless($backup->supported(), 404);
+        $data = $request->validate([
+            'enabled' => 'nullable|boolean',
+            'interval' => 'required|integer|in:' . implode(',', array_keys(AutoBackup::INTERVALS)),
+            'folder' => 'required|string|max:255',
+            'keep' => 'required|integer|min:1|max:365',
+            'backup_now' => 'nullable|boolean',
+        ]);
+        $folder = rtrim(trim($data['folder']), '\/');
+        if (preg_match('/^[A-Za-z]:$/', $folder)) {
+            $folder .= '\\'; // a whole drive, e.g. a USB stick: D:\
+        }
+        $problem = AutoBackup::folderProblem($folder);
+        if ($problem !== '') {
+            return back()->withInput()->with('error', $problem)->with('settings_tab', 'backup');
+        }
+        $backup->save([
+            'enabled' => (bool) ($data['enabled'] ?? false),
+            'interval' => (int) $data['interval'],
+            'folder' => $folder,
+            'keep' => (int) $data['keep'],
+            'last_error' => null,
+        ]);
+
+        $message = ($data['enabled'] ?? false)
+            ? 'Auto backup saved: every ' . AutoBackup::INTERVALS[(int) $data['interval']] . ', in ' . $folder . '.'
+            : 'Auto backup switched off.';
+
+        // Folder chosen with "Browse...": take the first backup there straight away.
+        if ($request->boolean('backup_now')) {
+            try {
+                $message .= ' First backup saved: ' . $backup->run();
+            } catch (\Throwable $e) {
+                return back()->with('error', 'Settings saved, but the backup failed: ' . $e->getMessage())->with('settings_tab', 'backup');
+            }
+        }
+
+        return back()->with('success', $message)->with('settings_tab', 'backup');
+    }
+
+    /** Store Settings -> Backup -> "Browse...": open the Windows folder dialog on this PC. */
+    public function pickFolder(Request $request, AutoBackup $backup)
+    {
+        abort_unless($backup->supported() && AutoBackup::canPickFolder(), 404);
+        $start = (string) $request->input('current', '');
+        try {
+            $folder = AutoBackup::pickFolder($start !== '' ? $start : $backup->settings()['folder']);
+        } catch (\Throwable $e) {
+            return response()->json(['error' => $e->getMessage()], 500);
+        }
+
+        return response()->json($folder === null ? ['cancelled' => true] : ['folder' => $folder]);
+    }
+
+    /** Store Settings -> Backup: take an automatic-style backup now. */
+    public function backupNow(AutoBackup $backup)
+    {
+        abort_unless($backup->supported(), 404);
+        try {
+            $file = $backup->run();
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Backup failed: ' . $e->getMessage())->with('settings_tab', 'backup');
+        }
+
+        return back()->with('success', 'Backup saved: ' . $file)->with('settings_tab', 'backup');
     }
 
     /**

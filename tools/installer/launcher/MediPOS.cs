@@ -396,6 +396,10 @@ static class Launcher
         string fixedText = SetIni(text, "extension_dir", Path.Combine(phpDir, "ext"));
         fixedText = SetIni(fixedText, "curl.cainfo", ca);
         fixedText = SetIni(fixedText, "openssl.cafile", ca);
+        // OPcache file cache: fallback when Windows ASLR blocks the shared memory cache.
+        string opcacheDir = Path.Combine(AppDir, @"storage\framework\opcache");
+        try { Directory.CreateDirectory(opcacheDir); } catch (Exception ex) { Log("Could not create " + opcacheDir + ": " + ex.Message); }
+        fixedText = SetIni(fixedText, "opcache.file_cache", opcacheDir);
         if (fixedText != text)
         {
             try { File.WriteAllText(ini, fixedText); Log("php.ini paths updated"); }

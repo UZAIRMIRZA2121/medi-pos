@@ -201,7 +201,8 @@ if ($code -ne 0 -or -not (Test-Path $launcherExe)) { Fail "csc could not compile
 # ---------------------------------------------------------------- verify
 Step "Checking the bundled PHP"
 $bundledPhp = Join-Path $PhpOut 'php.exe'
-$iniArgs = @('-d', "extension_dir=$(Join-Path $PhpOut 'ext')")
+# opcache off for this check: PHP from XAMPP running on this PC uses the same build and can make it fail (ASLR).
+$iniArgs = @('-d', "extension_dir=$(Join-Path $PhpOut 'ext')", '-d', 'opcache.enable_cli=0')
 # Start from a clean PATH so a DLL from XAMPP on this PC cannot hide a missing one.
 $savedPath = $env:PATH
 $env:PATH = "$env:WINDIR\System32;$env:WINDIR"
