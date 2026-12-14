@@ -8,12 +8,14 @@ use Illuminate\Http\Request;
 
 /**
  * Activation page: shows this machine's id and accepts a pasted or uploaded
- * .lic file. Reachable while the app is locked.
+ * .lic file. Reachable while the app is locked. Where the license is not
+ * enforced (the live cloud server, development) these pages do not exist.
  */
 class LicenseController extends Controller
 {
     public function show(LicenseManager $manager)
     {
+        abort_unless($manager->enforced(), 404);
         $status = $manager->status();
         $payload = $manager->payload();
 
@@ -33,6 +35,7 @@ class LicenseController extends Controller
 
     public function activate(Request $request, LicenseManager $manager)
     {
+        abort_unless($manager->enforced(), 404);
         $request->validate(array(
             'license_text' => 'nullable|string|max:65535',
             'license_file' => 'nullable|file|max:64',
@@ -56,6 +59,7 @@ class LicenseController extends Controller
 
     public function checkOnline(LicenseManager $manager)
     {
+        abort_unless($manager->enforced(), 404);
         $result = $manager->checkOnline(true);
         $messages = array(
             'active' => 'Online check kamyab: license active hai.',

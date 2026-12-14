@@ -384,6 +384,12 @@ class LicenseTest extends TestCase
         $this->manager()->forget();
         $this->assertSame(LicenseStatus::NOT_ENFORCED, $this->manager()->status()->code);
         $this->get('/login')->assertOk();
+
+        // Live cloud server: the activation pages do not exist there.
+        $this->get(route('license.show'))->assertNotFound();
+        $this->post(route('license.activate'), ['license_text' => $this->makeLicense()])->assertNotFound();
+        $this->post(route('license.check'))->assertNotFound();
+        $this->assertFileDoesNotExist(config('license.path'));
     }
 
     public function test_cloud_license_check_endpoint_reports_revocations()
