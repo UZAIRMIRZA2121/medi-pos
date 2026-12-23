@@ -35,11 +35,6 @@
         
         @yield('content')
         {{ $slot ?? '' }}
-        
-        <!-- Global Page Loader HTML -->
-        <div id="globalPageLoader" class="global-page-loader hidden">
-            <div class="spinner"></div>
-        </div>
     </div>
     
     @include('partials.modals')
@@ -147,41 +142,6 @@ body.pos-fullscreen .whatsapp-float-btn svg {
     height: 24px;
 }
 
-/* Global Page Loader */
-.global-page-loader {
-    position: absolute;
-    top: 0; left: 0; width: 100%; height: 100%;
-    background: rgba(255, 255, 255, 0.5);
-    backdrop-filter: blur(5px);
-    -webkit-backdrop-filter: blur(5px);
-    z-index: 100000;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    transition: opacity 0.3s ease;
-}
-.global-page-loader.hidden {
-    display: none;
-    opacity: 0;
-}
-.global-page-loader .spinner {
-    width: 50px;
-    height: 50px;
-    border: 5px solid rgba(0, 0, 0, 0.1);
-    border-top-color: var(--primary, #3B82F6);
-    border-radius: 50%;
-    animation: spin 1s linear infinite;
-}
-[data-theme="dark"] .global-page-loader {
-    background: rgba(0, 0, 0, 0.5);
-}
-[data-theme="dark"] .global-page-loader .spinner {
-    border: 5px solid rgba(255, 255, 255, 0.1);
-    border-top-color: var(--primary, #3B82F6);
-}
-@keyframes spin {
-    to { transform: rotate(360deg); }
-}
 </style>
 
 <script src="{{ asset('assets/vendor/sweetalert2/sweetalert2.all.min.js') }}"></script>
@@ -190,39 +150,6 @@ body.pos-fullscreen .whatsapp-float-btn svg {
     <!-- Core JS -->
     <script src="{{ asset('assets/js/script.js') }}?v={{ time() }}"></script>
     @stack('scripts')
-    <script>
-        // Global Loader Logic
-        document.addEventListener('DOMContentLoaded', function() {
-            const loader = document.getElementById('globalPageLoader');
-            
-            // Show loader when navigating away
-            window.addEventListener('beforeunload', function() {
-                if (loader) loader.classList.remove('hidden');
-            });
-
-            // Fast triggering on link clicks
-            document.body.addEventListener('click', function(e) {
-                const link = e.target.closest('a');
-                if (link) {
-                    const href = link.getAttribute('href');
-                    const target = link.getAttribute('target');
-                    
-                    // Ignore empty links, hash links, js links, new tabs, and download links
-                    if (href && !href.startsWith('#') && !href.startsWith('javascript:') && target !== '_blank' && !link.hasAttribute('download')) {
-                        if (loader) loader.classList.remove('hidden');
-                    }
-                }
-            });
-
-            // Fast triggering on form submissions
-            document.body.addEventListener('submit', function(e) {
-                const target = e.target.getAttribute('target');
-                if (target !== '_blank') {
-                    if (loader) loader.classList.remove('hidden');
-                }
-            });
-        });
-    </script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function() {
