@@ -62,12 +62,17 @@ class MedicineController extends Controller
             }
         }
 
+        $lots = (new \App\Services\Stock\BatchStock())->lots($medicines);
+
         $result = [];
         foreach ($medicines as $row) {
             $med = $toArray($row, $dateCols);
             $med['category'] = $categories[$row->category_id] ?? null;
             $med['supplier'] = $suppliers[$row->supplier_id] ?? null;
             $med['alternatives'] = $alternatives[$row->id] ?? [];
+            if (isset($lots[$row->id])) {
+                $med['lots'] = $lots[$row->id]; // old batch first, then what follows
+            }
             $result[] = $med;
         }
 
@@ -138,16 +143,39 @@ class MedicineController extends Controller
             "pack_sale_price" => "nullable|numeric",
             "pack_stock_quantity" => "nullable|integer",
             "items_per_pack" => "nullable|integer",
+            "new_batch" => "nullable|boolean",
             "alternatives" => "nullable|array",
             "alternatives.*" => "exists:medicines,id"
         ]);
         
         $alternatives = $request->input('alternatives', []);
-        unset($data['alternatives']);
-        
+        $newBatch = !empty($data['new_batch']);
+        $newStock = $data['stock_quantity'] ?? null;
+        unset($data['alternatives'], $data['new_batch'], $data['stock_quantity']);
 
+        \DB::transaction(function () use ($medicine, $data, $newBatch, $newStock) {
+            $stock = new \App\Services\Stock\BatchStock();
+            $med = $stock->lock($medicine->id);
+            $stock->settle($med);
+            $added = $newStock === null ? 0 : $newStock - $med->stock_quantity;
 
-        $medicine->update($data);
+            if ($newBatch && $added > 0 && $med->stock_quantity > 0) {
+                // The added stock is a new batch: the old stock keeps its price and expiry.
+                $batchFields = array_flip(array_merge(['batch_number', 'expiry_date'], $stock::PRICES));
+                $med->update(array_diff_key($data, $batchFields));
+                $stock->receive($med, $added, ['batch_number' => $data['batch_number'] ?? 'B-' . date('ymdHis')] + array_intersect_key($data, $batchFields));
+                return;
+            }
+
+            // A correction: applies to the batch being sold now.
+            $med->update($data);
+            $stock->settle($med);
+            if ($added !== 0) {
+                $med->update(['stock_quantity' => $newStock]);
+                $stock->settle($med);
+            }
+        });
+        $medicine->refresh();
         $medicine->alternatives()->sync($alternatives);
 
         // Bi-directional sync
@@ -185,11 +213,11 @@ class MedicineController extends Controller
             return response()->json(['error' => 'Not enough stock to write off'], 422);
         }
 
-        $medicine->stock_quantity -= $totalLostQuantity;
-        $medicine->save();
-
-        $costPricePerBaseUnit = $medicine->purchase_price;
-        $totalLostCost = $totalLostQuantity * $costPricePerBaseUnit;
+        $totalLostCost = \DB::transaction(function () use ($medicine, $totalLostQuantity) {
+            $stock = new \App\Services\Stock\BatchStock();
+            $taken = $stock->consume($stock->lock($medicine->id), $totalLostQuantity);
+            return array_sum(array_map(fn ($t) => $t['quantity'] * $t['purchase_price'], $taken));
+        });
 
         \App\Models\Expense::create([
             'store_id' => auth()->user()->parent_id ?: auth()->id(),

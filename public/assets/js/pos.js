@@ -664,6 +664,61 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
+// ---- Price by batch: old stock sells at its own price, then the next batch's price ----
+// [{qty, price}] for `qty` units; null if the medicine is not loaded.
+function lotLines(medId, qty) {
+  const med = store.get('medicines').find(m => m.id == medId);
+  if (!med) return null;
+  const lines = [];
+  const add = (n, price) => {
+    const last = lines[lines.length - 1];
+    if (last && Math.abs(last.price - price) < 0.005) last.qty += n;
+    else lines.push({ qty: n, price: price, auto: true });
+  };
+  let lastPrice = parseFloat(med.sale);
+  for (const lot of (med.lots || [])) {
+    if (qty <= 0) break;
+    lastPrice = parseFloat(lot.sale);
+    const n = Math.min(qty, lot.qty);
+    if (n > 0) { add(n, lastPrice); qty -= n; }
+  }
+  if (qty > 0) add(qty, lastPrice);
+  return lines;
+}
+
+// How a cart row is billed. auto = batch prices, base = lines of an invoice being edited, else typed price.
+function cartLines(item) {
+  if (item.auto) {
+    const lines = lotLines(item.medId, item.qty);
+    if (lines) return lines;
+  } else if (item.base) {
+    const lines = [];
+    let left = item.qty;
+    for (const b of item.base) {
+      const n = Math.min(left, b.qty);
+      if (n > 0) { lines.push({ qty: n, price: b.price }); left -= n; }
+    }
+    const extra = left > 0 ? lotLines(item.medId, left) : [];
+    if (extra) return lines.concat(extra);
+  }
+  return [{ qty: item.qty, price: item.price }];
+}
+
+function repriceItem(item) {
+  if (item.auto || item.base) {
+    item.sub = cartLines(item).reduce((s, l) => s + l.qty * l.price, 0);
+    item.price = item.qty > 0 ? item.sub / item.qty : item.price;
+  } else {
+    item.sub = item.qty * item.price;
+  }
+}
+
+function cartSplitNote(item) {
+  const lines = cartLines(item);
+  if (lines.length < 2) return '';
+  return `<div style="font-size:11px;color:var(--warning);font-weight:600">${lines.map(l => `${l.qty} × ${Number(l.price).toFixed(2)}`).join(' + ')}</div>`;
+}
+
 function addToCart(medId) {
   const med = store.get('medicines').find(m => m.id == medId);
   if (!med) return;
@@ -683,9 +738,9 @@ function addToCart(medId) {
   if (existing) {
     if (existing.qty >= med.stock) { toast('Not enough stock!', 'warning'); return; }
     existing.qty++;
-    existing.sub = existing.qty * existing.price;
+    repriceItem(existing);
   } else {
-    cart.push({ medId: med.id, name: med.name, price: parseFloat(med.sale), qty: 1, sub: parseFloat(med.sale), maxStock: parseFloat(med.stock) });
+    cart.push({ medId: med.id, name: med.name, price: parseFloat(med.sale), qty: 1, sub: parseFloat(med.sale), auto: true, maxStock: parseFloat(med.stock) });
     if (med.requires_prescription) {
       Swal.fire({
         title: 'Prescription Required',
@@ -763,7 +818,7 @@ function changeQty(medId, delta) {
   if (newQty <= 0) { removeFromCart(medId); return; }
   if (newQty > item.maxStock) { toast('Not enough stock!', 'warning'); return; }
   item.qty = newQty;
-  item.sub = item.qty * item.price;
+  repriceItem(item);
   renderCart();
   renderMedGrid();
 }
@@ -780,7 +835,7 @@ function setQty(medId, qtyValue) {
   } else {
     item.qty = newQty;
   }
-  item.sub = item.qty * item.price;
+  repriceItem(item);
   renderCart();
   renderMedGrid();
 }
@@ -794,6 +849,10 @@ function setPrice(medId, priceValue) {
     renderCart();
     return;
   }
+  if (Math.abs(newPrice - item.price) < 0.005 || newPrice.toFixed(2) === Number(item.price).toFixed(2)) { renderCart(); return; }
+  // Typed by the cashier: the whole quantity sells at this price.
+  item.auto = false;
+  delete item.base;
   item.price = newPrice;
   item.sub = item.qty > 0 ? (newPrice * item.qty) : 0;
   renderCart();
@@ -1100,6 +1159,7 @@ function saveDosage() {
 }
 
 function renderCart() {
+  cart.forEach(repriceItem);
   store.set('cart', cart);
   const totalQty = cart.reduce((s, c) => s + c.qty, 0);
   const badge = document.getElementById('cartBadge');
@@ -1115,6 +1175,7 @@ function renderCart() {
     `<tr class="cart-row" tabindex="0" data-id="${item.medId}">
       <td>
         <div style="font-weight:500">${item.name}</div>
+        ${cartSplitNote(item)}
         ${item.dosage ? `<div style="font-size:11px;color:var(--text-muted);font-style:italic">Dosage: ${item.dosage}</div>` : ''}
         <button class="btn btn-sm btn-ghost" style="padding:0;font-size:11px;height:auto;margin-top:2px;color:var(--primary)" onclick="openDosageModal(${item.medId})">${item.dosage ? 'Edit Dosage' : '+ Add Dosage'}</button>
       </td>
@@ -1286,7 +1347,7 @@ async function checkout() {
   const adjust_ledger = (adjustLedgerCb && adjustLedgerCb.checked) ? 1 : 0;
   
   // Calculate grand to check due
-  const subtotal = cart.reduce((s, c) => s + (c.qty * c.price), 0);
+  const subtotal = cart.reduce((s, c) => s + c.sub, 0);
   const discAmt = subtotal * (discount / 100);
   const taxAmt = (subtotal - discAmt) * (tax / 100);
   const grand = subtotal - discAmt + taxAmt;
@@ -1307,13 +1368,14 @@ async function checkout() {
       payment_method: payment,
       notes: notes,
       adjust_ledger: adjust_ledger,
-      items: cart.map(c => ({
+      items: cart.flatMap(c => cartLines(c).map(l => ({
           medicine_id: c.medId,
           name: c.name,
-          quantity: c.qty,
-          unit_price: c.price,
+          quantity: l.qty,
+          unit_price: l.price,
+          auto_price: !!l.auto,
           dosage: c.dosage || null
-      }))
+      })))
   };
 
   try {
@@ -1343,6 +1405,7 @@ async function checkout() {
 
   } catch(e) {
       toast(e.message, 'danger');
+      await syncData(); // stock or batch price may have changed on another PC
       const btn = document.getElementById('checkoutBtn');
       btn.innerHTML = 'Generate Invoice';
       btn.disabled = false;

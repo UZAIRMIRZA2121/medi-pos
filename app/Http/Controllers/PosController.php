@@ -39,6 +39,7 @@ class PosController extends Controller
             'items.*.name' => 'nullable|string',
             'items.*.quantity' => 'required|integer|min:1',
             'items.*.unit_price' => 'required|numeric|min:0',
+            'items.*.auto_price' => 'nullable|boolean',
             'items.*.dosage' => 'nullable|string',
             'adjust_ledger' => 'nullable|boolean',
             'invoice_id' => 'nullable|string',
@@ -46,6 +47,7 @@ class PosController extends Controller
 
         try {
             DB::beginTransaction();
+            $stock = new \App\Services\Stock\BatchStock();
             
             $isEditing = !empty($data['invoice_id']);
             $sale = null;
@@ -63,38 +65,9 @@ class PosController extends Controller
                 $oldLedgerCharge = $sale->grand_total - $sale->paid_amount - $sale->due_amount + $sale->return_amount;
                 $oldCustomerId = $sale->customer_id;
                 
-                // Revert stock for old items
-                foreach ($sale->items as $oldItem) {
-                    $med = Medicine::find($oldItem->medicine_id);
-                    if ($med) {
-                        $med->stock_quantity += $oldItem->quantity;
-                        $med->save();
-
-                        // Restock Batch
-                        $restockQty = $oldItem->quantity;
-                        $activeBatch = \App\Models\MedicineBatch::where('medicine_id', $med->id)
-                            ->where('status', 'active')
-                            ->orderBy('expiry_date', 'asc')
-                            ->first();
-
-                        if ($activeBatch) {
-                            $activeBatch->increment('quantity', $restockQty);
-                        } else {
-                            $exhaustedBatch = \App\Models\MedicineBatch::where('medicine_id', $med->id)
-                                ->where('status', 'exhausted')
-                                ->orderBy('updated_at', 'desc')
-                                ->first();
-
-                            if ($exhaustedBatch) {
-                                $exhaustedBatch->increment('quantity', $restockQty);
-                                $exhaustedBatch->update(['status' => 'active']);
-                                $med->update([
-                                    'batch_number' => $exhaustedBatch->batch_number,
-                                    'expiry_date' => $exhaustedBatch->expiry_date
-                                ]);
-                            }
-                        }
-                    }
+                // Put the old items back into the batches they were sold from
+                foreach ($sale->items()->orderByDesc('id')->get() as $oldItem) {
+                    $stock->restore($oldItem, (int) $oldItem->quantity);
                 }
                 $sale->items()->delete();
             }
@@ -116,77 +89,29 @@ class PosController extends Controller
                     throw new \Exception("Not enough stock for {$medicine->name}");
                 }
                 
-                $medicine->stock_quantity -= $item['quantity'];
-                $medicine->save();
+                // Oldest batch first; the next batch's price and expiry take over when it is finished
+                $taken = $stock->consume($medicine, (int) $item['quantity']);
 
-                // Calculate old stock before deduction
-                $batches = \App\Models\MedicineBatch::where('medicine_id', $medicine->id)
-                    ->whereIn('status', ['active', 'queued'])
-                    ->orderByRaw("CASE status WHEN 'active' THEN 0 ELSE 1 END")
-                    ->orderBy('expiry_date', 'asc')
-                    ->get();
-                    
-                $totalBatchQty = $batches->sum('quantity');
-                $oldStock = max(0, ($medicine->stock_quantity + $item['quantity']) - $totalBatchQty);
-
-                $qtyToDeduct = $item['quantity'];
-
-                // Deduct from old stock first
-                if ($oldStock > 0) {
-                    $deductedFromOld = min($oldStock, $qtyToDeduct);
-                    $qtyToDeduct -= $deductedFromOld;
-                }
-
-                // Deduct remaining from batches
-                foreach ($batches as $batch) {
-                    if ($qtyToDeduct <= 0) break;
-                    
-                    if ($batch->quantity <= $qtyToDeduct) {
-                        $qtyToDeduct -= $batch->quantity;
-                        $batch->update(['quantity' => 0, 'status' => 'exhausted']);
-                    } else {
-                        $batch->decrement('quantity', $qtyToDeduct);
-                        $qtyToDeduct = 0;
+                $custom_price = $item['unit_price'];
+                if (!empty($item['auto_price'])) {
+                    foreach ($taken as $t) {
+                        if (abs($t['sale_price'] - $custom_price) > 0.01) {
+                            throw new \Exception("The price of '{$medicine->name}' has changed. The cart was updated, please check it and try again.");
+                        }
                     }
                 }
-                
-                // Recalculate remaining old stock
-                $currentTotalBatchQty = \App\Models\MedicineBatch::where('medicine_id', $medicine->id)
-                    ->whereIn('status', ['active', 'queued'])
-                    ->sum('quantity');
-                $currentOldStock = max(0, $medicine->stock_quantity - $currentTotalBatchQty);
-                
-                $nextActiveBatch = \App\Models\MedicineBatch::where('medicine_id', $medicine->id)
-                    ->whereIn('status', ['active', 'queued'])
-                    ->where('quantity', '>', 0)
-                    ->orderByRaw("CASE status WHEN 'active' THEN 0 ELSE 1 END")
-                    ->orderBy('expiry_date', 'asc')
-                    ->first();
-                    
-                if ($currentOldStock <= 0 && $nextActiveBatch) {
-                    $nextActiveBatch->update(['status' => 'active']);
-                    $medicine->update([
-                        'batch_number' => $nextActiveBatch->batch_number,
-                        'expiry_date' => $nextActiveBatch->expiry_date
-                    ]);
-                } else if ($currentOldStock > 0) {
-                    // Old stock is active, so no batch number
-                    $medicine->update(['batch_number' => null]);
-                } else {
-                    $medicine->update(['batch_number' => null]);
-                }
-                
-                $custom_price = $item['unit_price'];
                 $item_subtotal = $item['quantity'] * $custom_price;
+                $item_cost = array_sum(array_map(fn ($t) => $t['quantity'] * $t['purchase_price'], $taken));
                 $subtotal += $item_subtotal;
                 $total_items += $item['quantity'];
-                $total_purchase += $item['quantity'] * $medicine->purchase_price;
+                $total_purchase += $item_cost;
                 
                 $items_details[] = [
                     'medicine_id' => $medicine->id,
                     'name' => $medicine->name, // For the frontend format
                     'price' => $custom_price,
-                    'purchase_price' => $medicine->purchase_price,
+                    'purchase_price' => $item_cost / $item['quantity'],
+                    'taken' => $taken,
                     'qty' => $item['quantity'],
                     'sub' => $item_subtotal,
                     'dosage' => $item['dosage'] ?? null
@@ -248,8 +173,8 @@ class PosController extends Controller
                 $sale = Sale::create($saleData);
             }
             
-            foreach ($items_details as $detail) {
-                SaleItem::create([
+            foreach ($items_details as $i => $detail) {
+                $saleItem = SaleItem::create([
                     'sale_id' => $sale->id,
                     'medicine_id' => $detail['medicine_id'],
                     'quantity' => $detail['qty'],
@@ -259,6 +184,8 @@ class PosController extends Controller
                     'subtotal' => $detail['sub'],
                     'dosage' => $detail['dosage']
                 ]);
+                $stock->record($saleItem, $detail['taken']);
+                unset($items_details[$i]['taken']);
             }
             
             if (!empty($data['customer_id'])) {

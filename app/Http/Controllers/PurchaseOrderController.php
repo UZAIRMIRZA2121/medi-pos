@@ -6,6 +6,28 @@ use Illuminate\Http\Request;
 
 class PurchaseOrderController extends Controller
 {
+    /** The batch made from an order line (older batches only share the batch number). */
+    private function batchOf($order, $item, ?string $batchNumber) {
+        return \App\Models\MedicineBatch::where('purchase_order_item_id', $item->id)->first()
+            ?? \App\Models\MedicineBatch::where('medicine_id', $item->medicine_id)
+                ->whereNull('purchase_order_item_id')
+                ->where('batch_number', $batchNumber ?: $order->order_number . '-' . $item->id)
+                ->first();
+    }
+
+    /** Pack prices typed on the order => batch prices (pack and single unit). */
+    private function batchPrices($medicine, $packPurchase, $packSale): array {
+        $perPack = $medicine->items_per_pack > 0 ? $medicine->items_per_pack : 1;
+        $prices = [];
+        if ($packPurchase !== null && $packPurchase !== '') {
+            $prices += ['pack_purchase_price' => $packPurchase, 'purchase_price' => $packPurchase / $perPack];
+        }
+        if ($packSale > 0) {
+            $prices += ['pack_sale_price' => $packSale, 'sale_price' => $packSale / $perPack];
+        }
+        return $prices;
+    }
+
     public function index(Request $request) {
         $query = \App\Models\PurchaseOrder::with('supplier')
             ->where('user_id', auth()->id());
@@ -31,6 +53,12 @@ class PurchaseOrderController extends Controller
             ->where('user_id', auth()->id())
             ->findOrFail($id);
             
+        // The edit form must show the price of this order's batch, not the price being sold now.
+        foreach ($order->items as $item) {
+            $batch = $this->batchOf($order, $item, $item->batch_number);
+            $item->setAttribute('batch_sale_price', $batch ? $batch->pack_sale_price : null);
+        }
+
         return response()->json($order);
     }
 
@@ -48,19 +76,23 @@ class PurchaseOrderController extends Controller
             foreach ($order->items as $item) {
                 if ($item->medicine) {
                     $units = ($item->quantity + $item->bonus_quantity) * ($item->medicine->items_per_pack ?: 1);
-                    $item->medicine->increment('stock_quantity', $units);
-                    
-                    if ($item->medicine->pack_stock_quantity !== null) {
-                        $item->medicine->increment('pack_stock_quantity', $item->quantity + $item->bonus_quantity);
-                    }
+                    $stock = new \App\Services\Stock\BatchStock();
+                    $medicine = $stock->lock($item->medicine_id);
 
-                    \App\Models\MedicineBatch::create([
-                        'medicine_id' => $item->medicine->id,
-                        'batch_number' => $order->order_number . '-' . $item->id,
-                        'expiry_date' => $item->medicine->expiry_date,
-                        'quantity' => $units,
-                        'status' => 'active'
-                    ]);
+                    // Sale price typed while the order was pending waits in an empty batch.
+                    $draft = \App\Models\MedicineBatch::where('purchase_order_item_id', $item->id)->where('quantity', 0)->first();
+                    $packSale = $draft ? $draft->pack_sale_price : null;
+                    if ($draft) $draft->delete();
+
+                    $stock->receive($medicine, (int) $units, [
+                        'batch_number' => $item->batch_number ?: $order->order_number . '-' . $item->id,
+                        'expiry_date' => $item->expiry_date ?: $medicine->expiry_date,
+                        'purchase_order_item_id' => $item->id,
+                    ] + $this->batchPrices($medicine, $item->purchase_price > 0 ? $item->purchase_price : null, $packSale));
+
+                    if ($medicine->pack_stock_quantity !== null) {
+                        $medicine->increment('pack_stock_quantity', $item->quantity + $item->bonus_quantity);
+                    }
                 }
             }
             $order->update(['status' => 'received']);
@@ -165,7 +197,8 @@ class PurchaseOrderController extends Controller
             $totalAmount = 0;
 
             foreach ($request->items as $item) {
-                $medicine = \App\Models\Medicine::find($item['id']);
+                $stock = new \App\Services\Stock\BatchStock();
+                $medicine = $stock->lock($item['id']);
                 if ($medicine) {
                     $price = isset($item['purchase_price']) ? $item['purchase_price'] : ($medicine->pack_purchase_price > 0 ? $medicine->pack_purchase_price : ($medicine->purchase_price * ($medicine->items_per_pack ?: 1)));
                     $subtotal = $price * $item['qty'];
@@ -187,62 +220,18 @@ class PurchaseOrderController extends Controller
                         'expiry_date' => $expiryDate
                     ]);
 
-                    // Update prices on medicine
-                    $medUpdate = ['pack_purchase_price' => $price];
-                    if ($medicine->items_per_pack > 0) {
-                        $medUpdate['purchase_price'] = $price / $medicine->items_per_pack;
-                    } else {
-                        $medUpdate['purchase_price'] = $price;
-                    }
-                    if (isset($item['sale_price'])) {
-                        $salePrice = $item['sale_price'];
-                        $medUpdate['pack_sale_price'] = $salePrice;
-                        if ($medicine->items_per_pack > 0) {
-                            $medUpdate['sale_price'] = $salePrice / $medicine->items_per_pack;
-                        } else {
-                            $medUpdate['sale_price'] = $salePrice;
-                        }
-                    }
-                    if ($medicine->stock_quantity <= 0 && !empty($item['expiry_date'])) {
-                        $medUpdate['expiry_date'] = $item['expiry_date'];
-                    }
-                    $medicine->update($medUpdate);
-
-                    // --- RECEIVE LOGIC (Stock & Batches) ---
+                    // The batch keeps the new prices and expiry. They reach the medicine when this
+                    // batch starts selling: at once if nothing older is left, otherwise after it.
                     $units = ($item['qty'] + $bonusQty) * ($medicine->items_per_pack ?: 1);
-                    $medicine->increment('stock_quantity', $units);
-                    
+                    $stock->receive($medicine, (int) $units, [
+                        'batch_number' => $batchNumber,
+                        'expiry_date' => $expiryDate,
+                        'purchase_order_item_id' => $poItem->id,
+                    ] + $this->batchPrices($medicine, $price, $item['sale_price'] ?? null));
+
                     if ($medicine->pack_stock_quantity !== null) {
                         $medicine->increment('pack_stock_quantity', $item['qty'] + $bonusQty);
                     }
-
-                    $totalBatchQty = \App\Models\MedicineBatch::where('medicine_id', $medicine->id)
-                        ->whereIn('status', ['active', 'queued'])
-                        ->sum('quantity');
-                        
-                    $oldStockQuantity = max(0, $medicine->stock_quantity - $units - $totalBatchQty);
-
-                    $existingActiveBatch = \App\Models\MedicineBatch::where('medicine_id', $medicine->id)
-                        ->where('status', 'active')
-                        ->where('quantity', '>', 0)
-                        ->exists();
-
-                    $batchStatus = ($existingActiveBatch || $oldStockQuantity > 0) ? 'queued' : 'active';
-                    
-                    if ($batchStatus === 'active') {
-                        $medicine->update([
-                            'batch_number' => $batchNumber,
-                            'expiry_date' => $expiryDate
-                        ]);
-                    }
-
-                    \App\Models\MedicineBatch::create([
-                        'medicine_id' => $medicine->id,
-                        'batch_number' => $batchNumber,
-                        'expiry_date' => $expiryDate,
-                        'quantity' => $units,
-                        'status' => $batchStatus
-                    ]);
                 }
             }
 
@@ -329,6 +318,7 @@ class PurchaseOrderController extends Controller
                     $oldQty = $item->quantity;
                     $newQty = $itemData['qty'];
                     $oldBonusQty = $item->bonus_quantity;
+                    $batch = $this->batchOf($order, $item, $item->batch_number);
                     $bonusQty = isset($itemData['bonus']) ? (int)$itemData['bonus'] : $item->bonus_quantity;
                     
                     $purchasePrice = isset($itemData['purchase_price']) && $itemData['purchase_price'] !== null ? $itemData['purchase_price'] : $item->purchase_price;
@@ -349,70 +339,34 @@ class PurchaseOrderController extends Controller
                     ]);
 
                     if ($item->medicine) {
-                        $medUpdate = [];
-                        if (isset($itemData['purchase_price']) && $itemData['purchase_price'] !== null) {
-                            $medUpdate['pack_purchase_price'] = $itemData['purchase_price'];
-                            if ($item->medicine->items_per_pack > 0) {
-                                $medUpdate['purchase_price'] = $itemData['purchase_price'] / $item->medicine->items_per_pack;
-                            } else {
-                                $medUpdate['purchase_price'] = $itemData['purchase_price'];
-                            }
-                        }
-                        if (isset($itemData['sale_price']) && $itemData['sale_price'] !== null) {
-                            $medUpdate['pack_sale_price'] = $itemData['sale_price'];
-                            if ($item->medicine->items_per_pack > 0) {
-                                $medUpdate['sale_price'] = $itemData['sale_price'] / $item->medicine->items_per_pack;
-                            } else {
-                                $medUpdate['sale_price'] = $itemData['sale_price'];
-                            }
-                        }
-                        if (isset($itemData['expiry_date']) && $itemData['expiry_date'] !== null) {
-                            if ($item->medicine->stock_quantity <= 0) {
-                                $medUpdate['expiry_date'] = $itemData['expiry_date'];
-                            }
-                        }
-                        if (!empty($medUpdate)) {
-                            $item->medicine->update($medUpdate);
-                        }
-                        
-                        // Stock adjustment if received
+                        $stock = new \App\Services\Stock\BatchStock();
+                        $medicine = $stock->lock($item->medicine_id);
+                        $prices = $this->batchPrices($medicine, $itemData['purchase_price'] ?? null, $itemData['sale_price'] ?? null);
+
                         if ($order->status === 'received') {
-                            $qtyDiff = $newQty - $oldQty;
-                            $bonusDiff = $bonusQty - $oldBonusQty;
-                            $unitsDiff = ($qtyDiff + $bonusDiff) * ($item->medicine->items_per_pack ?: 1);
-                            
-                            if ($unitsDiff !== 0) {
-                                if ($unitsDiff > 0) {
-                                    $item->medicine->increment('stock_quantity', $unitsDiff);
-                                    if ($item->medicine->pack_stock_quantity !== null) {
-                                        $item->medicine->increment('pack_stock_quantity', $qtyDiff + $bonusDiff);
-                                    }
-                                } else {
-                                    $item->medicine->decrement('stock_quantity', abs($unitsDiff));
-                                    if ($item->medicine->pack_stock_quantity !== null) {
-                                        $item->medicine->decrement('pack_stock_quantity', abs($qtyDiff + $bonusDiff));
-                                    }
-                                }
-                            }
-                            
-                            // Update batch
-                            $oldBatchNum = $item->getOriginal('batch_number') ?: $order->order_number . '-' . $item->id;
-                            $batch = \App\Models\MedicineBatch::where('batch_number', $oldBatchNum)->first();
+                            $packsDiff = ($newQty - $oldQty) + ($bonusQty - $oldBonusQty);
+                            $unitsDiff = (int) round($packsDiff * ($medicine->items_per_pack ?: 1));
                             if ($batch) {
-                                $batchUpdate = [];
-                                if ($unitsDiff !== 0) {
-                                    $batchUpdate['quantity'] = \Illuminate\Support\Facades\DB::raw('quantity + ' . $unitsDiff);
-                                }
-                                if ($newBatchNum !== $oldBatchNum) {
-                                    $batchUpdate['batch_number'] = $newBatchNum;
-                                }
-                                if ($newExpiryDate !== $batch->expiry_date) {
-                                    $batchUpdate['expiry_date'] = $newExpiryDate;
-                                }
-                                if (!empty($batchUpdate)) {
-                                    $batch->update($batchUpdate);
-                                }
+                                // Only this batch changes; the medicine follows if it is the one being sold.
+                                $stock->amend($medicine, $batch, $unitsDiff, $prices + array_filter([
+                                    'batch_number' => $newBatchNum,
+                                    'expiry_date' => $newExpiryDate,
+                                ]));
+                            } else {
+                                $medicine->update($prices + ['stock_quantity' => $medicine->stock_quantity + $unitsDiff]);
+                                $stock->settle($medicine);
                             }
+                            if ($packsDiff != 0 && $medicine->pack_stock_quantity !== null) {
+                                $medicine->increment('pack_stock_quantity', $packsDiff);
+                            }
+                        } elseif ($medicine->stock_quantity <= 0) {
+                            $medicine->update($prices + array_filter(['expiry_date' => $itemData['expiry_date'] ?? null]));
+                        } elseif ($prices) {
+                            // Not received yet: old stock keeps its price, the new one waits in an empty batch.
+                            \App\Models\MedicineBatch::updateOrCreate(
+                                ['purchase_order_item_id' => $item->id],
+                                $prices + ['medicine_id' => $medicine->id, 'quantity' => 0, 'status' => 'queued']
+                            );
                         }
                     }
                 }
@@ -466,14 +420,22 @@ class PurchaseOrderController extends Controller
                 foreach ($order->items as $item) {
                     if ($item->medicine) {
                         $units = ($item->quantity + $item->bonus_quantity) * ($item->medicine->items_per_pack ?: 1);
-                        $item->medicine->decrement('stock_quantity', $units);
+                        $stock = new \App\Services\Stock\BatchStock();
+                        $medicine = $stock->lock($item->medicine_id);
+                        $batch = $this->batchOf($order, $item, $item->batch_number);
+                        if ($batch) {
+                            // The emptied batch is kept so a later refund can go back into it.
+                            $stock->amend($medicine, $batch, -(int) $units, []);
+                        } else {
+                            $medicine->stock_quantity -= $units;
+                            $medicine->save();
+                            $stock->settle($medicine);
+                        }
                         
-                        if ($item->medicine->pack_stock_quantity !== null) {
-                            $item->medicine->decrement('pack_stock_quantity', $item->quantity + $item->bonus_quantity);
+                        if ($medicine->pack_stock_quantity !== null) {
+                            $medicine->decrement('pack_stock_quantity', $item->quantity + $item->bonus_quantity);
                         }
                     }
-                    $batchNum = $item->batch_number ?: $order->order_number . '-' . $item->id;
-                    \App\Models\MedicineBatch::where('batch_number', $batchNum)->delete();
                 }
 
                 // Revert Supplier Ledger if applicable

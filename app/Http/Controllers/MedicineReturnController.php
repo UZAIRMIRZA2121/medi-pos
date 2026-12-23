@@ -48,7 +48,13 @@ class MedicineReturnController extends Controller
             
             if ($medicine->pack_stock_quantity >= $request->quantity) {
                 $medicine->pack_stock_quantity -= $request->quantity;
-                $medicine->stock_quantity -= ($request->quantity * ($medicine->items_per_pack ?: 1));
+                $units = (int) ($request->quantity * ($medicine->items_per_pack ?: 1));
+                if ($medicine->stock_quantity < $units) {
+                    DB::rollBack();
+                    return back()->with('error', 'Insufficient stock to return.');
+                }
+                // The oldest batch goes back first; the next one then starts selling.
+                (new \App\Services\Stock\BatchStock())->consume($medicine, $units);
             } else {
                 return back()->with('error', 'Insufficient pack stock to return.');
             }
@@ -98,12 +104,10 @@ class MedicineReturnController extends Controller
 
                 $medicine = Medicine::withTrashed()->find($return->medicine_id);
                 $medicine->pack_stock_quantity += $return->quantity;
-                $medicine->stock_quantity += ($return->quantity * ($medicine->items_per_pack ?: 1));
-                $medicine->expiry_date = $request->new_expiry;
-                if ($request->new_batch) {
-                    $medicine->batch_number = $request->new_batch;
-                }
-                $medicine->save();
+                (new \App\Services\Stock\BatchStock())->receive($medicine, (int) ($return->quantity * ($medicine->items_per_pack ?: 1)), [
+                    'batch_number' => $request->new_batch ?: 'RET-' . $return->id,
+                    'expiry_date' => $request->new_expiry,
+                ]);
 
                 $return->status = 'replaced';
                 $return->save();

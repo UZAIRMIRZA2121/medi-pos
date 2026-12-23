@@ -73,10 +73,11 @@ class SaleController extends Controller
                 })
                 ->whereIn('sale_items.sale_id', $saleIds)
                 ->orderBy('sale_items.id')
-                ->get(['sale_items.sale_id', 'sale_items.medicine_id', 'sale_items.unit_price', 'sale_items.quantity',
+                ->get(['sale_items.id', 'sale_items.sale_id', 'sale_items.medicine_id', 'sale_items.unit_price', 'sale_items.quantity',
                        'sale_items.subtotal', 'sale_items.dosage', 'medicines.name as medicine_name']);
             foreach ($rows as $item) {
                 $itemsBySale[$item->sale_id][] = [
+                    'item_id' => $item->id,
                     'medicine_id' => $item->medicine_id,
                     'name' => $item->medicine_name ?? 'Unknown Medicine',
                     'price' => $item->unit_price,
@@ -130,6 +131,7 @@ class SaleController extends Controller
 
         \DB::beginTransaction();
         try {
+            $stock = new \App\Services\Stock\BatchStock();
             $oldGrandTotal = $sale->grand_total;
             $oldPaid = $sale->paid_amount;
             $oldDue = $sale->due_amount;
@@ -138,36 +140,8 @@ class SaleController extends Controller
             $wasLedgerInvolved = (abs($oldLedgerCharge) > 0.001);
 
             if ($type === 'full') {
-                foreach ($sale->items as $item) {
-                    $med = \App\Models\Medicine::find($item->medicine_id);
-                    if ($med) {
-                        $med->increment('stock_quantity', $item->quantity);
-
-                        // Restock Batch
-                        $restockQty = $item->quantity;
-                        $activeBatch = \App\Models\MedicineBatch::where('medicine_id', $med->id)
-                            ->where('status', 'active')
-                            ->orderBy('expiry_date', 'asc')
-                            ->first();
-
-                        if ($activeBatch) {
-                            $activeBatch->increment('quantity', $restockQty);
-                        } else {
-                            $exhaustedBatch = \App\Models\MedicineBatch::where('medicine_id', $med->id)
-                                ->where('status', 'exhausted')
-                                ->orderBy('updated_at', 'desc')
-                                ->first();
-
-                            if ($exhaustedBatch) {
-                                $exhaustedBatch->increment('quantity', $restockQty);
-                                $exhaustedBatch->update(['status' => 'active']);
-                                $med->update([
-                                    'batch_number' => $exhaustedBatch->batch_number,
-                                    'expiry_date' => $exhaustedBatch->expiry_date
-                                ]);
-                            }
-                        }
-                    }
+                foreach ($sale->items()->orderByDesc('id')->get() as $item) {
+                    $stock->restore($item, (int) $item->quantity);
                 }
                 
                 $sale->status = 'refunded';
@@ -193,12 +167,15 @@ class SaleController extends Controller
             } else {
                 $itemsToRefund = [];
                 foreach ($request->input('items', []) as $reqItem) {
-                    $originalItem = $sale->items()->where('medicine_id', $reqItem['medicine_id'])->first();
+                    // One medicine can have two lines (old and new batch price), so prefer the line id.
+                    $lines = $sale->items();
+                    $originalItem = !empty($reqItem['item_id'])
+                        ? $lines->find($reqItem['item_id'])
+                        : $lines->where('medicine_id', $reqItem['medicine_id'])->first();
                     if ($originalItem && $reqItem['refund_qty'] > 0) {
                         $itemsToRefund[] = [
-                            'medicine_id' => $originalItem->medicine_id,
-                            'refund_qty' => min($reqItem['refund_qty'], $originalItem->quantity),
-                            'unit_price' => $originalItem->unit_price
+                            'item' => $originalItem,
+                            'refund_qty' => min((int) $reqItem['refund_qty'], $originalItem->quantity),
                         ];
                     }
                 }
@@ -213,37 +190,8 @@ class SaleController extends Controller
                 }
 
                 foreach ($itemsToRefund as $refData) {
-                    $med = \App\Models\Medicine::find($refData['medicine_id']);
-                    if ($med) {
-                        $med->increment('stock_quantity', $refData['refund_qty']);
-
-                        // Restock Batch
-                        $restockQty = $refData['refund_qty'];
-                        $activeBatch = \App\Models\MedicineBatch::where('medicine_id', $med->id)
-                            ->where('status', 'active')
-                            ->orderBy('expiry_date', 'asc')
-                            ->first();
-
-                        if ($activeBatch) {
-                            $activeBatch->increment('quantity', $restockQty);
-                        } else {
-                            $exhaustedBatch = \App\Models\MedicineBatch::where('medicine_id', $med->id)
-                                ->where('status', 'exhausted')
-                                ->orderBy('updated_at', 'desc')
-                                ->first();
-
-                            if ($exhaustedBatch) {
-                                $exhaustedBatch->increment('quantity', $restockQty);
-                                $exhaustedBatch->update(['status' => 'active']);
-                                $med->update([
-                                    'batch_number' => $exhaustedBatch->batch_number,
-                                    'expiry_date' => $exhaustedBatch->expiry_date
-                                ]);
-                            }
-                        }
-                    }
-
-                    $originalItem = $sale->items()->where('medicine_id', $refData['medicine_id'])->first();
+                    $originalItem = $refData['item'];
+                    $stock->restore($originalItem, $refData['refund_qty']);
                     if ($originalItem) {
                         $originalItem->quantity -= $refData['refund_qty'];
                         $originalItem->subtotal = $originalItem->quantity * $originalItem->unit_price;

@@ -67,8 +67,16 @@ class DashboardController extends Controller
             SUM(stock_quantity * sale_price) as total_sale_value
         ')->where('user_id', auth()->id())->first();
         
-        $totalStockValuePurchase = $stockValue->total_purchase_value ?? 0;
-        $totalStockValueSale = $stockValue->total_sale_value ?? 0;
+        // Waiting batches are worth their own price, not the price being sold now.
+        $queued = \App\Models\MedicineBatch::join('medicines', 'medicines.id', '=', 'medicine_batches.medicine_id')
+            ->where('medicines.user_id', auth()->id())->whereNull('medicines.deleted_at')
+            ->where('medicine_batches.status', 'queued')->where('medicine_batches.quantity', '>', 0)
+            ->selectRaw('
+                SUM(medicine_batches.quantity * (COALESCE(medicine_batches.purchase_price, medicines.purchase_price) - medicines.purchase_price)) as purchase_diff,
+                SUM(medicine_batches.quantity * (COALESCE(medicine_batches.sale_price, medicines.sale_price) - medicines.sale_price)) as sale_diff
+            ')->first();
+        $totalStockValuePurchase = ($stockValue->total_purchase_value ?? 0) + ($queued->purchase_diff ?? 0);
+        $totalStockValueSale = ($stockValue->total_sale_value ?? 0) + ($queued->sale_diff ?? 0);
             
         return view('dashboard.index', compact(
             'totalMedicines', 'totalCategories', 'lowStockCount', 'expiredCount',

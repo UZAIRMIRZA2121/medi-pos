@@ -266,6 +266,9 @@ class BackupController extends Controller
     {
         if ($this->isSqliteFile($path)) {
             File::copy($path, config('database.connections.sqlite.database'));
+            // A backup from an older version lacks the newest columns.
+            \Illuminate\Support\Facades\DB::purge('sqlite');
+            \Illuminate\Support\Facades\Artisan::call('migrate', ['--force' => true]);
 
             return [true, 'Database restored successfully! Existing records were replaced.'];
         }

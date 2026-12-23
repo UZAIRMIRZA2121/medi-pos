@@ -1042,13 +1042,28 @@ async function loadInvoiceToPOS(invId, isEditMode = false) {
     }
     
     // Map items to cart format
-    const cart = invoice.items.map(item => ({
-      medId: parseInt(item.medicine_id, 10),
-      name: item.name,
-      qty: parseInt(item.qty, 10),
-      price: parseFloat(item.price),
-      sub: parseFloat(item.sub)
-    }));
+    // One cart row per medicine; an invoice can have two lines of it (old and new batch price).
+    const cart = [];
+    invoice.items.forEach(item => {
+      const line = { qty: parseInt(item.qty, 10), price: parseFloat(item.price) };
+      const row = cart.find(c => c.medId == item.medicine_id);
+      if (row) {
+        row.base.push(line);
+        row.qty += line.qty;
+        row.sub += line.qty * line.price;
+        row.price = row.sub / row.qty;
+      } else {
+        cart.push({
+          medId: parseInt(item.medicine_id, 10),
+          name: item.name,
+          qty: line.qty,
+          price: line.price,
+          sub: line.qty * line.price,
+          base: [line],
+          dosage: item.dosage || undefined
+        });
+      }
+    });
     
     // Save to store
     store.set('cart', cart);
@@ -1101,7 +1116,7 @@ function openRefundModal(invId) {
     tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">No items in this invoice</td></tr>';
   } else {
     tbody.innerHTML = inv.items.map(item => `
-      <tr data-med-id="${item.medicine_id}" data-price="${item.price}">
+      <tr data-med-id="${item.medicine_id}" data-item-id="${item.item_id || ''}" data-price="${item.price}">
         <td style="font-weight:500">${item.name}</td>
         <td>${fmtCur(item.price)}</td>
         <td>${item.qty}</td>
@@ -1177,7 +1192,7 @@ async function saveRefundChanges() {
     if (!medId) return;
     const refQty = parseInt(tr.querySelector('.refund-qty').value) || 0;
     if (refQty > 0) {
-      refunds.push({ medicine_id: medId, refund_qty: refQty });
+      refunds.push({ item_id: tr.getAttribute('data-item-id') || null, medicine_id: medId, refund_qty: refQty });
     }
   });
   
@@ -1827,7 +1842,7 @@ function renderMedicines() {
           <td>${cat.name ? `<span class="badge" style="background:${cat.color}22;color:${cat.color}">${cat.name}</span>` : '-'}</td>
           <td>${m.company || '-'}</td>
           <td style="font-family:var(--mono);font-size:12px">${m.batch || '-'}</td>
-          <td style="font-weight:600">${fmtCur(m.sale)}</td>
+          <td style="font-weight:600">${fmtCur(m.sale)}${nextLotNote(m)}</td>
           <td>
             <span class="badge ${low ? 'badge-warning' : Math.floor(m.stock / (m.itemsPerPack || 1)) <= 0 ? 'badge-danger' : 'badge-success'}">
               ${Math.floor(m.stock / (m.itemsPerPack || 1))} <span style="font-size: 0.9em; opacity: 0.8; margin-left: 3px;">(${m.stock % (m.itemsPerPack || 1)})</span>
@@ -1969,6 +1984,13 @@ function openMedModal(id) {
 }
 function closeMedModal() { document.getElementById('medModal').classList.add('hidden'); }
 
+// Medicines list: what follows when the batch being sold is finished.
+function nextLotNote(m) {
+  if (!m.lots || m.lots.length < 2) return '';
+  const next = m.lots[1];
+  return `<div style="font-size:11px;font-weight:500;color:var(--text-muted);white-space:nowrap">${m.lots[0].qty} left, then ${fmtCur(next.sale)}<br>exp ${next.expiry ? fmtDate(next.expiry) : '-'}</div>`;
+}
+
 async function saveMedicine() {
   const name = document.getElementById('medName').value.trim();
   const catId = document.getElementById('medCat').value;
@@ -2002,6 +2024,28 @@ async function saveMedicine() {
     description: document.getElementById('medDesc').value.trim(),
     alternatives: medAlternativesSelect ? medAlternativesSelect.getValue().map(v => parseInt(v)) : []
   };
+  
+  // Stock added together with a new price/expiry/batch: is it a new batch, or a correction?
+  const old = editId ? store.get('medicines').find(m => m.id == editId) : null;
+  if (old && old.stock > 0 && data.stock_quantity > old.stock) {
+    const differs = Math.abs((parseFloat(old.packSale) || 0) - packSale) > 0.005
+      || Math.abs((parseFloat(old.packPurchase) || 0) - data.pack_purchase_price) > 0.005
+      || (old.expiry || '').slice(0, 10) !== (data.expiry_date || '')
+      || (old.batch || '') !== data.batch_number;
+    if (differs) {
+      const answer = await Swal.fire({
+        title: 'Is the added stock a new batch?',
+        text: `${old.stock} old units are left. As a new batch, the old units keep their price and expiry, and the new ones start after them.`,
+        icon: 'question',
+        showDenyButton: true,
+        showCancelButton: true,
+        confirmButtonText: 'Yes, new batch',
+        denyButtonText: 'No, correct current batch'
+      });
+      if (answer.isDismissed) return;
+      data.new_batch = answer.isConfirmed ? 1 : 0;
+    }
+  }
   
   try {
       if (editId) {
@@ -3780,7 +3824,7 @@ async function editPurchaseOrder(id) {
                     qty: parseFloat(item.quantity) || 1,
                     bonus: parseFloat(item.bonus_quantity) || 0,
                     price: parseFloat(item.purchase_price) || 0,
-                    sale_price: parseFloat(med.pack_sale_price) || 0,
+                    sale_price: parseFloat(item.batch_sale_price ?? med.pack_sale_price) || 0,
                     sub: parseFloat(item.subtotal) || 0
                 });
             });
