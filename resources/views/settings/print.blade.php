@@ -44,12 +44,13 @@
 
                     <div class="form-group form-full">
                         <label>Logo</label>
-                        @if(isset($setting) && $setting->logo)
+                        @if($setting?->logo_url)
                             <div style="margin-bottom: 10px;">
-                                <img src="{{ $setting->logo }}" alt="Logo" style="max-height: 50px;">
+                                <img src="{{ $setting->logo_url }}" alt="Logo" style="max-height: 50px;">
                             </div>
                         @endif
                         <input type="file" name="logo" class="input" accept="image/*">
+                        @error('logo')<div style="color: #dc2626; font-size: 13px; margin-top: 5px;">{{ $message }}</div>@enderror
                     </div>
 
                     <div class="form-actions" style="margin-top: 10px;">

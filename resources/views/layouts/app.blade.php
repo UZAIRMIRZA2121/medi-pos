@@ -60,7 +60,7 @@
         address: @json($printSetting->address ?? "Faisalabad, Punjab, Pakistan\nPh: 041-1234567"),
         heading: @json($printSetting->heading ?? 'INVOICE'),
         footer: @json($printSetting->footer ?? "*** Thank You! ***\nGet well soon. Visit again."),
-        logo: @json($printSetting->logo ?? null),
+        logo: @json($printSetting?->logo_url),
         qr_code: @json($businessSetting->payment_qr_code ?? null),
         dosage_card_lang: @json($printSetting->dosage_card_lang ?? 'urdu'),
         license_code: @json($licenseWatermark ?? null)

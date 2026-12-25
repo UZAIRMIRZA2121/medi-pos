@@ -25,6 +25,10 @@ class PrintSettingController extends Controller
             'footer' => 'nullable|string',
             'logo' => 'nullable|image|max:2048',
             'dosage_card_lang' => 'nullable|in:urdu,english'
+        ], [
+            'logo.image' => 'The logo must be an image (JPG, PNG, GIF or WebP).',
+            'logo.max' => 'The logo is too large. Choose an image under 2 MB.',
+            'logo.uploaded' => 'The logo could not be uploaded. Choose an image under 2 MB.',
         ]);
 
         $setting = PrintSetting::first();

@@ -96,7 +96,7 @@
     @if(hasPrivilege('dashboard', $staffPrivileges))
     <div class="nav-group">
       <span class="nav-group-label">Overview</span>
-      <a class="nav-item {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}">
+      <a class="nav-item {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}" data-shortcut="2" title="Alt + 2">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
         Dashboard
       </a>
@@ -106,7 +106,7 @@
     <div class="nav-group">
       <span class="nav-group-label">Sales</span>
       @if(hasPrivilege('pos', $staffPrivileges))
-      <a class="nav-item {{ request()->routeIs('pos.index') ? 'active' : '' }}" href="{{ route('pos.index') }}" onclick="sessionStorage.removeItem('editInvoiceId'); try { let s = JSON.parse(localStorage.getItem('medipos_store')) || {}; s.cart = []; localStorage.setItem('medipos_store', JSON.stringify(s)); } catch(e){}">
+      <a class="nav-item {{ request()->routeIs('pos.index') ? 'active' : '' }}" href="{{ route('pos.index') }}" data-shortcut="1" title="Alt + 1" onclick="sessionStorage.removeItem('editInvoiceId'); try { let s = JSON.parse(localStorage.getItem('medipos_store')) || {}; s.cart = []; localStorage.setItem('medipos_store', JSON.stringify(s)); } catch(e){}">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
         POS / Billing
       </a>
@@ -122,7 +122,7 @@
       </a>
       @endif
       @if(hasPrivilege('sales_history', $staffPrivileges))
-      <a class="nav-item {{ request()->routeIs('sales.*') ? 'active' : '' }}" href="{{ route('sales.index') }}">
+      <a class="nav-item {{ request()->routeIs('sales.*') ? 'active' : '' }}" href="{{ route('sales.index') }}" data-shortcut="3" title="Alt + 3">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
         Sales History
       </a>

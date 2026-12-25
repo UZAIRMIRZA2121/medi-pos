@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class PrintSetting extends Model
 {
@@ -17,4 +18,15 @@ class PrintSetting extends Model
         'address' => \App\Services\License\LicensedString::class,
         'footer' => \App\Services\License\LicensedString::class,
     ];
+
+    /** Address of the logo, or null when there is none or its file is missing. */
+    public function getLogoUrlAttribute(): ?string
+    {
+        if (!$this->logo) {
+            return null;
+        }
+        $path = preg_replace('#^/?storage/#', '', $this->logo);
+
+        return Storage::disk('public')->exists($path) ? '/storage/' . $path : null;
+    }
 }

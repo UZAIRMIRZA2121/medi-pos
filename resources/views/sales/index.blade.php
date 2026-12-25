@@ -85,7 +85,22 @@
               <button class="btn btn-sm btn-outline" onclick="setSalesDateRange('lastMonth')">Last Month</button>
               <button class="btn btn-sm btn-outline" id="salesAllTimeBtn" onclick="setSalesDateRange('allTime')">All Time</button>
             </div>
-            <input type="text" class="input input-sm" id="salesSearch" oninput="salesCurrentPage=1; onSalesSearchInput()" placeholder="Search invoice or customer..." style="width: 200px;"/>
+            <div style="display: flex; gap: 5px; align-items: center;">
+              <input type="text" class="input input-sm" id="salesSearch" oninput="salesCurrentPage=1; onSalesSearchInput()" placeholder="Search invoice#, customer, medicine..." style="width: 240px;"/>
+              <div id="salesSearchFields" style="position: relative;">
+                <button type="button" class="btn btn-sm btn-outline" onclick="toggleSalesSearchFields()" title="Choose where to search">
+                  Search in: <span id="salesSearchFieldsLabel" style="margin-left: 4px;">All</span>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="margin-left: 5px;"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </button>
+                <div id="salesSearchFieldsMenu" style="display: none; position: absolute; top: calc(100% + 4px); left: 0; z-index: 50; min-width: 210px; padding: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-lg);">
+                  @foreach (['invoice' => 'Invoice number', 'customer' => 'Customer name or phone', 'medicine' => 'Medicine'] as $field => $label)
+                  <label style="display: flex; align-items: center; gap: 8px; padding: 7px 8px; cursor: pointer; font-size: 13px; white-space: nowrap;">
+                    <input type="checkbox" class="sales-search-field" value="{{ $field }}" checked autocomplete="off" onchange="onSalesSearchFieldChange(this)"> {{ $label }}
+                  </label>
+                  @endforeach
+                </div>
+              </div>
+            </div>
             <button class="btn btn-sm btn-ghost" onclick="exportSalesCSV()">Export CSV</button>
             <button class="btn btn-sm btn-primary" onclick="printSalesSummary()"><i class="fa fa-print" style="margin-right: 5px;"></i> Print Summary</button>
           </div>

@@ -421,12 +421,13 @@
     
                       <div class="form-group" style="margin-bottom: 20px;">
                           <label style="display: block; font-weight: 500; margin-bottom: 5px; text-transform: uppercase; font-size: 12px; color: #64748b;">Logo</label>
-                          @if(isset($printSetting) && $printSetting->logo)
+                          @if($printSetting?->logo_url)
                               <div style="margin-bottom: 10px;">
-                                  <img src="{{ $printSetting->logo }}" alt="Logo" style="max-height: 50px;">
+                                  <img src="{{ $printSetting->logo_url }}" alt="Logo" style="max-height: 50px;">
                               </div>
                           @endif
                           <input type="file" name="logo" class="input w-full" accept="image/*">
+                          @error('logo')<div style="color: #dc2626; font-size: 13px; margin-top: 5px;">{{ $message }}</div>@enderror
                       </div>
 
                       <div class="form-group" style="margin-bottom: 20px;">
@@ -450,7 +451,7 @@
                 <div class="card-body" style="padding: 20px; display: flex; justify-content: center;">
                     <div id="invoice-preview" style="width: 100%; border: 1px solid #e2e8f0; padding: 15px; font-family: monospace; font-size: 12px; background: #fafafa; color: #000;">
                         <div style="text-align: center; border-bottom: 1px dashed #ccc; padding-bottom: 10px; margin-bottom: 10px;">
-                            <img id="preview-logo" src="{{ $printSetting->logo ?? '' }}" style="max-height: 50px; display: {{ (isset($printSetting) && $printSetting->logo) ? 'inline-block' : 'none' }}; margin-bottom: 5px;">
+                            <img id="preview-logo" src="{{ $printSetting?->logo_url }}" style="max-height: 50px; display: {{ $printSetting?->logo_url ? 'inline-block' : 'none' }}; margin-bottom: 5px;">
                             <h3 id="preview-name" style="margin: 0; font-size: 16px;">{{ $printSetting->name ?? 'Store Name' }}</h3>
                             <div id="preview-desc" style="white-space: pre-line;">{{ $printSetting->desc ?? '' }}</div>
                             <div id="preview-address" style="white-space: pre-line; margin-top: 5px;">{{ $printSetting->address ?? '' }}</div>
@@ -726,7 +727,7 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 // Optional: check if we should show invoice tab after submit
-@if(session('invoice_success'))
+@if(session('invoice_success') || $errors->has('logo'))
     switchTab('invoice');
 @endif
 @if(session('settings_tab') === 'backup' && $showBackupTab)

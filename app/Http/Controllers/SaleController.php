@@ -17,7 +17,7 @@ class SaleController extends Controller
         $query = Sale::query()
             ->leftJoin('customers', 'customers.id', '=', 'sales.customer_id')
             ->leftJoin('staff', 'staff.id', '=', 'sales.staff_id')
-            ->select('sales.*', 'customers.name as rel_customer_name', 'staff.name as rel_staff_name')
+            ->select('sales.*', 'customers.name as rel_customer_name', 'customers.phone as rel_customer_phone', 'staff.name as rel_staff_name')
             ->orderBy('sales.id', 'desc');
 
         // When a date range or search is requested, return every matching sale
@@ -35,16 +35,35 @@ class SaleController extends Controller
             }
         }
         if ($search !== '') {
-            // Same rule as the page's own filter: invoice number, or the displayed
-            // customer name (linked customer, else typed name, else "Walk-in Customer").
+            // Same rules as the pages' own filters. Customer means the displayed name
+            // (linked customer, else typed name, else "Walk-in Customer") or the phone.
             $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $search) . '%';
             $matchesWalkIn = stripos('Walk-in Customer', $search) !== false;
-            $query->where(function ($w) use ($like, $matchesWalkIn) {
-                $w->where('sales.invoice_number', 'like', $like)
-                  ->orWhere('customers.name', 'like', $like)
+            // Where to look (Sales History checkboxes): ?in=invoice,customer,medicine.
+            $in = array_intersect(['invoice', 'customer', 'medicine'], explode(',', (string) $request->query('in', '')));
+            if (!$in) $in = ['invoice', 'customer'];
+            // "0300-1234567", "0300 1234567" and "03001234567" are the same phone.
+            $phone = preg_match('/^[\d\s+-]+$/', $search) ? preg_replace('/[\s-]/', '', $search) : '';
+            $query->where(function ($w) use ($like, $matchesWalkIn, $in, $phone) {
+                if (in_array('invoice', $in)) {
+                    $w->orWhere('sales.invoice_number', 'like', $like);
+                }
+                if (in_array('medicine', $in)) {
+                    $w->orWhereIn('sales.id', \DB::table('sale_items')->select('sale_id')->whereIn(
+                        'medicine_id',
+                        \App\Models\Medicine::withTrashed()->where('name', 'like', $like)->select('id')
+                    ));
+                }
+                if (!in_array('customer', $in)) {
+                    return;
+                }
+                $w->orWhere('customers.name', 'like', $like)
                   ->orWhere(function ($x) use ($like) {
                       $x->whereNull('customers.id')->where('sales.customer_name', 'like', $like);
                   });
+                if ($phone !== '') {
+                    $w->orWhereRaw("REPLACE(REPLACE(customers.phone, '-', ''), ' ', '') LIKE ?", ['%' . $phone . '%']);
+                }
                 if ($matchesWalkIn) {
                     $w->orWhere(function ($x) {
                         $x->whereNull('customers.id')->where(function ($y) {
@@ -100,6 +119,7 @@ class SaleController extends Controller
                 'id' => $sale->invoice_number,
                 'custId' => $sale->customer_id,
                 'custName' => $sale->rel_customer_name ?? (!empty($sale->customer_name) ? $sale->customer_name : 'Walk-in Customer'),
+                'custPhone' => $sale->rel_customer_phone,
                 'items' => $itemsBySale[$sale->id] ?? [],
                 'subtotal' => (float)$sale->subtotal,
                 'discount' => (float)$sale->discount_percent,

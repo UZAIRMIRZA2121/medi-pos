@@ -177,10 +177,13 @@
       <div style="display: flex; gap: 15px; margin-bottom: 15px; background: #fff; padding: 15px; border-radius: 8px; border: 1px solid var(--border);">
         <div style="flex: 1;">
           <label style="font-weight: 600; display: block; margin-bottom: 5px;">Supplier</label>
-          <select id="poSupplierSelect" class="input w-full" style="padding: 8px;" onchange="poSupplierChanged()">
-            <option value="">Select Supplier</option>
-            <!-- Populated via JS -->
-          </select>
+          <div style="display: flex; gap: 5px;">
+            <select id="poSupplierSelect" class="input" style="padding: 8px; flex: 1; min-width: 0;" onchange="poSupplierChanged()">
+              <option value="">Select Supplier</option>
+              <!-- Populated via JS -->
+            </select>
+            <button type="button" class="btn btn-primary" onclick="openSuppModalQuick()" title="Add Supplier" style="padding: 0 10px; font-weight: bold; border-radius: 4px; font-size: 1.2rem;">+</button>
+          </div>
         </div>
         <div style="flex: 2; position: relative;">
           <label style="font-weight: 600; display: block; margin-bottom: 5px;">Search Medicine</label>
@@ -477,7 +480,7 @@
       <button class="btn btn-danger btn-sm" style="padding: 2px 8px; font-weight: bold;" onclick="document.getElementById('shortcutsModal').classList.add('hidden');">&times;</button>
     </div>
     <div class="modal-body" style="padding: 20px;">
-      <p style="margin-bottom: 20px; color: var(--muted);">Use these keyboard shortcuts to navigate the POS screen efficiently without using your mouse.</p>
+      <p style="margin-bottom: 20px; color: var(--muted);">Use these keyboard shortcuts to open pages and work on the POS screen without using your mouse.</p>
       <div class="table-responsive">
         <table class="table w-full" style="text-align: left;">
           <thead>
@@ -487,6 +490,18 @@
             </tr>
           </thead>
           <tbody>
+            <tr style="border-bottom: 1px solid var(--border);">
+              <td style="padding: 12px 10px;"><strong>Alt + 1</strong> <small>(on any page)</small></td>
+              <td style="padding: 12px 10px; color: var(--text-muted);">Open the POS / Billing screen.</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border);">
+              <td style="padding: 12px 10px;"><strong>Alt + 2</strong> <small>(on any page)</small></td>
+              <td style="padding: 12px 10px; color: var(--text-muted);">Open the Dashboard.</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border);">
+              <td style="padding: 12px 10px;"><strong>Alt + 3</strong> <small>(on any page)</small></td>
+              <td style="padding: 12px 10px; color: var(--text-muted);">Open Sales History.</td>
+            </tr>
             <tr style="border-bottom: 1px solid var(--border);">
               <td style="padding: 12px 10px;"><strong>Any Letter / Number</strong></td>
               <td style="padding: 12px 10px; color: var(--text-muted);">Automatically focus the Medicine Search Bar and start typing.</td>

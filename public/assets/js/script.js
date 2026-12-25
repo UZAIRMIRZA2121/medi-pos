@@ -209,6 +209,35 @@ let currentPage = 'dashboard';
 // ============================================================
 function navigate(page) { window.location.href = '/' + page; }
 
+// Alt + 1 POS, Alt + 2 Dashboard, Alt + 3 Sales History, from any page. The keys are
+// on the sidebar links, so staff can only open the pages they are allowed to see.
+document.addEventListener('keydown', e => {
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat) return;
+  const digit = /^Digit([1-9])$/.exec(e.code);
+  const link = digit && document.querySelector(`#sidebar a[data-shortcut="${digit[1]}"]`);
+  if (!link) return;
+  e.preventDefault();
+  // An open form or question would be lost.
+  const open = [...document.querySelectorAll('.modal-overlay:not(#shortcutsModal), .swal2-container')];
+  if (open.some(el => el.getClientRects().length)) return; // no rects = hidden
+  if (link.pathname === window.location.pathname) return;
+  // Not link.click(): the POS link also cancels an invoice that is being edited.
+  const go = () => { window.location.href = link.href; };
+  // Leaving the POS empties an unfinished bill, so a wrong key must not do it silently.
+  if (document.getElementById('posSearch') && cart.length && !sessionStorage.getItem('editInvoiceId')) {
+    Swal.fire({
+      title: 'Leave this bill?',
+      text: 'The items in the cart will be cleared. To keep them, cancel and press Alt + H to hold the bill.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, leave',
+      cancelButtonText: 'Cancel'
+    }).then(r => { if (r.isConfirmed) go(); });
+    return;
+  }
+  go();
+});
+
 function renderPage(page) {
   const r = {
     dashboard: renderDashboard,
@@ -442,6 +471,7 @@ function buildInvoiceHTML(inv) {
   const customerObj = inv.custId ? getCustomer(inv.custId) : null;
   const custPhone = customerObj ? (customerObj.phone || '') : '';
   const custBalance = customerObj ? parseFloat(customerObj.balance || 0) : 0;
+  const hasCustName = inv.custName && inv.custName !== 'Walk-in Customer';
 
   const sName = window.printSettings?.name || 'MediPos Pharmacy';
   const sDesc = (window.printSettings?.desc || "Shop #12, Main Market").replace(/\\n/g, '<br>');
@@ -473,13 +503,11 @@ function buildInvoiceHTML(inv) {
     <!-- Invoice meta -->
     <div class="r-row"><span class="label">Invoice#</span><span class="val r-inv-num">${inv.id}</span></div>
     <div class="r-row"><span class="label">Date</span><span class="val">${fmtDateTime(inv.date)}</span></div>
-    <div class="r-row"><span class="label">Cashier</span><span class="val">${inv.cashier}</span></div>
     <div class="r-row"><span class="label">Payment</span><span class="val" style="text-transform:capitalize">${inv.payment}</span></div>
 
-    <hr class="r-divider"/>
-
-    <!-- Customer -->
-    <div class="r-row"><span class="label">Customer</span><span class="val">${inv.custName}</span></div>
+    <!-- Customer (only when the bill has a name) -->
+    ${hasCustName ? `<hr class="r-divider"/>
+    <div class="r-row"><span class="label">Customer</span><span class="val">${inv.custName}</span></div>` : ''}
     ${custPhone ? `<div class="r-row"><span class="label">Phone</span><span class="val">${custPhone}</span></div>` : ''}
 
     <hr class="r-divider-solid"/>
@@ -888,7 +916,7 @@ async function loadInvoiceRange() {
 // With no dates selected only the latest 500 invoices are loaded, so a search
 // also asks the server to look through every invoice (after a short typing pause).
 // With dates selected the whole range is already loaded, so it filters locally.
-function createAllInvoiceSearch({ searchId, startId, endId, render, allLoaded = () => false }) {
+function createAllInvoiceSearch({ searchId, startId, endId, render, allLoaded = () => false, params = () => '' }) {
   const state = { pending: false };
   let timer = null;
   let reqId = 0;
@@ -904,7 +932,7 @@ function createAllInvoiceSearch({ searchId, startId, endId, render, allLoaded = 
     timer = setTimeout(async () => {
       const myReq = ++reqId;
       try {
-        const results = await api('/api/sales?q=' + encodeURIComponent(q));
+        const results = await api('/api/sales?q=' + encodeURIComponent(q) + params());
         if (myReq !== reqId) return; // the search text changed meanwhile
         mergeInvoices(results);
       } catch (e) {
@@ -920,9 +948,50 @@ function createAllInvoiceSearch({ searchId, startId, endId, render, allLoaded = 
 }
 
 const invoicePageSearch = createAllInvoiceSearch({ searchId: 'invoiceSearch', startId: 'invoiceStartDate', endId: 'invoiceEndDate', render: () => renderInvoices() });
-const salesPageSearch = createAllInvoiceSearch({ searchId: 'salesSearch', startId: 'salesStartDate', endId: 'salesEndDate', render: () => renderSales(), allLoaded: () => salesAllTime });
+const salesPageSearch = createAllInvoiceSearch({ searchId: 'salesSearch', startId: 'salesStartDate', endId: 'salesEndDate', render: () => renderSales(), allLoaded: () => salesAllTime, params: () => '&in=' + salesSearchFields().join(',') });
 function onInvoiceSearchInput() { invoicePageSearch.onInput(); }
 function onSalesSearchInput() { salesPageSearch.onInput(); }
+
+// Sales History: the checkboxes beside the search box choose where to look.
+const SALES_SEARCH_LABELS = { invoice: 'Invoice#', customer: 'Customer', medicine: 'Medicine' };
+function salesSearchFields() {
+  const boxes = [...document.querySelectorAll('.sales-search-field')];
+  return boxes.length ? boxes.filter(b => b.checked).map(b => b.value) : Object.keys(SALES_SEARCH_LABELS);
+}
+
+function onSalesSearchFieldChange(box) {
+  if (!salesSearchFields().length) {
+    box.checked = true; // with nothing ticked there would be nowhere to search
+    toast('Keep at least one option selected.', 'warning');
+    return;
+  }
+  const fields = salesSearchFields();
+  const all = fields.length === Object.keys(SALES_SEARCH_LABELS).length;
+  document.getElementById('salesSearchFieldsLabel').textContent = all ? 'All' : fields.map(f => SALES_SEARCH_LABELS[f]).join(', ');
+  document.getElementById('salesSearch').placeholder = 'Search ' + fields.map(f => SALES_SEARCH_LABELS[f].toLowerCase()).join(', ') + '...';
+  salesCurrentPage = 1;
+  onSalesSearchInput();
+}
+
+function toggleSalesSearchFields() {
+  const menu = document.getElementById('salesSearchFieldsMenu');
+  menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
+}
+document.addEventListener('click', e => {
+  const menu = document.getElementById('salesSearchFieldsMenu');
+  if (menu && !e.target.closest('#salesSearchFields')) menu.style.display = 'none';
+});
+
+function matchesSalesSearch(inv, q, fields) {
+  const has = v => String(v || '').toLowerCase().includes(q);
+  if (fields.includes('invoice') && has(inv.id)) return true;
+  if (fields.includes('medicine') && (inv.items || []).some(it => has(it.name))) return true;
+  if (!fields.includes('customer')) return false;
+  if (has(inv.custName)) return true;
+  // "0300-1234567", "0300 1234567" and "03001234567" are the same phone.
+  const phone = /^[\d\s+-]+$/.test(q) ? q.replace(/[\s-]/g, '') : '';
+  return phone !== '' && String(inv.custPhone || '').replace(/[\s-]/g, '').includes(phone);
+}
 
 let currentInvoiceFilter = 'all';
 
@@ -1426,7 +1495,8 @@ async function loadSalesRange() {
 }
 
 function renderSales() {
-  const q = (document.getElementById('salesSearch')?.value || '').toLowerCase();
+  const q = (document.getElementById('salesSearch')?.value || '').trim().toLowerCase();
+  const searchFields = salesSearchFields();
   const startStr = document.getElementById('salesStartDate')?.value;
   const endStr = document.getElementById('salesEndDate')?.value;
   
@@ -1434,7 +1504,7 @@ function renderSales() {
   const endD = endStr ? new Date(endStr) : null;
 
   let list = store.get('invoices');
-  if (q) list = list.filter(i => i.custName.toLowerCase().includes(q) || i.id.toLowerCase().includes(q));
+  if (q) list = list.filter(i => matchesSalesSearch(i, q, searchFields));
   
   list = list.filter(i => {
     const iDate = new Date(i.date);
@@ -1462,6 +1532,8 @@ function renderSales() {
   let actualSale = totalSale - totalRefund;
 
   let expenses = store.get('expenses') || [];
+  // A search narrowed by the checkboxes is about invoices only.
+  if (q && searchFields.length < Object.keys(SALES_SEARCH_LABELS).length) expenses = [];
   if (q) expenses = expenses.filter(e => e.name.toLowerCase().includes(q) || (e.desc && e.desc.toLowerCase().includes(q)));
 
   let totalExpense = 0;
@@ -2293,6 +2365,12 @@ async function saveSupplier() {
   const name = document.getElementById('suppName').value.trim();
   const phone = document.getElementById('suppPhone').value.trim();
   if (!name || !phone) { toast('Name and phone required!', 'warning'); return; }
+  const emailEl = document.getElementById('suppEmail');
+  if (emailEl.value.trim() && !emailEl.checkValidity()) {
+    toast('Email is not correct. Write it like name@example.com, or leave it empty.', 'warning');
+    emailEl.focus();
+    return;
+  }
   
   const editId = document.getElementById('suppId').value;
   const data = {
@@ -2304,11 +2382,12 @@ async function saveSupplier() {
   };
   
   try {
+      let added = null;
       if (editId) {
           await api('/suppliers/' + editId, 'PUT', data);
           toast('Supplier updated!', 'success');
       } else {
-          await api('/suppliers', 'POST', data);
+          added = await api('/suppliers', 'POST', data);
           toast('Supplier added!', 'success');
       }
       closeSuppModal();
@@ -2316,13 +2395,20 @@ async function saveSupplier() {
       
       if (!editId) {
           const suppliers = store.get('suppliers') || [];
-          const newSupp = suppliers.find(s => s.name === name && s.phone === phone);
+          const newSupp = suppliers.find(s => s.id == added.id);
           if (newSupp && document.getElementById('medModal') && !document.getElementById('medModal').classList.contains('hidden')) {
               document.getElementById('medSupplier').innerHTML = '<option value="">Select supplier</option>' + suppliers.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
               document.getElementById('medSupplier').value = newSupp.id;
           }
+          // Added from the "+" in the purchase order form: select it there.
+          const poModal = document.getElementById('supplierOrderModal');
+          if (newSupp && poModal && !poModal.classList.contains('hidden')) {
+              populatePoSuppliers();
+              document.getElementById('poSupplierSelect').value = newSupp.id;
+              poSupplierChanged();
+          }
       }
-  } catch(e) { toast('Error saving supplier', 'danger'); }
+  } catch(e) { toast(e.message || 'Error saving supplier', 'danger'); }
 }
 
 function openSuppModalQuick() {

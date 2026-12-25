@@ -69,6 +69,7 @@
         $address = $settings->address ?? "Shop #12, Main Market\nFaisalabad";
         
         $customer = $sale->customer;
+        $customerName = $customer->name ?? $sale->customer_name;
         
         $deducted = $sale->grand_total - $sale->paid_amount;
         if($deducted < 0) $deducted = 0;
@@ -93,18 +94,19 @@
     <table class="table-meta">
         <tr><td>Invoice#</td><td class="val">{{ $sale->invoice_number }}</td></tr>
         <tr><td>Date</td><td class="val">{{ $sale->created_at->format('d/m/Y, h:i A') }}</td></tr>
-        <tr><td>Cashier</td><td class="val">{{ $sale->staff ? $sale->staff->name : 'Admin' }}</td></tr>
         <tr><td>Payment</td><td class="val" style="text-transform:capitalize">{{ $sale->payment_method }}</td></tr>
     </table>
 
+    @if($customerName)
     <hr class="r-divider"/>
 
     <table class="table-meta">
-        <tr><td>Customer</td><td class="val">{{ $customer ? $customer->name : 'Walk-in' }}</td></tr>
+        <tr><td>Customer</td><td class="val">{{ $customerName }}</td></tr>
         @if($customer && $customer->phone)
         <tr><td>Phone</td><td class="val">{{ $customer->phone }}</td></tr>
         @endif
     </table>
+    @endif
 
     <hr class="r-divider-solid"/>
 
